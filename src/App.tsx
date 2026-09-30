@@ -1,0 +1,71 @@
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
+import Stage from './Stage';
+import IntroScene from './scenes/IntroScene';
+import ProjectScene from './scenes/ProjectScene';
+import type { Manifest } from './types';
+
+const INTRO_S = 5;
+const POLL_MS = 15_000;
+const MAX_UPTIME_MS = 12 * 3600_000;
+
+// Une scène qui plante ne doit jamais figer la TV : on passe à la suivante.
+class Boundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    this.props.onError();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+export default function App() {
+  const [manifest, setManifest] = useState<Manifest>();
+  const [step, setStep] = useState(0);
+  const latestVersion = useRef<string | undefined>(undefined);
+  const bootedAt = useRef(Date.now());
+
+  useEffect(() => {
+    const load = () =>
+      fetch('/manifest.json', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+        .then((m: Manifest) => {
+          latestVersion.current = m.version;
+          setManifest((prev) => prev ?? m);
+        })
+        .catch(() => {});
+    load();
+    const id = setInterval(load, POLL_MS);
+    return () => clearInterval(id);
+  }, []);
+
+  const count = manifest ? manifest.projects.length + 1 : 1;
+  const project = manifest && step % count > 0 ? manifest.projects[(step % count) - 1] : undefined;
+  const duration = project ? project.duration : INTRO_S;
+
+  const next = () => {
+    const wraps = (step + 1) % count === 0;
+    const stale = latestVersion.current !== manifest?.version || Date.now() - bootedAt.current > MAX_UPTIME_MS;
+    if (wraps && stale) return window.location.reload();
+    setStep(step + 1);
+  };
+
+  useEffect(() => {
+    if (!manifest) return;
+    const t = setTimeout(next, duration * 1000);
+    return () => clearTimeout(t);
+  }, [manifest, step]);
+
+  return (
+    <Stage>
+      {manifest && (
+        <Boundary key={step} onError={next}>
+          {project ? <ProjectScene project={project} /> : <IntroScene duration={INTRO_S} />}
+        </Boundary>
+      )}
+    </Stage>
+  );
+}
