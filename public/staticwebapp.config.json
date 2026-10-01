@@ -1,0 +1,8 @@
+{
+  "routes": [
+    {
+      "route": "/manifest.json",
+      "headers": { "Cache-Control": "no-cache, no-store, must-revalidate" }
+    }
+  ]
+}
