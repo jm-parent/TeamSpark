@@ -1,10 +1,17 @@
 :root {
-  --bg: #070b1a;
-  --accent: #7c5cff;
-  --accent-2: #22d3ee;
-  --warm: #ffb454;
-  --text: #f4f6ff;
-  --muted: #aab2d5;
+  /* Charte Magellan 2026 */
+  --nuit: #000038;
+  --marine: #000082;
+  --cobalt: #2543b9;
+  --azur: #4a85f6;
+  --indigo-pastel: #b9b4ff;
+  --safran: #ffc33c;
+  --bg: var(--nuit);
+  --text: #fff;
+  --muted: rgba(255, 255, 255, 0.82);
+  --grad-blue: linear-gradient(90deg, var(--marine), var(--cobalt), var(--azur));
+  --font-title: 'Josefin Sans', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, 'Segoe UI', Arial, sans-serif;
 }
 
 html,
@@ -15,7 +22,13 @@ body {
   background: #000;
   cursor: none;
   color: var(--text);
-  font-family: system-ui, 'Segoe UI', Roboto, Arial, sans-serif;
+  font-family: var(--font-body);
+}
+
+h1,
+h2 {
+  font-family: var(--font-title);
+  font-weight: 700;
 }
 
 /* Stage : 1920x1080 fixe, mis à l'échelle en JS */
@@ -56,12 +69,12 @@ body {
 .beam-1 {
   left: -400px;
   top: -500px;
-  background: radial-gradient(circle, rgba(124, 92, 255, 0.4) 0%, rgba(124, 92, 255, 0) 62%);
+  background: radial-gradient(circle, rgba(37, 67, 185, 0.75) 0%, rgba(37, 67, 185, 0) 62%);
 }
 .beam-2 {
   right: -500px;
   bottom: -600px;
-  background: radial-gradient(circle, rgba(34, 211, 238, 0.28) 0%, rgba(34, 211, 238, 0) 62%);
+  background: radial-gradient(circle, rgba(74, 133, 246, 0.45) 0%, rgba(185, 180, 255, 0) 62%);
 }
 
 /* Rideaux de transition */
@@ -75,11 +88,11 @@ body {
   will-change: transform;
 }
 .wipe-a {
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  background: var(--grad-blue);
   z-index: 11;
 }
 .wipe-b {
-  background: #0b1020;
+  background: var(--marine);
   z-index: 10;
 }
 
@@ -117,7 +130,7 @@ body {
   height: 6px;
   margin: 24px auto 0;
   border-radius: 3px;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  background: var(--safran);
   transform-origin: left;
 }
 .intro-tag {
@@ -167,8 +180,8 @@ body {
   padding: 10px 24px;
   border-radius: 999px;
   font-size: 26px;
-  background: rgba(255, 255, 255, 0.09);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--azur);
 }
 
 .frame {
@@ -179,8 +192,8 @@ body {
   height: 506px;
   border-radius: 28px;
   overflow: hidden;
-  background: #0b1020;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.12);
+  background: var(--marine);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 0 2px var(--cobalt);
 }
 .shot,
 .vid,
@@ -202,7 +215,7 @@ body {
   justify-content: center;
   font-size: 260px;
   font-weight: 700;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  background: linear-gradient(135deg, var(--marine), var(--cobalt), var(--azur));
 }
 
 .qr {
