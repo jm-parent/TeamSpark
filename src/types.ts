@@ -5,6 +5,7 @@ export type Project = {
   team: string[];
   logo?: string;
   images: string[];
+  video?: string;
   youtube?: string;
   link?: string;
   duration: number;

@@ -34,6 +34,13 @@ test('erreurs regroupées : média absent, URL youtube, titre manquant', () => {
   assert.throws(() => loadProjects(root), (e) => /a: .*nope\.png/.test(e.message) && /a: .*youtube/.test(e.message) && /b: title requis/.test(e.message));
 });
 
+test('vidéo locale : chemin résolu, extension et fichier validés', () => {
+  const ok = fixture({ 'a/project.md': '---\ntitle: A\nvideo: v.mp4\n---\n', 'a/v.mp4': 'x' });
+  assert.equal(loadProjects(ok)[0].video, '/projects/a/v.mp4');
+  const bad = fixture({ 'a/project.md': '---\ntitle: A\nvideo: v.mov\n---\n', 'a/v.mov': 'x' });
+  assert.throws(() => loadProjects(bad), /\.mp4 ou \.webm/);
+});
+
 test('la version change quand un média change', () => {
   const root = fixture({ 'a/project.md': '---\ntitle: A\nlogo: l.svg\n---\n', 'a/l.svg': '1' });
   const pub = mkdtempSync(join(tmpdir(), 'pub-'));

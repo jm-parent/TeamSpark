@@ -30,6 +30,7 @@ function parseProject(dir, slug) {
   if (!d.title || typeof d.title !== 'string') errors.push('title requis');
   const duration = d.duration ?? DEFAULT_DURATION;
   if (typeof duration !== 'number' || duration < 5 || duration > 120) errors.push('duration doit être un nombre entre 5 et 120');
+  if (d.video != null && !/\.(mp4|webm)$/i.test(String(d.video))) errors.push('video doit être un fichier .mp4 ou .webm');
   if (d.youtube != null && !YOUTUBE_ID.test(String(d.youtube))) errors.push('youtube doit être un ID de 11 caractères, pas une URL');
   if (d.link != null && !/^https?:\/\//.test(String(d.link))) errors.push('link doit commencer par http(s)://');
 
@@ -40,6 +41,7 @@ function parseProject(dir, slug) {
     team: (d.team ?? []).map(String),
     logo: media(d.logo),
     images: (d.images ?? []).map(media).filter(Boolean),
+    video: media(d.video),
     youtube: d.youtube ? String(d.youtube) : undefined,
     link: d.link ? String(d.link) : undefined,
     duration,

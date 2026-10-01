@@ -94,10 +94,17 @@ body {
 /* Intro */
 .intro {
   text-align: center;
+  padding-top: 190px;
+}
+.intro-logo {
+  display: block;
+  height: 240px;
+  margin: 0 auto 24px;
+  border-radius: 44px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
 }
 .intro-name {
   margin: 0;
-  padding-top: 400px;
   font-size: 200px;
   line-height: 1.05;
   letter-spacing: -4px;
@@ -176,6 +183,7 @@ body {
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 .shot,
+.vid,
 .yt {
   position: absolute;
   left: 0;

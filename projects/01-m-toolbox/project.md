@@ -1,9 +1,9 @@
 ---
 title: M'Toolbox
-description: La boîte à outils interne qui regroupe les utilitaires de toute l'équipe au même endroit.
-team: [Alice Martin, Karim Benali, Sophie Durand]
+description: "Retrouvez en un clic tous les projets internes : cherchez, filtrez, ouvrez la fiche, puis téléchargez et installez l'outil sans quitter l'application."
+team: [Jean-Marie Parent]
 logo: logo.svg
-images: [cover.svg]
-link: https://example.com/m-toolbox
-duration: 15
+video: brag.mp4
+link: https://github.com/jm-parent/M-Toolbox
+duration: 21
 ---

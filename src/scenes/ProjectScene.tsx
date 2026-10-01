@@ -25,6 +25,7 @@ export default function ProjectScene({ project: p }: { project: Project }) {
     if (p.team.length) tl.from('.pill', { y: 20, opacity: 0, duration: 0.5, stagger: 0.1, ease: 'power2.out' }, 1.4);
     if (p.link) tl.from('.qr', { scale: 0.8, opacity: 0, duration: 0.6, ease: 'back.out(1.7)' }, 1.8);
     if (p.youtube) tl.fromTo('.yt', { opacity: 0 }, { opacity: 1, duration: 0.8 }, 2);
+    if (p.video) tl.fromTo('.vid', { opacity: 0 }, { opacity: 1, duration: 0.8 }, 1);
 
     // Diaporama Ken Burns : chaque image recouvre la précédente.
     const shots = gsap.utils.toArray<HTMLElement>('.shot');
@@ -58,10 +59,11 @@ export default function ProjectScene({ project: p }: { project: Project }) {
       </div>
 
       <div className="frame">
-        {p.images.length === 0 && !p.youtube && <div className="frame-fallback">{p.title.charAt(0)}</div>}
+        {p.images.length === 0 && !p.youtube && !p.video && <div className="frame-fallback">{p.title.charAt(0)}</div>}
         {p.images.map((src) => (
           <img className="shot" src={src} alt="" key={src} />
         ))}
+        {p.video && <video className="vid" src={p.video} autoPlay muted loop playsInline />}
         {p.youtube && <iframe className="yt" src={youtubeSrc(p.youtube)} allow="autoplay; encrypted-media" tabIndex={-1} title={p.title} />}
       </div>
 
