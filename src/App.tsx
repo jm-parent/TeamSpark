@@ -8,6 +8,15 @@ const INTRO_S = 5;
 const POLL_MS = 15_000;
 const MAX_UPTIME_MS = 12 * 3600_000;
 
+const shuffled = (n: number) => {
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
 // Une scène qui plante ne doit jamais figer la TV : on passe à la suivante.
 class Boundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -25,6 +34,7 @@ class Boundary extends Component<{ onError: () => void; children: ReactNode }, {
 export default function App() {
   const [manifest, setManifest] = useState<Manifest>();
   const [step, setStep] = useState(0);
+  const [order, setOrder] = useState<number[]>([]);
   const latestVersion = useRef<string | undefined>(undefined);
   const bootedAt = useRef(Date.now());
 
@@ -34,6 +44,7 @@ export default function App() {
         .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
         .then((m: Manifest) => {
           latestVersion.current = m.version;
+          setOrder((o) => (o.length ? o : shuffled(m.projects.length)));
           setManifest((prev) => prev ?? m);
         })
         .catch(() => {});
@@ -43,13 +54,14 @@ export default function App() {
   }, []);
 
   const count = manifest ? manifest.projects.length + 1 : 1;
-  const project = manifest && step % count > 0 ? manifest.projects[(step % count) - 1] : undefined;
+  const project = manifest && step % count > 0 ? manifest.projects[order[(step % count) - 1]] : undefined;
   const duration = project ? project.duration : INTRO_S;
 
   const next = () => {
     const wraps = (step + 1) % count === 0;
     const stale = latestVersion.current !== manifest?.version || Date.now() - bootedAt.current > MAX_UPTIME_MS;
     if (wraps && stale) return window.location.reload();
+    if (wraps) setOrder(shuffled(order.length));
     setStep(step + 1);
   };
 
