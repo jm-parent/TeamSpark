@@ -13,13 +13,19 @@ export function createGuard({ jobDir, skillsDir, onShell = () => {}, log = () =>
   const readRoots = [jobDir, skillsDir, resolve(tmpdir()), resolve(homedir(), '.hyperframes')];
   const writeRoots = [jobDir, resolve(tmpdir())];
   const shellOk = new RegExp(
-    `^(timeout\\s+\\d+\\s+)?(cd|ls|cat|mkdir|cp|mv|echo|pwd|head|tail|wc|grep|test|which|find|zip|sleep|ffmpeg|ffprobe|npx\\s+(--yes\\s+|-y\\s+|--no-install\\s+)?hyperframes|hyperframes|node\\s+["']?${escapeRe(skillsDir)})\\b`,
+    `^(timeout\\s+\\d+\\s+)?(HYPERFRAMES_\\w+=\\S+\\s+)*(cd|ls|cat|mkdir|cp|mv|echo|pwd|head|tail|wc|grep|test|which|find|zip|sleep|sed\\s+-n|ffmpeg|ffprobe|npx\\s+(--yes\\s+|-y\\s+|--no-install\\s+)?hyperframes|hyperframes|node\\s+["']?${escapeRe(skillsDir)})\\b`,
   );
+
+  const RM_OK = /^rm(\s+(-[rf]+|[\w][\w./-]*))+$/; // chemins relatifs sans « .. »
+  const segmentOk = (s) => {
+    s = s.trim().replace(/^do\s+/, '');
+    return !s || s === 'done' || /^for\s+\w+\s+in\s/.test(s) || shellOk.test(s) || (RM_OK.test(s) && !s.includes('..'));
+  };
 
   const shellAllowed = (cmd) =>
     !SHELL_BAD.test(cmd) &&
     !cmd.replaceAll(jobDir, '').includes(dirname(jobDir)) && // pas d'accès aux dossiers des autres jobs
-    cmd.split(/&&|\|\||;|\||\n/).every((s) => !s.trim() || shellOk.test(s.trim()));
+    cmd.split(/&&|\|\||;|\||\n/).every(segmentOk);
 
   const guard = (req) => {
     const target = req.path ?? req.fileName ?? req.filePath;

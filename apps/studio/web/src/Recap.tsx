@@ -1,3 +1,4 @@
+import Journal from './Journal';
 import type { FileInfo, JobView } from './types';
 
 const size = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} Mo` : `${Math.max(1, Math.round(n / 1024))} Ko`);
@@ -26,12 +27,7 @@ export default function Recap({ job, onReset }: { job: JobView; onReset: () => v
         <p key={w} className="warn">⚠ {w}</p>
       ))}
       {r.omitted.length > 0 && <p className="hint">Champs omis faute d'information : {r.omitted.join(', ')}.</p>}
-      {r.warnings.length > 0 && job.log.length > 0 && (
-        <details open>
-          <summary>Journal de génération</summary>
-          <pre className="log">{job.log.join('\n')}</pre>
-        </details>
-      )}
+      <Journal log={job.log} open={r.warnings.length > 0} />
 
       {video && <video controls src={url(video.name)} className="video" />}
       {logo && <img className="logo" src={url(logo.name)} alt="Logo" />}

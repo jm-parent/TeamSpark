@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { JobView } from './types';
+import Journal from './Journal';
 import Recap from './Recap';
 
 export default function JobScreen({ id, onReset }: { id: string; onReset: () => void }) {
@@ -37,6 +38,7 @@ export default function JobScreen({ id, onReset }: { id: string; onReset: () => 
       <section className="card center">
         <h2>La génération a échoué</h2>
         <p className="error">{job.error}</p>
+        <Journal log={job.log} open />
         <button className="btn" onClick={onReset}>Revenir au formulaire</button>
       </section>
     );

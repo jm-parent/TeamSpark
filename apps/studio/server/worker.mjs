@@ -73,6 +73,7 @@ async function main() {
     }),
   });
   session.on('tool.execution_start', (e) => log(`outil : ${e.data?.toolName ?? '?'}`));
+  session.on('tool.execution_complete', (e) => e.data?.success === false && log(`échec outil : ${e.data?.error?.message ?? '?'}`));
   session.on('assistant.message', (e) => log(String(e.data?.content ?? '').split('\n')[0]));
 
   try {
