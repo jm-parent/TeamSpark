@@ -73,8 +73,11 @@ export function mountAuth(app) {
         redirect_uri: redirectUri(),
       }),
     });
-    const { access_token: token } = await tokenRes.json();
-    if (!token) return c.text("GitHub n'a pas délivré de jeton.", 502);
+    const { access_token: token, error, error_description: detail } = await tokenRes.json();
+    if (!token) {
+      console.error(`OAuth GitHub refusé : ${error} ${detail ?? ''}`);
+      return c.text(`GitHub n'a pas délivré de jeton (${error ?? 'réponse vide'} : ${detail ?? 'sans détail'}).`, 502);
+    }
 
     const userRes = await fetch('https://api.github.com/user', {
       headers: { Authorization: `Bearer ${token}`, 'User-Agent': 'teamspark-studio' },
