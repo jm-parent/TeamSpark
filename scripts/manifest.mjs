@@ -72,6 +72,8 @@ export function loadProjects(dir) {
 
 function hashDir(dir, slugs) {
   const h = createHash('sha1');
+  // Le SHA du commit force un nouveau hash quand seul le code change.
+  h.update(process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? '');
   for (const slug of slugs) {
     for (const f of readdirSync(join(dir, slug)).sort()) {
       h.update(`${slug}/${f}`).update(readFileSync(join(dir, slug, f)));

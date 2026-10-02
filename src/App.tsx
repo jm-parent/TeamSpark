@@ -63,8 +63,8 @@ export default function App() {
 
   const next = () => {
     const wraps = (step + 1) % count === 0;
-    const stale = latestVersion.current !== manifest?.version || Date.now() - bootedAt.current > MAX_UPTIME_MS;
-    if (wraps && stale) return window.location.reload();
+    const outdated = latestVersion.current !== manifest?.version;
+    if (outdated || (wraps && Date.now() - bootedAt.current > MAX_UPTIME_MS)) return window.location.reload();
     if (wraps) setOrder(shuffled(order.length));
     setStep(step + 1);
   };
