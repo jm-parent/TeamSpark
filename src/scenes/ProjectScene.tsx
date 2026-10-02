@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import QRCode from 'qrcode';
 import type { Project } from '../types';
@@ -8,6 +8,40 @@ const titleSize = (t: string) => (t.length > 40 ? 56 : t.length > 24 ? 68 : 84);
 
 const youtubeSrc = (id: string) =>
   `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&controls=0&loop=1&playlist=${id}&modestbranding=1&rel=0&playsinline=1&disablekb=1&fs=0&iv_load_policy=3`;
+
+// Vidéo dessinée sur un canvas depuis un <video> hors DOM : les navigateurs TV (TCL…) ne détectent plus de balise <video> à proposer en popup.
+function CanvasVideo({ src }: { src: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current!;
+    const ctx = canvas.getContext('2d')!;
+    const v = document.createElement('video');
+    v.muted = true;
+    v.loop = true;
+    v.playsInline = true;
+    v.src = src;
+    v.play().catch(() => {});
+    let raf = 0;
+    const draw = () => {
+      if (v.readyState >= 2 && v.videoWidth) {
+        if (canvas.width !== v.videoWidth) {
+          canvas.width = v.videoWidth;
+          canvas.height = v.videoHeight;
+        }
+        ctx.drawImage(v, 0, 0);
+      }
+      raf = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => {
+      cancelAnimationFrame(raf);
+      v.pause();
+      v.removeAttribute('src');
+      v.load();
+    };
+  }, [src]);
+  return <canvas className="vid" ref={ref} />;
+}
 
 export default function ProjectScene({ project: p }: { project: Project }) {
   const [qr, setQr] = useState<string>();
@@ -63,7 +97,7 @@ export default function ProjectScene({ project: p }: { project: Project }) {
         {p.images.map((src) => (
           <img className="shot" src={src} alt="" key={src} />
         ))}
-        {p.video && <video className="vid" src={p.video} autoPlay muted loop playsInline />}
+        {p.video && <CanvasVideo src={p.video} />}
         {p.youtube && <iframe className="yt" src={youtubeSrc(p.youtube)} allow="autoplay; encrypted-media" tabIndex={-1} title={p.title} />}
       </div>
 

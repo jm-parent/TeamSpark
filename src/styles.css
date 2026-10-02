@@ -139,6 +139,61 @@ h2 {
   color: var(--muted);
 }
 
+/* Outro */
+.outro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 130px;
+  box-sizing: border-box;
+}
+.outro-title {
+  margin: 0;
+  font-size: 110px;
+  letter-spacing: -2px;
+}
+.outro-goals {
+  display: flex;
+  gap: 48px;
+  margin-top: 80px;
+}
+.outro-goal {
+  width: 500px;
+  padding: 44px 40px;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--azur);
+}
+.outro-goal h2 {
+  margin: 0;
+  font-size: 60px;
+  color: var(--safran);
+}
+.outro-goal p {
+  margin: 20px 0 0;
+  font-size: 34px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.outro-cta {
+  margin-top: 90px;
+  text-align: center;
+}
+.outro-cta p {
+  margin: 0;
+  font-size: 40px;
+  color: var(--muted);
+}
+.outro-cta strong {
+  display: inline-block;
+  margin-top: 20px;
+  padding: 16px 48px;
+  border-radius: 999px;
+  font-size: 56px;
+  color: var(--nuit);
+  background: var(--safran);
+}
+
 /* Scène projet */
 .text {
   position: absolute;

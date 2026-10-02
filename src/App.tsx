@@ -1,10 +1,12 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import Stage from './Stage';
 import IntroScene from './scenes/IntroScene';
+import OutroScene from './scenes/OutroScene';
 import ProjectScene from './scenes/ProjectScene';
 import type { Manifest } from './types';
 
 const INTRO_S = 5;
+const OUTRO_S = 12;
 const POLL_MS = 15_000;
 const MAX_UPTIME_MS = 12 * 3600_000;
 
@@ -53,9 +55,11 @@ export default function App() {
     return () => clearInterval(id);
   }, []);
 
-  const count = manifest ? manifest.projects.length + 1 : 1;
-  const project = manifest && step % count > 0 ? manifest.projects[order[(step % count) - 1]] : undefined;
-  const duration = project ? project.duration : INTRO_S;
+  const count = manifest ? manifest.projects.length + 2 : 1;
+  const pos = step % count;
+  const isOutro = !!manifest && pos === count - 1;
+  const project = manifest && pos > 0 && !isOutro ? manifest.projects[order[pos - 1]] : undefined;
+  const duration = project ? project.duration : isOutro ? OUTRO_S : INTRO_S;
 
   const next = () => {
     const wraps = (step + 1) % count === 0;
@@ -75,7 +79,13 @@ export default function App() {
     <Stage>
       {manifest && (
         <Boundary key={step} onError={next}>
-          {project ? <ProjectScene project={project} /> : <IntroScene duration={INTRO_S} />}
+          {project ? (
+            <ProjectScene project={project} />
+          ) : isOutro ? (
+            <OutroScene duration={OUTRO_S} />
+          ) : (
+            <IntroScene duration={INTRO_S} />
+          )}
         </Boundary>
       )}
     </Stage>
