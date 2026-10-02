@@ -88,6 +88,7 @@ export default function App() {
           )}
         </Boundary>
       )}
+      {manifest && <div className="version">v{manifest.version}</div>}
     </Stage>
   );
 }
