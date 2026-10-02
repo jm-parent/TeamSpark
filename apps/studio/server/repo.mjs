@@ -112,10 +112,10 @@ async function fromAdo({ org, project, repo }, token, f) {
 }
 
 // --- Code source : archive du dépôt, filtrée et écrite sous dest pour que l'agent la lise.
-const ZIP_MAX = 40_000_000;
+const ZIP_MAX = 80_000_000;
 const FILE_MAX = 150_000;
-const FILES_MAX = 1500;
-const TOTAL_MAX = 8_000_000;
+const FILES_MAX = 3000;
+const TOTAL_MAX = 16_000_000;
 const SKIP_DIR = new Set(['node_modules', '.git', 'dist', 'build', '.next', 'vendor', 'bin', 'obj', '__pycache__', '.venv', 'venv', 'target', 'coverage', '.idea', '.vs']);
 const SKIP_FILE = /\.(png|jpe?g|gif|webp|ico|svg|pdf|zip|gz|tgz|mp[34]|mov|woff2?|ttf|eot|otf|dll|exe|so|class|jar|lock|map|snap)$|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$|\.min\.(js|css)$/i;
 
