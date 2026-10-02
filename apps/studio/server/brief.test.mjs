@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { parseBrief, writeWorkspace } from './brief.mjs';
+
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(16)]);
+const base = { title: 'Mon outil', description: 'Une description', useCase: 'Je clique, ça marche' };
+
+test('champs obligatoires et durée par défaut', () => {
+  assert.equal(parseBrief(base, [], undefined).brief.duration, 20);
+  assert.throws(() => parseBrief({ ...base, title: ' ' }, [], undefined), /titre/);
+  assert.throws(() => parseBrief({ ...base, duration: '10' }, [], undefined), /durée/);
+  assert.throws(() => parseBrief({ ...base, duration: '121' }, [], undefined), /durée/);
+  assert.throws(() => parseBrief({ ...base, link: 'ftp://x' }, [], undefined), /http/);
+});
+
+test('fichiers : le contenu prime sur le type déclaré', () => {
+  assert.throws(() => parseBrief(base, [{ buf: Buffer.from('<html>') }], undefined), /Capture 1/);
+  assert.throws(() => parseBrief({ ...base, logoMode: 'upload' }, [], undefined), /Logo|logo/);
+  assert.equal(parseBrief(base, [{ buf: PNG }], undefined).screens[0].ext, 'png');
+});
+
+test('workspace : README, captures, logo et brief.json', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'studio-'));
+  const parsed = parseBrief(
+    { ...base, team: 'Ada Lovelace, Alan Turing', logoMode: 'upload' },
+    [{ buf: PNG, caption: 'Accueil' }],
+    { buf: PNG },
+  );
+  writeWorkspace(dir, parsed);
+  assert.ok(existsSync(join(dir, 'docs/screenshots/01.png')));
+  assert.ok(existsSync(join(dir, 'assets/logo.png')));
+  const readme = readFileSync(join(dir, 'README.md'), 'utf8');
+  assert.match(readme, /^# Mon outil\n\n> Une description/);
+  assert.match(readme, /!\[Accueil\]\(docs\/screenshots\/01\.png\)/);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'studio-brief.json'), 'utf8')).team, ['Ada Lovelace', 'Alan Turing']);
+});

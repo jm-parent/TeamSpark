@@ -1,0 +1,139 @@
+import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { extname, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { serve } from '@hono/node-server';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { streamSSE } from 'hono/streaming';
+import { mountAuth } from './auth.mjs';
+import { LIMITS, parseBrief, writeWorkspace } from './brief.mjs';
+import { createJob, getJob, hasActiveJob, jobDir, newJobDir, publicView } from './runner.mjs';
+
+const WEB_DIST = fileURLToPath(new URL('../web/dist', import.meta.url));
+const MIME = {
+  '.md': 'text/markdown; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+};
+
+const app = new Hono();
+mountAuth(app);
+
+app.get('/api/me', (c) => c.json({ login: c.get('user').login }));
+
+const asArray = (v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
+const readFiles = async (list) =>
+  Promise.all(asArray(list).filter((f) => f instanceof File && f.size).map(async (f) => ({ buf: Buffer.from(await f.arrayBuffer()) })));
+
+app.post(
+  '/api/jobs',
+  bodyLimit({ maxSize: (LIMITS.screens * LIMITS.screenBytes) + LIMITS.logoBytes + 1_000_000, onError: (c) => c.json({ error: 'Envoi trop volumineux.' }, 413) }),
+  async (c) => {
+    const user = c.get('user');
+    if (hasActiveJob(user.id)) return c.json({ error: 'Une génération est déjà en cours pour ce compte.' }, 429);
+
+    const form = await c.req.parseBody({ all: true });
+    const screens = await readFiles(form.screens);
+    asArray(form.captions).forEach((cap, i) => screens[i] && (screens[i].caption = cap));
+    const [logo] = await readFiles(form.logo);
+
+    let parsed;
+    try {
+      parsed = parseBrief(form, screens, logo);
+    } catch (e) {
+      return c.json({ error: e.message }, 400);
+    }
+
+    const id = randomUUID();
+    try {
+      writeWorkspace(newJobDir(id), parsed);
+    } catch (e) {
+      rmSync(jobDir(id), { recursive: true, force: true });
+      throw e;
+    }
+    createJob({ id, owner: user.id, token: user.token, brief: parsed.brief });
+    return c.json({ id }, 201);
+  },
+);
+
+const own = (c) => getJob(c.req.param('id'), c.get('user').id);
+
+app.get('/api/jobs/:id', (c) => {
+  const job = own(c);
+  return job ? c.json(publicView(job)) : c.json({ error: 'Introuvable.' }, 404);
+});
+
+app.get('/api/jobs/:id/events', (c) => {
+  const job = own(c);
+  if (!job) return c.json({ error: 'Introuvable.' }, 404);
+  return streamSSE(c, async (stream) => {
+    const send = (ev) => stream.writeSSE({ event: ev.type, data: JSON.stringify(ev) });
+    let finished = false;
+    const queue = [];
+    let wake;
+    const listener = (ev) => (queue.push(ev), wake?.());
+    job.listeners.add(listener);
+    stream.onAbort(() => (finished = true, wake?.()));
+    try {
+      await send({ type: 'snapshot', job: publicView(job) });
+      if (job.status === 'done' || job.status === 'error') return;
+      while (!finished) {
+        if (!queue.length) await new Promise((r) => ((wake = r), setTimeout(r, 15_000)));
+        if (!queue.length) {
+          await stream.writeSSE({ event: 'ping', data: '' }); // maintient la connexion ouverte à travers l'ingress
+          continue;
+        }
+        const ev = queue.shift();
+        await send(ev);
+        if (ev.type === 'end') break;
+      }
+    } finally {
+      job.listeners.delete(listener);
+    }
+  });
+});
+
+const download = (c, path, headers = {}) => {
+  const ext = extname(path).toLowerCase();
+  return c.body(readFileSync(path), 200, {
+    'Content-Type': MIME[ext] ?? 'application/octet-stream',
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "sandbox; default-src 'none'", // un SVG ou un fichier utilisateur ne doit jamais exécuter de script
+    ...headers,
+  });
+};
+
+app.get('/api/jobs/:id/files/*', (c) => {
+  const job = own(c);
+  const name = decodeURIComponent(c.req.path.split('/files/')[1] ?? '');
+  const path = job?.result?.served[name]; // liste blanche : seuls les fichiers du récap sont servis
+  if (!path) return c.json({ error: 'Introuvable.' }, 404);
+  const dl = c.req.query('download') === '1' ? { 'Content-Disposition': `attachment; filename="${name.split('/').pop()}"` } : {};
+  return download(c, path, dl);
+});
+
+app.get('/api/jobs/:id/zip', (c) => {
+  const job = own(c);
+  if (!job?.result) return c.json({ error: 'Introuvable.' }, 404);
+  return download(c, `${jobDir(job.id)}/result.zip`, {
+    'Content-Type': 'application/zip',
+    'Content-Disposition': `attachment; filename="${job.result.slug}.zip"`,
+  });
+});
+
+app.use('/*', serveStatic({ root: relative(process.cwd(), WEB_DIST).replaceAll('\\', '/') || '.' }));
+app.get('*', (c) =>
+  existsSync(`${WEB_DIST}/index.html`)
+    ? c.html(readFileSync(`${WEB_DIST}/index.html`, 'utf8'))
+    : c.text('Front non construit : npm run build.', 404),
+);
+
+const port = Number(process.env.PORT ?? 3001);
+serve({ fetch: app.fetch, port }, () => console.log(`TeamSparkStudio : http://localhost:${port}`));

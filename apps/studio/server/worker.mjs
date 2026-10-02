@@ -1,0 +1,103 @@
+// Processus enfant : un job = un client Copilot + une session qui exécute les vrais skills sur le dossier du job.
+// Protocole : 1re ligne de stdin = token GitHub de l'utilisateur ; stdout = événements JSON, un par ligne.
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import { CopilotClient } from '@github/copilot-sdk';
+import { createGuard } from './guard.mjs';
+
+const jobDir = resolve(process.env.STUDIO_JOB_DIR);
+const skillsDir = resolve(process.env.STUDIO_SKILLS_DIR || join(homedir(), '.agents', 'skills'));
+const brief = JSON.parse(readFileSync(join(jobDir, 'studio-brief.json'), 'utf8'));
+const DEBUG = process.env.STUDIO_DEBUG === '1';
+
+const emit = (ev) => process.stdout.write(JSON.stringify(ev) + '\n');
+const log = (text) => emit({ type: 'log', text: String(text).slice(0, 300) });
+
+let step = 'analyse';
+const setStep = (id) => {
+  if (id !== step) emit({ type: 'step', id: (step = id) });
+};
+
+const { guard } = createGuard({
+  jobDir,
+  skillsDir,
+  log,
+  onShell: (cmd) => {
+    if (DEBUG) log(`shell ${cmd.slice(0, 200)}`);
+    if (/hyperframes\s+render/.test(cmd)) setStep('video-render');
+    else if (/hyperframes\s+(init|add|catalog|check|lint|snapshot)/.test(cmd)) setStep('video-compose');
+  },
+});
+// --- Logo généré : on n'embarque que du SVG inerte.
+const UNSAFE_SVG = /<script|<foreignObject|\son\w+\s*=|(?:href|src)\s*=\s*["']?(?:https?:|data:|javascript:)/i;
+const logoPrompt = () =>
+  `Crée le fichier assets/logo.svg : un logo vectoriel simple et lisible pour « ${brief.title} » (voir README.md). ` +
+  'Format carré viewBox="0 0 512 512", 2 à 3 couleurs prises dans la charte Magellan (#000038, #000082, #2543b9, #4a85f6, #b9b4ff, #ffc33c), ' +
+  "formes géométriques uniquement, sans texte, sans police, sans script, sans image ni lien externe. N'écris que ce fichier.";
+
+const sparkPrompt = () => {
+  const logo = existsSync(join(jobDir, 'assets')) && ['svg', 'png', 'jpg', 'webp'].some((e) => existsSync(join(jobDir, 'assets', `logo.${e}`)));
+  return [
+    'Utilise le skill spark-gen sur ce dossier.',
+    "Contexte imposé (génération automatique, personne ne peut répondre à tes questions) :",
+    "- Ce dossier ne contient pas de code : il décrit une initiative. Sources de vérité : README.md, studio-brief.json, docs/screenshots/ (captures de l'application dans l'ordre du parcours, à regarder), assets/ (logo).",
+    `- Étape 0 déjà répondue : durée de la vidéo N = ${brief.duration} secondes. Ne pose aucune question.`,
+    "- title, team et link viennent de studio-brief.json (pas de dépôt git, pas de git shortlog). Omet team et link s'ils sont vides.",
+    logo ? '- Un logo existe dans assets/ : utilise-le tel quel.' : "- Il n'y a pas de logo : omets `logo:`.",
+    `- /brag : l'approbation avant rendu est déjà donnée. Saute l'aperçu et rends directement brag.mp4 avec --duration ${brief.duration} --format landscape. Pour l'inspection (étape 1 de brag), le produit est décrit par le README et les captures ; la palette vient du logo et des captures.`,
+    "- Ne réinstalle aucun skill ; si Hyperframes signale un problème, corrige-le ou omets la vidéo comme prévu par le skill.",
+    '- Termine par le récapitulatif demandé par le skill, en français. N’invente rien.',
+  ].join('\n');
+};
+
+async function main() {
+  const token = await new Promise((res) => createInterface({ input: process.stdin }).once('line', res));
+  // Le jeton doit être passé à la session : au niveau du client il n'est pas transmis aux requêtes modèle (vérifié avec le SDK 1.0.x).
+  const client = new CopilotClient({
+    useLoggedInUser: false,
+    baseDirectory: join(jobDir, '.copilot'),
+    ...(process.env.STUDIO_LOG_LEVEL && { logLevel: process.env.STUDIO_LOG_LEVEL }),
+  });
+  await client.start();
+  const session = await client.createSession({
+    gitHubToken: token.trim(),
+    ...(process.env.STUDIO_MODEL && { model: process.env.STUDIO_MODEL }),
+    workingDirectory: jobDir,
+    skillDirectories: [skillsDir],
+    onPermissionRequest: guard,
+    onUserInputRequest: async () => ({
+      answer: `Aucun humain disponible : applique le brief (durée ${brief.duration} s) et les valeurs par défaut du skill, sans autre question.`,
+      wasFreeform: true,
+    }),
+  });
+  session.on('tool.execution_start', (e) => log(`outil : ${e.data?.toolName ?? '?'}`));
+  session.on('assistant.message', (e) => log(String(e.data?.content ?? '').split('\n')[0]));
+
+  try {
+    if (brief.logoMode === 'ai') {
+      setStep('logo');
+      await session.sendAndWait({ prompt: logoPrompt() }, 5 * 60_000);
+      const svg = join(jobDir, 'assets', 'logo.svg');
+      if (existsSync(svg) && UNSAFE_SVG.test(readFileSync(svg, 'utf8'))) {
+        rmSync(svg);
+        log('logo généré refusé (contenu actif) : poursuite sans logo');
+      } else if (!existsSync(svg)) log("le logo n'a pas été généré : poursuite sans logo");
+      setStep('analyse');
+    }
+    await session.sendAndWait({ prompt: sparkPrompt() }, 30 * 60_000);
+    emit({ type: 'done' });
+  } finally {
+    await session.disconnect().catch(() => {});
+    await client.stop().catch(() => {});
+  }
+}
+
+main().then(
+  () => process.exit(0),
+  (e) => {
+    emit({ type: 'error', message: String(e?.message ?? e).slice(0, 500) });
+    process.exit(1);
+  },
+);

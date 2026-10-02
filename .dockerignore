@@ -1,0 +1,8 @@
+node_modules
+**/node_modules
+**/dist
+.git
+.github
+**/.skills
+apps/teamspark/public/projects
+apps/teamspark/public/manifest.json

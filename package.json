@@ -1,29 +1,12 @@
 {
-  "name": "teamspark",
+  "name": "teamspark-monorepo",
   "private": true,
-  "version": "0.1.0",
-  "type": "module",
+  "workspaces": ["apps/*"],
   "scripts": {
-    "manifest": "node scripts/manifest.mjs",
-    "dev": "npm run manifest && vite",
-    "build": "npm run manifest && tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "test": "node --test scripts/*.test.mjs"
-  },
-  "dependencies": {
-    "gsap": "^3.15.0",
-    "qrcode": "^1.5.4",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0"
-  },
-  "devDependencies": {
-    "@types/node": "^26.6.3",
-    "@types/qrcode": "^1.5.6",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.1",
-    "gray-matter": "^4.0.3",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.1"
+    "dev": "npm run dev -w apps/teamspark",
+    "build": "npm run build -w apps/teamspark",
+    "test": "npm test -w apps/teamspark",
+    "studio:dev": "npm run dev -w apps/studio",
+    "studio:build": "npm run build -w apps/studio"
   }
 }

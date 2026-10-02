@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { unzipSync } from 'fflate';
+import { buildResult } from './package.mjs';
+
+const fixture = (frontMatter, files = {}) => {
+  const job = mkdtempSync(join(tmpdir(), 'studio-pkg-'));
+  const dir = join(job, '_spotlight', 'mon-outil');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'project.md'), `---\n${frontMatter}\n---\n`);
+  for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, name), content);
+  return job;
+};
+
+test('récap, champs omis et zip au format TeamSpark', () => {
+  const job = fixture('title: Mon outil\ndescription: "Un outil."\nlogo: logo.svg\nduration: 20', { 'logo.svg': '<svg/>' });
+  mkdirSync(join(job, 'brag-output'));
+  writeFileSync(join(job, 'brag-output', 'share-copy.txt'), 'Salut');
+
+  const r = buildResult(job, 20);
+  assert.equal(r.slug, 'mon-outil');
+  assert.deepEqual(r.omitted, ['team', 'images', 'video', 'link']);
+  assert.ok(r.warnings.some((w) => /vidéo/.test(w)));
+  assert.equal(r.shareCopy, 'Salut');
+
+  const zip = unzipSync(new Uint8Array(readFileSync(join(job, 'result.zip'))));
+  assert.deepEqual(Object.keys(zip).sort(), ['extras/share-copy.txt', 'mon-outil/logo.svg', 'mon-outil/project.md']);
+});
+
+test('refuse un project.md qui cite un fichier absent ou un dossier manquant', () => {
+  assert.throws(() => buildResult(fixture('title: X\nlogo: absent.svg'), 20), /introuvable/);
+  assert.throws(() => buildResult(mkdtempSync(join(tmpdir(), 'studio-empty-')), 20), /_spotlight/);
+});

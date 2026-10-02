@@ -1,0 +1,21 @@
+export type Step = { id: string; label: string; state: 'todo' | 'running' | 'done' };
+export type FileInfo = { name: string; size: number; kind: 'md' | 'logo' | 'video' | 'image' };
+
+export type JobView = {
+  id: string;
+  title: string;
+  status: 'queued' | 'running' | 'done' | 'error';
+  steps: Step[];
+  log: string[];
+  error?: string;
+  result?: {
+    slug: string;
+    projectMd: string;
+    files: FileInfo[];
+    extras: { name: string; size: number }[];
+    shareCopy?: string;
+    omitted: string[];
+    warnings: string[];
+    videoSeconds?: number;
+  };
+};

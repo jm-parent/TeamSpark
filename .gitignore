@@ -1,4 +1,5 @@
 node_modules
 dist
-public/manifest.json
-public/projects
+.env
+apps/teamspark/public/manifest.json
+apps/teamspark/public/projects
