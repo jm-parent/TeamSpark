@@ -136,22 +136,30 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
   }
 
   return (
-    <form className="card" onSubmit={submit} ref={formRef}>
-      <h2>Votre initiative</h2>
-      <p className="hint">Plus vous donnez d'informations, meilleure sera la génération. Seuls le titre, la description et le cas d'usage sont obligatoires.</p>
+    <form className="ts-form" onSubmit={submit} ref={formRef}>
+      <div>
+        <h1>Votre initiative</h1>
+        <p className="lead">
+          Plus vous donnez d'informations, meilleure sera la génération. Seuls le <strong>titre</strong>, la <strong>description</strong> et le <strong>cas d'usage</strong> sont obligatoires.
+        </p>
+      </div>
 
-      <fieldset>
-        <legend>Pré-remplir depuis un dépôt (optionnel)</legend>
-        <label>
-          URL du dépôt GitHub ou Azure DevOps
-          <input name="repoUrl" type="url" value={repoUrl} onChange={(e) => setRepoUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), repoUrl.trim() && importRepo())} placeholder="https://github.com/org/dépôt ou https://dev.azure.com/org/projet/_git/dépôt" />
-        </label>
-        <label>
-          Jeton d'accès (PAT), seulement si le dépôt est privé
-          <input name="repoToken" type="password" autoComplete="off" value={repoToken} onChange={(e) => setRepoToken(e.target.value)} placeholder="Lecture seule suffit" />
-        </label>
-        <p className="hint">Le jeton n'est utilisé que pour lire le dépôt : il n'est ni conservé ni transmis à l'agent. Le README (et l'analyse du code) servent de contexte à la génération.</p>
-        <label className="inline">
+      <section className="panel">
+        <h2>
+          Pré-remplir depuis un dépôt <span className="tag">Optionnel</span>
+        </h2>
+        <div className="cols">
+          <label>
+            URL du dépôt GitHub ou Azure DevOps
+            <input name="repoUrl" type="url" value={repoUrl} onChange={(e) => setRepoUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), repoUrl.trim() && importRepo())} placeholder="https://github.com/org/dépôt" />
+          </label>
+          <label>
+            <span>Jeton d'accès (PAT) <small>(dépôt privé)</small></span>
+            <input name="repoToken" type="password" autoComplete="off" value={repoToken} onChange={(e) => setRepoToken(e.target.value)} placeholder="Lecture seule suffit" />
+          </label>
+        </div>
+        <p className="note">Le jeton n'est utilisé que pour lire le dépôt : il n'est ni conservé ni transmis à l'agent. Le README (et l'analyse du code) servent de contexte à la génération.</p>
+        <label className="check">
           <input type="checkbox" checked={wantAnalysis} onChange={(e) => setWantAnalysis(e.target.checked)} /> Analyser le code avec l'IA (cas d'usage, navigation, écrans ; quelques minutes, consomme votre quota Copilot)
         </label>
         <button type="button" className="btn ghost" disabled={importing || !!analyzing || !repoUrl.trim()} onClick={importRepo}>{importing ? 'Import…' : 'Importer'}</button>
@@ -164,43 +172,61 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
             <pre>{analysisText}</pre>
           </details>
         )}
+      </section>
+
+      <fieldset className="sec">
+        <legend>
+          Informations essentielles <span className="tag">Requis</span>
+        </legend>
+        <label>
+          Titre *
+          <input name="title" required maxLength={80} placeholder="Ex: Refonte du portail client et agent conversationnel unifié" />
+        </label>
+        <label>
+          Description *
+          <textarea name="description" required rows={3} maxLength={2000} placeholder="Que fait l'initiative, en quelques phrases ?" />
+        </label>
+        <label>
+          Cas d'usage normal *
+          <textarea name="useCase" required rows={5} maxLength={4000} placeholder="Qui l'utilise, dans quel contexte, étape par étape, jusqu'au résultat." />
+        </label>
       </fieldset>
 
-      <label>
-        Titre *
-        <input name="title" required maxLength={80} />
-      </label>
-      <label>
-        Description *
-        <textarea name="description" required rows={3} maxLength={2000} placeholder="Que fait l'initiative, en quelques phrases ?" />
-      </label>
-      <label>
-        Cas d'usage normal *
-        <textarea name="useCase" required rows={5} maxLength={4000} placeholder="Qui l'utilise, dans quel contexte, étape par étape, jusqu'au résultat." />
-      </label>
-      <label>
-        Public visé
-        <input name="audience" maxLength={1000} />
-      </label>
-      <label>
-        Fonctionnalités clés
-        <textarea name="features" rows={3} maxLength={3000} />
-      </label>
+      <fieldset className="sec">
+        <legend>Cible &amp; fonctionnalités</legend>
+        <div className="cols">
+          <label>
+            Public visé
+            <input name="audience" maxLength={1000} placeholder="Ex: Équipes produit, développeurs, clients finaux" />
+          </label>
+          <label>
+            Fonctionnalités clés
+            <textarea name="features" rows={3} maxLength={3000} placeholder="Ex: Génération IA, export vidéo, scoring automatique" />
+          </label>
+        </div>
+      </fieldset>
 
-      <div className="row">
-        <label>
-          Équipe (séparée par des virgules, 5 max)
-          <input name="team" placeholder="Prénom Nom, Prénom Nom" />
-        </label>
-        <label>
-          Lien public (produit ou dépôt)
-          <input name="link" type="url" placeholder="https://…" />
-        </label>
-      </div>
+      <fieldset className="sec">
+        <legend>Équipe &amp; diffusion</legend>
+        <div className="cols">
+          <label>
+            <span>Équipe <small>(séparée par des virgules, 5 max)</small></span>
+            <input name="team" placeholder="Prénom Nom, Prénom Nom" />
+          </label>
+          <label>
+            <span>Lien public <small>(produit ou dépôt)</small></span>
+            <input name="link" type="url" placeholder="https://…" />
+          </label>
+        </div>
+      </fieldset>
 
-      <fieldset>
-        <legend>Captures d'écran (8 max, dans l'ordre du parcours)</legend>
-        <input type="file" name="screens" accept="image/png,image/jpeg,image/webp" multiple onChange={(e) => (addShots(e.target.files), (e.target.value = ''))} />
+      <fieldset className="sec">
+        <legend>Médias &amp; paramètres vidéo</legend>
+        <label className="drop">
+          <b>Glissez vos captures ici, ou <u>parcourez vos fichiers</u></b>
+          <span>8 max, dans l'ordre du parcours · PNG, JPG, WebP</span>
+          <input type="file" name="screens" accept="image/png,image/jpeg,image/webp" multiple onChange={(e) => (addShots(e.target.files), (e.target.value = ''))} />
+        </label>
         <ol className="shots">
           {shots.map((s, i) => (
             <li key={s.id}>
@@ -212,27 +238,29 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
             </li>
           ))}
         </ol>
-      </fieldset>
 
-      <fieldset>
-        <legend>Logo</legend>
-        <div className="choices">
-          {([['ai', 'Généré par l’IA'], ['upload', 'Mon logo'], ['none', 'Sans logo']] as const).map(([v, label]) => (
-            <label key={v} className="inline">
-              <input type="radio" name="logoMode" value={v} checked={logoMode === v} onChange={() => setLogoMode(v)} /> {label}
+        <div className="choices" role="radiogroup" aria-label="Logo">
+          {([['ai', 'Généré par l’IA', 'Recommandé'], ['upload', 'Mon logo', 'Import direct'], ['none', 'Sans logo', 'Neutre']] as const).map(([v, label, sub]) => (
+            <label key={v} className="choice">
+              <input type="radio" name="logoMode" value={v} checked={logoMode === v} onChange={() => setLogoMode(v)} />
+              {label}
+              <small>{sub}</small>
             </label>
           ))}
         </div>
         {logoMode === 'upload' && <input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/svg+xml" required />}
+
+        <label>
+          Durée de la vidéo : {duration} s
+          <input name="duration" type="range" min={20} max={120} step={5} value={duration} onChange={(e) => setDuration(Number(e.target.value))} />
+        </label>
       </fieldset>
 
-      <label>
-        Durée de la vidéo : {duration} s
-        <input name="duration" type="range" min={20} max={120} step={5} value={duration} onChange={(e) => setDuration(Number(e.target.value))} />
-      </label>
-
-      {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn" disabled={busy || !!analyzing}>{busy ? 'Envoi…' : analyzing ? 'Analyse en cours…' : 'Lancer la génération'}</button>
+      <div className="submit">
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="btn" disabled={busy || !!analyzing}>{busy ? 'Envoi…' : analyzing ? 'Analyse en cours…' : 'Lancer la génération'}</button>
+        <p>Génération motorisée par votre accès GitHub Copilot</p>
+      </div>
     </form>
   );
 }

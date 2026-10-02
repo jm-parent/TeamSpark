@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import Brand from './Brand';
 import Form from './Form';
 import JobScreen from './JobScreen';
+import Login from './Login';
 
 type Auth = 'loading' | 'out' | { login: string };
 
@@ -23,29 +25,26 @@ export default function App() {
   const logout = () => fetch('/auth/logout', { method: 'POST' }).then(() => setAuth('out'));
   const reset = () => (location.hash = '');
 
+  if (auth === 'loading') return null;
+  if (auth === 'out')
+    return (
+      <>
+        <Login />
+        <div className="version">v{__APP_VERSION__}</div>
+      </>
+    );
+
   return (
-    <div className="shell">
-      <header>
-        <h1>
-          TeamSpark <span>Studio</span>
-        </h1>
-        {typeof auth === 'object' && (
-          <p>
-            {auth.login} · <button className="link" onClick={logout}>Se déconnecter</button>
-          </p>
-        )}
+    <div className="app">
+      <header className="bar">
+        <Brand />
+        <p className="who">
+          {auth.login}
+          <button className="link" onClick={logout}>Se déconnecter</button>
+        </p>
       </header>
-      <main>
-        {auth === 'loading' ? null : auth === 'out' ? (
-          <section className="card center">
-            <h2>Présentez votre initiative sur TeamSpark</h2>
-            <p>
-              Décrivez votre projet : Studio génère la fiche <code>project.md</code>, le logo et la vidéo, prêts à rejoindre l'écran
-              d'équipe. La génération utilise votre accès GitHub Copilot.
-            </p>
-            <a className="btn" href="/auth/login">Se connecter avec GitHub</a>
-          </section>
-        ) : jobId ? (
+      <main className="app-main">
+        {jobId ? (
           <JobScreen id={jobId} onReset={reset} />
         ) : (
           <Form onStarted={(id) => (location.hash = `#/job/${id}`)} />

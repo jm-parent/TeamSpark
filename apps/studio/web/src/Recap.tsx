@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import Journal from './Journal';
 import type { FileInfo, JobView } from './types';
 
@@ -5,6 +6,7 @@ const size = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} Mo` : `$
 
 export default function Recap({ job, onReset }: { job: JobView; onReset: () => void }) {
   const r = job.result!;
+  const [copied, setCopied] = useState(false);
   const url = (name: string) => `/api/jobs/${job.id}/files/${name.split('/').map(encodeURIComponent).join('/')}`;
   const logo = r.files.find((f) => f.kind === 'logo');
   const video = r.files.find((f) => f.kind === 'video');
@@ -16,43 +18,71 @@ export default function Recap({ job, onReset }: { job: JobView; onReset: () => v
   );
 
   return (
-    <section className="card">
-      <h2>« {job.title} » est prêt</h2>
-      <a className="btn" href={`/api/jobs/${job.id}/zip`}>Télécharger le .zip</a>
-      <p className="hint">
-        Le dossier <code>{r.slug}/</code> du zip se copie tel quel dans <code>projects/</code> de TeamSpark. Les bonus sont dans <code>extras/</code>.
-      </p>
+    <section className="job recap">
+      <div className="recap-head">
+        <h1>
+          « <em className="plain">{job.title}</em> » est <em>prêt</em>
+        </h1>
+        <span className="tag">Traitement terminé avec succès</span>
+      </div>
+
+      <div className="panel banner">
+        {logo && <img className="logo" src={url(logo.name)} alt="Logo" />}
+        <p>
+          Le dossier <code>{r.slug}/</code> du zip se copie tel quel dans <code>projects/</code> de TeamSpark. Les bonus sont dans <code>extras/</code>.
+          {r.omitted.length > 0 && <> Champs omis faute d'information : {r.omitted.join(', ')}.</>}
+        </p>
+        <a className="btn" href={`/api/jobs/${job.id}/zip`}>Télécharger le .zip</a>
+      </div>
 
       {r.warnings.map((w) => (
         <p key={w} className="warn">⚠ {w}</p>
       ))}
-      {r.omitted.length > 0 && <p className="hint">Champs omis faute d'information : {r.omitted.join(', ')}.</p>}
-      <Journal log={job.log} open={r.warnings.length > 0} />
 
-      {video && <video controls src={url(video.name)} className="video" />}
-      {logo && <img className="logo" src={url(logo.name)} alt="Logo" />}
-      {images.length > 0 && (
-        <div className="gallery">
-          {images.map((f) => <img key={f.name} src={url(f.name)} alt={f.name} />)}
+      <div className="recap-grid">
+        <div className="stack">
+          {video && (
+            <div className="panel">
+              <h2>{video.name}</h2>
+              <video controls src={url(video.name)} className="video" />
+            </div>
+          )}
+          {images.length > 0 && (
+            <div className="gallery">
+              {images.map((f) => <img key={f.name} src={url(f.name)} alt={f.name} />)}
+            </div>
+          )}
+          <Journal log={job.log} open={r.warnings.length > 0} />
         </div>
-      )}
 
-      <h3>project.md</h3>
-      <pre className="md">{r.projectMd}</pre>
+        <div className="stack">
+          <div className="panel">
+            <h2>
+              project.md
+              <button className="link" onClick={() => navigator.clipboard.writeText(r.projectMd).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)))}>
+                {copied ? 'Copié' : 'Copier'}
+              </button>
+            </h2>
+            <pre className="md">{r.projectMd}</pre>
+          </div>
 
-      {r.shareCopy && (
-        <>
-          <h3>Texte de partage</h3>
-          <pre className="md">{r.shareCopy}</pre>
-        </>
-      )}
+          {r.shareCopy && (
+            <div className="panel">
+              <h2>Texte de partage</h2>
+              <pre className="md">{r.shareCopy}</pre>
+            </div>
+          )}
 
-      <h3>Fichiers</h3>
-      <ul className="files">
-        {r.files.map((f) => row(f))}
-        {r.extras.map((x) => row(x, `extras/${x.name}`))}
-      </ul>
-      <button className="btn ghost" onClick={onReset}>Nouvelle génération</button>
+          <div className="panel">
+            <h2>Fichiers générés</h2>
+            <ul className="files">
+              {r.files.map((f) => row(f))}
+              {r.extras.map((x) => row(x, `extras/${x.name}`))}
+            </ul>
+          </div>
+          <button className="btn ghost" onClick={onReset}>Nouvelle génération</button>
+        </div>
+      </div>
     </section>
   );
 }

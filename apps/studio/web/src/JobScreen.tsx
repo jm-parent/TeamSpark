@@ -12,7 +12,6 @@ export default function JobScreen({ id, onReset }: { id: string; onReset: () => 
     const parse = (e: MessageEvent) => JSON.parse(e.data);
     es.addEventListener('snapshot', (e) => setJob(parse(e).job));
     es.addEventListener('steps', (e) => setJob((j) => j && { ...j, steps: parse(e).steps }));
-    es.addEventListener('log', (e) => setJob((j) => j && { ...j, log: [...j.log, parse(e).text].slice(-50) }));
     es.addEventListener('end', (e) => (setJob(parse(e).job), es.close()));
     es.onerror = () => {
       // Un job inconnu (expiré, autre compte) renvoie 404 : EventSource ne le distingue pas d'une coupure.
@@ -25,7 +24,8 @@ export default function JobScreen({ id, onReset }: { id: string; onReset: () => 
 
   if (error)
     return (
-      <section className="card center">
+      <section className="job">
+        <h1>Introuvable</h1>
         <p className="error">{error}</p>
         <button className="btn" onClick={onReset}>Nouvelle génération</button>
       </section>
@@ -35,26 +35,49 @@ export default function JobScreen({ id, onReset }: { id: string; onReset: () => 
 
   if (job.status === 'error')
     return (
-      <section className="card center">
-        <h2>La génération a échoué</h2>
+      <section className="job">
+        <h1>La génération a échoué</h1>
         <p className="error">{job.error}</p>
         <Journal log={job.log} open />
         <button className="btn" onClick={onReset}>Revenir au formulaire</button>
       </section>
     );
 
+  const total = job.steps.length;
+  const done = job.steps.filter((s) => s.state === 'done').length;
+  const current = job.steps.findIndex((s) => s.state === 'running');
+  const queued = job.status === 'queued';
+
   return (
-    <section className="card">
-      <h2>Génération de « {job.title} »</h2>
-      <p className="hint">{job.status === 'queued' ? 'En attente d’un créneau de génération…' : 'La vidéo peut prendre plusieurs minutes. Vous pouvez recharger la page.'}</p>
-      <ol className="steps">
-        {job.steps.map((s) => (
-          <li key={s.id} className={s.state}>
-            {s.state === 'done' ? '✓' : s.state === 'running' ? '…' : '·'} {s.label}
-          </li>
-        ))}
-      </ol>
-      <pre className="log">{job.log.slice(-8).join('\n')}</pre>
+    <section className="job">
+      <span className="tag">{queued ? 'EN ATTENTE' : 'GÉNÉRATION EN COURS'}</span>
+      <h1>
+        Génération de « <em>{job.title}</em> »
+      </h1>
+      <p className="lead">La vidéo peut prendre plusieurs minutes. Vous pouvez recharger la page : la génération se poursuit automatiquement.</p>
+
+      <div className="panel">
+        <div className="meter-head">
+          <div>
+            <b>Avancement global</b>
+            <small>{queued ? 'En attente d’un créneau de génération' : current >= 0 ? `Étape ${current + 1} sur ${total} en cours` : `${done} étapes sur ${total} terminées`}</small>
+          </div>
+          <strong>{total ? Math.round((done / total) * 100) : 0}%</strong>
+        </div>
+        <div className="meter" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
+          <i style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
+        </div>
+        <ol className="stages">
+          {job.steps.map((s, i) => (
+            <li key={s.id} className={s.state}>
+              <span className="mark">{s.state === 'done' ? '✓' : s.state === 'todo' ? i + 1 : ''}</span>
+              <span>{s.label}</span>
+              <span className="state">{s.state === 'done' ? 'Terminé' : s.state === 'running' ? 'En cours' : 'En attente'}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <button className="btn ghost" onClick={onReset}>Retour au formulaire</button>
     </section>
   );
 }
