@@ -215,6 +215,16 @@ fieldset {
   color: var(--muted);
   margin-left: 0.5rem;
 }
+.version {
+  position: fixed;
+  right: 12px;
+  bottom: 8px;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.35);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
 @media (max-width: 600px) {
   .row {
     grid-template-columns: 1fr;

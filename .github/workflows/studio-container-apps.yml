@@ -36,7 +36,7 @@ jobs:
 
       # Build dans ACR : pas de Docker local, et les skills sont réinstallés à chaque image.
       - name: Build image
-        run: az acr build -r "$ACR_NAME" -t "teamspark-studio:${{ github.sha }}" -f apps/studio/Dockerfile .
+        run: az acr build -r "$ACR_NAME" -t "teamspark-studio:${{ github.sha }}" --build-arg "GIT_SHA=${{ github.sha }}" -f apps/studio/Dockerfile .
 
       - name: Deploy revision
         run: |

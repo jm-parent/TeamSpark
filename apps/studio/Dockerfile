@@ -19,6 +19,7 @@ RUN npm ci
 
 COPY apps/teamspark/scripts apps/teamspark/scripts
 COPY apps/studio apps/studio
+ARG GIT_SHA=dev
 RUN npm run studio:build
 
 # Les jobs tournent sous un utilisateur sans droits ; HOME porte les skills et le cache Chrome.

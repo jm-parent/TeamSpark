@@ -51,6 +51,7 @@ export default function App() {
           <Form onStarted={(id) => (location.hash = `#/job/${id}`)} />
         )}
       </main>
+      <div className="version">v{__APP_VERSION__}</div>
     </div>
   );
 }
