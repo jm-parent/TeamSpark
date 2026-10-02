@@ -3,11 +3,14 @@ import { useRef, useState, type FormEvent } from 'react';
 type Shot = { id: number; file: File; caption: string; url: string };
 type LogoMode = 'ai' | 'upload' | 'none';
 type RepoImport = { fields: Record<string, string>; context: string; repo: { source: string; isPublic: boolean; hasReadme: boolean } };
+type Analysis = { useCase: string; audience: string; features: string; markdown: string };
 
 let nextId = 0;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export default function Form({ onStarted }: { onStarted: (id: string) => void }) {
   const formRef = useRef<HTMLFormElement>(null);
+  const imported = useRef<Record<string, string>>({});
   const [shots, setShots] = useState<Shot[]>([]);
   const [logoMode, setLogoMode] = useState<LogoMode>('ai');
   const [duration, setDuration] = useState(20);
@@ -19,10 +22,56 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
   const [repoNote, setRepoNote] = useState('');
   const [repoError, setRepoError] = useState('');
   const [importing, setImporting] = useState(false);
+  const [wantAnalysis, setWantAnalysis] = useState(true);
+  const [analyzing, setAnalyzing] = useState('');
+  const [analysisText, setAnalysisText] = useState('');
+
+  // N'écrase que les champs vides ou encore tels qu'importés : une saisie de l'utilisateur est conservée.
+  function fill(fields: Record<string, string>) {
+    for (const [name, value] of Object.entries(fields)) {
+      const el = formRef.current?.elements.namedItem(name);
+      if (!value || !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) continue;
+      if (el.value && el.value !== imported.current[name]) continue;
+      el.value = imported.current[name] = value;
+    }
+  }
+
+  async function analyzeCode(baseContext: string) {
+    setAnalyzing('Démarrage…');
+    try {
+      const start = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: repoUrl, token: repoToken }),
+      });
+      const { id, error: err } = await start.json();
+      if (!start.ok) throw new Error(err ?? 'Analyse impossible.');
+      for (;;) {
+        await sleep(3000);
+        const r = await fetch(`/api/jobs/${id}`);
+        const j = await r.json();
+        if (!r.ok || j.status === 'error') throw new Error(j.error ?? 'Analyse impossible.');
+        if (j.status === 'done') {
+          const a = j.analysis as Analysis;
+          fill({ useCase: a.useCase, audience: a.audience, features: a.features });
+          setRepoContext(a.markdown + '\n\n' + baseContext);
+          setAnalysisText(a.markdown);
+          return;
+        }
+        setAnalyzing(j.log?.at(-1) ?? 'Analyse en cours…');
+      }
+    } catch (err) {
+      setRepoError(`Analyse du code : ${(err as Error).message}`);
+    } finally {
+      setAnalyzing('');
+      setRepoToken('');
+    }
+  }
 
   async function importRepo() {
     setRepoError('');
     setRepoNote('');
+    setAnalysisText('');
     setImporting(true);
     try {
       const r = await fetch('/api/repo', {
@@ -33,15 +82,14 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
       const body = await r.json();
       if (!r.ok) throw new Error(body.error ?? 'Échec de l’import.');
       const { fields, context, repo } = body as RepoImport;
-      for (const [name, value] of Object.entries(fields)) {
-        const el = formRef.current?.elements.namedItem(name);
-        if (value && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) el.value = value;
-      }
+      fill(fields);
       setRepoContext(context);
-      setRepoToken('');
       setRepoNote(
         `Dépôt ${repo.source} ${repo.isPublic ? 'public' : 'privé'} importé${repo.hasReadme ? '' : ' (sans README)'}. Relisez et complétez les champs, puis ajoutez des captures d'écran.`,
       );
+      setImporting(false);
+      if (wantAnalysis) await analyzeCode(context);
+      else setRepoToken('');
     } catch (err) {
       setRepoError((err as Error).message);
     } finally {
@@ -102,10 +150,20 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
           Jeton d'accès (PAT), seulement si le dépôt est privé
           <input name="repoToken" type="password" autoComplete="off" value={repoToken} onChange={(e) => setRepoToken(e.target.value)} placeholder="Lecture seule suffit" />
         </label>
-        <p className="hint">Le jeton n'est utilisé que pour cette lecture : il n'est ni conservé ni transmis à l'agent. Le README du dépôt sert de contexte à la génération.</p>
-        <button type="button" className="btn ghost" disabled={importing || !repoUrl.trim()} onClick={importRepo}>{importing ? 'Import…' : 'Importer'}</button>
+        <p className="hint">Le jeton n'est utilisé que pour lire le dépôt : il n'est ni conservé ni transmis à l'agent. Le README (et l'analyse du code) servent de contexte à la génération.</p>
+        <label className="inline">
+          <input type="checkbox" checked={wantAnalysis} onChange={(e) => setWantAnalysis(e.target.checked)} /> Analyser le code avec l'IA (cas d'usage, navigation, écrans ; quelques minutes, consomme votre quota Copilot)
+        </label>
+        <button type="button" className="btn ghost" disabled={importing || !!analyzing || !repoUrl.trim()} onClick={importRepo}>{importing ? 'Import…' : 'Importer'}</button>
+        {analyzing && <p className="hint" role="status">Analyse du code en cours : {analyzing}</p>}
         {repoNote && <p className="hint" role="status">{repoNote}</p>}
         {repoError && <p className="error" role="alert">{repoError}</p>}
+        {analysisText && (
+          <details>
+            <summary>Analyse du code transmise à la génération</summary>
+            <pre>{analysisText}</pre>
+          </details>
+        )}
       </fieldset>
 
       <label>
@@ -174,7 +232,7 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
       </label>
 
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn" disabled={busy}>{busy ? 'Envoi…' : 'Lancer la génération'}</button>
+      <button className="btn" disabled={busy || !!analyzing}>{busy ? 'Envoi…' : analyzing ? 'Analyse en cours…' : 'Lancer la génération'}</button>
     </form>
   );
 }

@@ -5,12 +5,14 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { buildResult } from './package.mjs';
+import { readAnalysis } from './analysis.mjs';
 
 const WORKER = fileURLToPath(new URL('./worker.mjs', import.meta.url));
 const JOBS_ROOT = process.env.STUDIO_JOBS_DIR ?? join(tmpdir(), 'teamspark-studio');
 const MAX_RUNNING = Number(process.env.STUDIO_MAX_JOBS ?? 1);
 const TTL_MS = 2 * 3600_000;
 const JOB_TIMEOUT_MS = 40 * 60_000;
+const ANALYZE_TIMEOUT_MS = 10 * 60_000;
 const SECRETS = ['SESSION_SECRET', 'GITHUB_CLIENT_SECRET', 'GITHUB_CLIENT_ID'];
 const ACCESS_DENIED = 'Accès GitHub Copilot refusé : jeton expiré ou compte sans abonnement Copilot. Reconnectez-vous.';
 
@@ -41,14 +43,15 @@ const setStep = (job, id) => {
   publish(job, { type: 'steps', steps: job.steps });
 };
 
-export function createJob({ id, owner, token, brief }) {
+export function createJob({ id, owner, token, brief, kind = 'video' }) {
   const job = {
     id,
     owner,
     token,
     brief,
+    kind,
     status: 'queued',
-    steps: stepsFor(brief.logoMode).map((s) => ({ ...s, state: 'todo' })),
+    steps: (kind === 'analyze' ? [{ id: 'analyse', label: 'Analyse du code' }] : stepsFor(brief.logoMode)).map((s) => ({ ...s, state: 'todo' })),
     log: [],
     stepIdx: -1,
     listeners: new Set(),
@@ -69,13 +72,14 @@ export const getJob = (id, owner) => {
 export const hasActiveJob = (owner) =>
   [...jobs.values()].some((j) => j.owner === owner && (j.status === 'queued' || j.status === 'running'));
 
-export const publicView = ({ id, status, steps, log, error, result, brief }) => ({
+export const publicView = ({ id, status, steps, log, error, result, analysis, brief }) => ({
   id,
   status,
   steps,
   log: log.slice(-50),
   error,
   title: brief.title,
+  analysis,
   result: result && {
     slug: result.slug,
     projectMd: result.projectMd,
@@ -98,7 +102,7 @@ function run(job) {
   setStep(job, job.steps[0].id);
   publish(job, { type: 'status', status: 'running' });
 
-  const env = { ...process.env, STUDIO_JOB_DIR: jobDir(job.id) };
+  const env = { ...process.env, STUDIO_JOB_DIR: jobDir(job.id), STUDIO_MODE: job.kind };
   for (const k of SECRETS) delete env[k];
   const child = spawn(process.execPath, [WORKER], { env, stdio: ['pipe', 'pipe', 'inherit'] });
   child.stdin.end(job.token + '\n'); // le token ne transite ni par l'environnement ni par la ligne de commande
@@ -108,7 +112,7 @@ function run(job) {
   const timer = setTimeout(() => {
     failure = 'Délai dépassé.';
     child.kill();
-  }, JOB_TIMEOUT_MS);
+  }, job.kind === 'analyze' ? ANALYZE_TIMEOUT_MS : JOB_TIMEOUT_MS);
 
   createInterface({ input: child.stdout }).on('line', (line) => {
     let ev;
@@ -130,8 +134,11 @@ function run(job) {
     try {
       if (code !== 0 && !failure) failure = `Le processus de génération s'est arrêté (code ${code}).`;
       if (failure) throw new Error(/401|Bad credentials|No GitHub OAuth token/i.test(failure) ? ACCESS_DENIED : failure);
-      setStep(job, 'package');
-      job.result = buildResult(jobDir(job.id), job.brief.duration);
+      if (job.kind === 'analyze') job.analysis = readAnalysis(jobDir(job.id));
+      else {
+        setStep(job, 'package');
+        job.result = buildResult(jobDir(job.id), job.brief.duration);
+      }
       job.steps.forEach((s) => (s.state = 'done'));
       job.status = 'done';
     } catch (e) {

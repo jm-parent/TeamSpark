@@ -68,7 +68,7 @@ export function parseBrief(fields, screens, logo) {
     },
     screens: checkedScreens,
     logo: checkedLogo,
-    repoContext: text(fields.repoContext, 45_000),
+    repoContext: text(fields.repoContext, 60_000),
   };
 }
 

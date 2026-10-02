@@ -98,6 +98,12 @@ fieldset {
   color: var(--safran);
   margin: 0;
 }
+pre {
+  white-space: pre-wrap;
+  max-height: 20rem;
+  overflow: auto;
+  font-size: 0.85rem;
+}
 .btn {
   justify-self: start;
   background: var(--safran);

@@ -1,5 +1,8 @@
 // Import d'un dépôt GitHub ou Azure DevOps : pré-remplit le formulaire et fournit du contexte à l'agent.
 // Seuls deux hôtes fixes sont contactés (pas de SSRF) ; le jeton éventuel n'est ni stocké ni journalisé.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve, sep } from 'node:path';
+import { unzipSync } from 'fflate';
 
 export class RepoError extends Error {}
 
@@ -33,10 +36,15 @@ const refused = (status, token, host) => {
   return new RepoError(`Le dépôt a répondu ${status}.`);
 };
 
+const cleanToken = (t) => {
+  t = String(t ?? '').trim();
+  if (/\s/.test(t) || t.length > 500) throw new RepoError('Jeton invalide.');
+  return t;
+};
+
 export async function fetchRepo(url, token, f = fetch) {
   const ref = parseRepoUrl(url);
-  token = String(token ?? '').trim();
-  if (/\s/.test(token) || token.length > 500) throw new RepoError('Jeton invalide.');
+  token = cleanToken(token);
   try {
     return ref.kind === 'github' ? await fromGithub(ref, token, f) : await fromAdo(ref, token, f);
   } catch (e) {
@@ -101,6 +109,81 @@ async function fromAdo({ org, project, repo }, token, f) {
     team: [],
     readme: readme.slice(0, README_MAX),
   };
+}
+
+// --- Code source : archive du dépôt, filtrée et écrite sous dest pour que l'agent la lise.
+const ZIP_MAX = 40_000_000;
+const FILE_MAX = 150_000;
+const FILES_MAX = 1500;
+const TOTAL_MAX = 8_000_000;
+const SKIP_DIR = new Set(['node_modules', '.git', 'dist', 'build', '.next', 'vendor', 'bin', 'obj', '__pycache__', '.venv', 'venv', 'target', 'coverage', '.idea', '.vs']);
+const SKIP_FILE = /\.(png|jpe?g|gif|webp|ico|svg|pdf|zip|gz|tgz|mp[34]|mov|woff2?|ttf|eot|otf|dll|exe|so|class|jar|lock|map|snap)$|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$|\.min\.(js|css)$/i;
+
+async function readLimited(r, max) {
+  const chunks = [];
+  let n = 0;
+  for await (const c of r.body) {
+    if ((n += c.length) > max) throw new RepoError('Dépôt trop volumineux pour l’analyse.');
+    chunks.push(c);
+  }
+  return Buffer.concat(chunks);
+}
+
+export function extractCode(zip, dest) {
+  dest = resolve(dest);
+  let count = 0;
+  let total = 0;
+  const files = unzipSync(zip, {
+    // originalSize est connu avant décompression : pas de bombe zip
+    filter: (f) =>
+      !f.name.endsWith('/') &&
+      !f.name.split('/').some((p) => SKIP_DIR.has(p)) &&
+      !SKIP_FILE.test(f.name) &&
+      f.originalSize <= FILE_MAX &&
+      ++count <= FILES_MAX &&
+      (total += f.originalSize) <= TOTAL_MAX,
+  });
+  const names = Object.keys(files);
+  const top = names[0]?.split('/')[0];
+  const strip = names.length && names.every((n) => n.startsWith(top + '/')) ? top.length + 1 : 0; // GitHub préfixe tout par « propriétaire-dépôt-sha/ »
+  let written = 0;
+  for (const [name, data] of Object.entries(files)) {
+    const rel = name.slice(strip);
+    const path = resolve(dest, rel);
+    if (!rel || !path.startsWith(dest + sep) || data.subarray(0, 1024).includes(0)) continue; // hors dest (zip-slip) ou binaire
+    try {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, data);
+      written++;
+    } catch {
+      /* nom de fichier invalide sur ce système : ignoré */
+    }
+  }
+  if (!written) throw new RepoError('Aucun fichier de code exploitable dans ce dépôt.');
+  return written;
+}
+
+export async function downloadRepo(url, token, dest, f = fetch) {
+  const ref = parseRepoUrl(url);
+  token = cleanToken(token);
+  const [archiveUrl, headers] =
+    ref.kind === 'github'
+      ? [
+          `https://api.github.com/repos/${enc(ref.owner)}/${enc(ref.repo)}/zipball`,
+          { 'User-Agent': 'teamspark-studio', ...(token && { Authorization: `Bearer ${token}` }) },
+        ]
+      : [
+          `https://dev.azure.com/${enc(ref.org)}/${enc(ref.project)}/_apis/git/repositories/${enc(ref.repo)}/items?scopePath=%2F&%24format=zip&download=true&api-version=7.1`,
+          token ? { Authorization: `Basic ${Buffer.from(`:${token}`).toString('base64')}` } : {},
+        ];
+  try {
+    const r = await f(archiveUrl, { headers, signal: AbortSignal.timeout(60_000) });
+    if (!r.ok || /html|json/.test(r.headers.get('content-type') ?? '')) throw refused(r.ok ? 401 : r.status, token, ref.kind === 'github' ? 'github' : 'ado');
+    return { name: ref.repo, files: extractCode(await readLimited(r, ZIP_MAX), dest) };
+  } catch (e) {
+    if (e instanceof RepoError) throw e;
+    throw new RepoError('Impossible de récupérer le code du dépôt.');
+  }
 }
 
 // --- Extraction heuristique du README (aucune IA : l'utilisateur relit et corrige les champs).
