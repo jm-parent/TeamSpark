@@ -26,6 +26,12 @@ export default function Recap({ job, onReset }: { job: JobView; onReset: () => v
         <p key={w} className="warn">⚠ {w}</p>
       ))}
       {r.omitted.length > 0 && <p className="hint">Champs omis faute d'information : {r.omitted.join(', ')}.</p>}
+      {r.warnings.length > 0 && job.log.length > 0 && (
+        <details open>
+          <summary>Journal de génération</summary>
+          <pre className="log">{job.log.join('\n')}</pre>
+        </details>
+      )}
 
       {video && <video controls src={url(video.name)} className="video" />}
       {logo && <img className="logo" src={url(logo.name)} alt="Logo" />}

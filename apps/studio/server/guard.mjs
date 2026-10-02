@@ -4,7 +4,7 @@ import { dirname, resolve, sep } from 'node:path';
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const within = (p, roots) => roots.some((r) => p === r || p.startsWith(r + sep));
 
-const SHELL_BAD = /`|\$\(|\b(curl|wget|nc|ssh|scp|powershell|pwsh|eval|env|printenv)\b|\b(bash|sh)\s+-c\b|\/proc\/|(\.\.\/){3}/;
+const SHELL_BAD = /`|\$\(|\b(curl|wget|nc|ssh|scp|powershell|pwsh|eval|env|printenv)\b|\b(bash|sh)\s+-c\b|\/proc\/|(\.\.\/){3}|\s-(exec|execdir|ok|delete)\b/;
 
 // L'agent lit un README rédigé par l'utilisateur : on borne ce qu'il peut lire, écrire et exécuter.
 export function createGuard({ jobDir, skillsDir, onShell = () => {}, log = () => {} }) {
@@ -13,7 +13,7 @@ export function createGuard({ jobDir, skillsDir, onShell = () => {}, log = () =>
   const readRoots = [jobDir, skillsDir, resolve(tmpdir()), resolve(homedir(), '.hyperframes')];
   const writeRoots = [jobDir, resolve(tmpdir())];
   const shellOk = new RegExp(
-    `^(cd|ls|cat|mkdir|cp|mv|echo|pwd|head|tail|wc|grep|test|ffmpeg|ffprobe|npx\\s+(--yes\\s+|-y\\s+)?hyperframes|hyperframes|node\\s+["']?${escapeRe(skillsDir)})\\b`,
+    `^(timeout\\s+\\d+\\s+)?(cd|ls|cat|mkdir|cp|mv|echo|pwd|head|tail|wc|grep|test|which|find|zip|sleep|ffmpeg|ffprobe|npx\\s+(--yes\\s+|-y\\s+|--no-install\\s+)?hyperframes|hyperframes|node\\s+["']?${escapeRe(skillsDir)})\\b`,
   );
 
   const shellAllowed = (cmd) =>
