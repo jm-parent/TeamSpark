@@ -1,16 +1,53 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 
 type Shot = { id: number; file: File; caption: string; url: string };
 type LogoMode = 'ai' | 'upload' | 'none';
+type RepoImport = { fields: Record<string, string>; context: string; repo: { source: string; isPublic: boolean; hasReadme: boolean } };
 
 let nextId = 0;
 
 export default function Form({ onStarted }: { onStarted: (id: string) => void }) {
+  const formRef = useRef<HTMLFormElement>(null);
   const [shots, setShots] = useState<Shot[]>([]);
   const [logoMode, setLogoMode] = useState<LogoMode>('ai');
   const [duration, setDuration] = useState(20);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [repoUrl, setRepoUrl] = useState('');
+  const [repoToken, setRepoToken] = useState('');
+  const [repoContext, setRepoContext] = useState('');
+  const [repoNote, setRepoNote] = useState('');
+  const [repoError, setRepoError] = useState('');
+  const [importing, setImporting] = useState(false);
+
+  async function importRepo() {
+    setRepoError('');
+    setRepoNote('');
+    setImporting(true);
+    try {
+      const r = await fetch('/api/repo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: repoUrl, token: repoToken }),
+      });
+      const body = await r.json();
+      if (!r.ok) throw new Error(body.error ?? 'Échec de l’import.');
+      const { fields, context, repo } = body as RepoImport;
+      for (const [name, value] of Object.entries(fields)) {
+        const el = formRef.current?.elements.namedItem(name);
+        if (value && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) el.value = value;
+      }
+      setRepoContext(context);
+      setRepoToken('');
+      setRepoNote(
+        `Dépôt ${repo.source} ${repo.isPublic ? 'public' : 'privé'} importé${repo.hasReadme ? '' : ' (sans README)'}. Relisez et complétez les champs, puis ajoutez des captures d'écran.`,
+      );
+    } catch (err) {
+      setRepoError((err as Error).message);
+    } finally {
+      setImporting(false);
+    }
+  }
 
   const addShots = (files: FileList | null) => {
     if (!files) return;
@@ -30,6 +67,9 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
     setError('');
     const data = new FormData(e.currentTarget);
     data.delete('screens');
+    data.delete('repoUrl'); // le jeton et l'URL ne servent qu'à l'import ; seul le contexte est envoyé
+    data.delete('repoToken');
+    data.set('repoContext', repoContext);
     for (const s of shots) {
       data.append('screens', s.file);
       data.append('captions', s.caption);
@@ -48,9 +88,25 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
   }
 
   return (
-    <form className="card" onSubmit={submit}>
+    <form className="card" onSubmit={submit} ref={formRef}>
       <h2>Votre initiative</h2>
       <p className="hint">Plus vous donnez d'informations, meilleure sera la génération. Seuls le titre, la description et le cas d'usage sont obligatoires.</p>
+
+      <fieldset>
+        <legend>Pré-remplir depuis un dépôt (optionnel)</legend>
+        <label>
+          URL du dépôt GitHub ou Azure DevOps
+          <input name="repoUrl" type="url" value={repoUrl} onChange={(e) => setRepoUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), repoUrl.trim() && importRepo())} placeholder="https://github.com/org/dépôt ou https://dev.azure.com/org/projet/_git/dépôt" />
+        </label>
+        <label>
+          Jeton d'accès (PAT), seulement si le dépôt est privé
+          <input name="repoToken" type="password" autoComplete="off" value={repoToken} onChange={(e) => setRepoToken(e.target.value)} placeholder="Lecture seule suffit" />
+        </label>
+        <p className="hint">Le jeton n'est utilisé que pour cette lecture : il n'est ni conservé ni transmis à l'agent. Le README du dépôt sert de contexte à la génération.</p>
+        <button type="button" className="btn ghost" disabled={importing || !repoUrl.trim()} onClick={importRepo}>{importing ? 'Import…' : 'Importer'}</button>
+        {repoNote && <p className="hint" role="status">{repoNote}</p>}
+        {repoError && <p className="error" role="alert">{repoError}</p>}
+      </fieldset>
 
       <label>
         Titre *

@@ -9,6 +9,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { streamSSE } from 'hono/streaming';
 import { mountAuth } from './auth.mjs';
 import { LIMITS, parseBrief, writeWorkspace } from './brief.mjs';
+import { RepoError, describeRepo, fetchRepo } from './repo.mjs';
 import { createJob, getJob, hasActiveJob, jobDir, newJobDir, publicView } from './runner.mjs';
 
 const WEB_DIST = fileURLToPath(new URL('../web/dist', import.meta.url));
@@ -27,6 +28,15 @@ const app = new Hono();
 mountAuth(app);
 
 app.get('/api/me', (c) => c.json({ login: c.get('user').login }));
+
+app.post('/api/repo', bodyLimit({ maxSize: 4_000, onError: (c) => c.json({ error: 'Requête trop volumineuse.' }, 413) }), async (c) => {
+  const { url, token } = await c.req.json().catch(() => ({}));
+  try {
+    return c.json(describeRepo(await fetchRepo(url, token)));
+  } catch (e) {
+    return c.json({ error: e instanceof RepoError ? e.message : 'Impossible de lire le dépôt.' }, 400);
+  }
+});
 
 const asArray = (v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
 const readFiles = async (list) =>

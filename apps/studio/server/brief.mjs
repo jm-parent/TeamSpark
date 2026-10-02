@@ -68,11 +68,12 @@ export function parseBrief(fields, screens, logo) {
     },
     screens: checkedScreens,
     logo: checkedLogo,
+    repoContext: text(fields.repoContext, 45_000),
   };
 }
 
 // Reconstitue un dépôt minimal que spark-gen et /brag savent lire (README, docs/screenshots, assets).
-export function writeWorkspace(dir, { brief, screens, logo }) {
+export function writeWorkspace(dir, { brief, screens, logo, repoContext }) {
   mkdirSync(join(dir, 'docs', 'screenshots'), { recursive: true });
   mkdirSync(join(dir, 'assets'), { recursive: true });
 
@@ -82,6 +83,7 @@ export function writeWorkspace(dir, { brief, screens, logo }) {
     return { file, caption: s.caption };
   });
   if (logo) writeFileSync(join(dir, 'assets', `logo.${logo.ext}`), logo.buf);
+  if (repoContext) writeFileSync(join(dir, 'docs', 'repo-context.md'), repoContext + '\n');
 
   const screensList = shots
     .map((s, i) => `${i + 1}. ![${s.caption || `Écran ${i + 1}`}](docs/screenshots/${s.file})${s.caption ? ` ${s.caption}` : ''}`)
