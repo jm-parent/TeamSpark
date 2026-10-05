@@ -25,6 +25,9 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
   const [wantAnalysis, setWantAnalysis] = useState(true);
   const [analyzing, setAnalyzing] = useState('');
   const [analysisText, setAnalysisText] = useState('');
+  const [mode, setMode] = useState<'repo' | 'manual'>('repo');
+  const [repoDone, setRepoDone] = useState(false);
+  const ready = mode === 'manual' || repoDone;
 
   // N'écrase que les champs vides ou encore tels qu'importés : une saisie de l'utilisateur est conservée.
   function fill(fields: Record<string, string>) {
@@ -84,6 +87,7 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
       const { fields, context, repo } = body as RepoImport;
       fill(fields);
       setRepoContext(context);
+      setRepoDone(true);
       setRepoNote(
         `Dépôt ${repo.source} ${repo.isPublic ? 'public' : 'privé'} importé${repo.hasReadme ? '' : ' (sans README)'}. Relisez et complétez les champs, puis ajoutez des captures d'écran.`,
       );
@@ -117,7 +121,7 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
     data.delete('screens');
     data.delete('repoUrl'); // le jeton et l'URL ne servent qu'à l'import ; seul le contexte est envoyé
     data.delete('repoToken');
-    data.set('repoContext', repoContext);
+    data.set('repoContext', mode === 'repo' ? repoContext : '');
     for (const s of shots) {
       data.append('screens', s.file);
       data.append('captions', s.caption);
@@ -144,10 +148,18 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
         </p>
       </div>
 
-      <section className="panel">
-        <h2>
-          Pré-remplir depuis un dépôt <span className="tag">Optionnel</span>
-        </h2>
+      <div className="choices two" role="radiogroup" aria-label="Mode de saisie">
+        {([['repo', 'Depuis un dépôt', 'URL GitHub ou Azure DevOps'], ['manual', 'À la main', 'Je remplis moi-même']] as const).map(([v, label, sub]) => (
+          <label key={v} className="choice">
+            <input type="radio" name="mode" value={v} checked={mode === v} onChange={() => setMode(v)} />
+            {label}
+            <small>{sub}</small>
+          </label>
+        ))}
+      </div>
+
+      <section className="panel" hidden={mode !== 'repo'}>
+        <h2>Importer depuis un dépôt</h2>
         <div className="cols">
           <label>
             URL du dépôt GitHub ou Azure DevOps
@@ -174,6 +186,7 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
         )}
       </section>
 
+      <div className="fields" hidden={!ready}>
       <fieldset className="sec">
         <legend>
           Informations essentielles <span className="tag">Requis</span>
@@ -260,6 +273,7 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn" disabled={busy || !!analyzing}>{busy ? 'Envoi…' : analyzing ? 'Analyse en cours…' : 'Lancer la génération'}</button>
         <p>Génération motorisée par votre accès GitHub Copilot</p>
+      </div>
       </div>
     </form>
   );

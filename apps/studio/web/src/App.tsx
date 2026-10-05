@@ -3,6 +3,7 @@ import Brand from './Brand';
 import Form from './Form';
 import JobScreen from './JobScreen';
 import Login from './Login';
+import ThemeSwitcher from './Theme';
 
 type Auth = 'loading' | 'out' | { login: string };
 
@@ -39,6 +40,7 @@ export default function App() {
       <header className="bar">
         <Brand />
         <p className="who">
+          <ThemeSwitcher />
           {auth.login}
           <button className="link" onClick={logout}>Se déconnecter</button>
         </p>

@@ -1,4 +1,5 @@
 import Brand from './Brand';
+import ThemeSwitcher from './Theme';
 
 const FEATURES = ['Fiche project.md', 'Logo et vidéo', 'Connexion sécurisée'];
 
@@ -7,6 +8,7 @@ export default function Login() {
     <div className="auth">
       <header className="bar">
         <Brand />
+        <ThemeSwitcher />
       </header>
 
       <main className="auth-main">
