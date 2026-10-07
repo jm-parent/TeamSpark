@@ -1,0 +1,26 @@
+{
+  "category": "kinetic-type",
+  "duration_s": 6,
+  "fps": 30,
+  "canvas": { "w": 1920, "h": 1080, "aspect": "16:9" },
+  "style": "One consistent product-demo message shown in five distinct tone treatments: calm corporate, playful spring, fast kinetic slam, retro startup pitch, and cyberpunk terminal.",
+  "palette": ["#f7f8fa", "#193a6a", "#ffb22c", "#ef5a4c", "#c9f25b", "#171b19"],
+  "font": "Archivo Black",
+  "beats": [12, 30, 54, 90, 126],
+  "export": "mp4",
+  "asset_needs": [],
+  "content": {
+    "scenes": [
+      {
+        "id": "tone-preview",
+        "start": 0,
+        "end": 6,
+        "text": "Présentez votre initiative",
+        "emphasis_words": ["initiative"],
+        "emotion": "show how style changes the same product message",
+        "motion": "tone-specific: restrained slide and rule reveal; playful spring-pop; sharp headline slam; growing pitch bars; deterministic terminal typing",
+        "beats": [0.4, 1.0, 2.0, 3.0]
+      }
+    ]
+  }
+}

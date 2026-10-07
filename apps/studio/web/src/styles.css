@@ -621,6 +621,26 @@ pre {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
 }
+.tone-preview {
+  display: grid;
+  gap: 0.5rem;
+  width: min(100%, 640px);
+  margin: 0;
+}
+.tone-preview video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  background: #101812;
+  object-fit: contain;
+}
+.tone-preview figcaption {
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 18px;
+}
 .app input[type='checkbox'],
 .app input[type='radio'],
 .app input[type='range'] {

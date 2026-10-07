@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="fr" data-composition-id="tone-preview" data-composition-duration="6" data-composition-variables='[
+  { "id": "tone", "type": "enum", "label": "Tone", "default": "corporate", "options": [
+    { "value": "corporate", "label": "Pro / Corporate" },
+    { "value": "playful", "label": "Enfantin / Ludique" },
+    { "value": "high-energy", "label": "Rapide &amp; visuel (High-Energy)" },
+    { "value": "startup-2016", "label": "Startup Hype (Rétro 2016)" },
+    { "value": "cyberpunk", "label": "Cyberpunk / Underground" }
+  ]},
+  { "id": "toneLabel", "type": "string", "label": "Tone label", "default": "Pro / Corporate", "maxLength": 48 }
+]'>
+  <head><meta charset="UTF-8" /><title>Tone preview scene</title></head>
+  <body>
+    <template>
+      <style>
+        #tone-preview-root {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          overflow: hidden;
+          font-family: Montserrat, sans-serif;
+        }
+        #tone-preview-root *, #tone-preview-root *::before, #tone-preview-root *::after { box-sizing: border-box; }
+        .preview-frame { position: absolute; inset: 0; overflow: hidden; }
+        .tone-scene { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 72px 136px 68px; overflow: hidden; }
+        .tone-scene[hidden] { display: none; }
+        .preview-meta, .preview-footer { display: flex; align-items: center; justify-content: space-between; gap: 32px; font-family: "Space Mono", monospace; font-size: 23px; font-weight: 700; line-height: 1.2; letter-spacing: 0; }
+        .preview-meta { min-height: 64px; border-bottom: 2px solid currentColor; }
+        .preview-meta .tone-name { opacity: 0.74; }
+        .preview-footer { justify-content: flex-start; font-size: 21px; }
+        .corp-main, .playful-main, .energy-main, .startup-main, .cyber-main { flex: 1; min-height: 0; }
+        .corp-main { display: grid; grid-template-columns: 1fr 430px; align-items: center; gap: 48px; }
+        .corp-copy { display: grid; justify-items: start; gap: 36px; }
+        .corp-kicker, .playful-kicker, .energy-kicker, .startup-kicker, .cyber-kicker { margin: 0; font-family: "Space Mono", monospace; font-size: 25px; font-weight: 700; line-height: 1.2; letter-spacing: 0; text-transform: uppercase; }
+        .corp-title, .playful-title, .energy-title, .startup-title, .cyber-title { margin: 0; font-size: 108px; font-weight: 900; line-height: 1.02; letter-spacing: 0; text-wrap: balance; }
+        .corp-title { max-width: 1320px; color: #193a6a; }
+        .corp-title span { color: #2543b9; }
+        .corp-rule { width: 640px; height: 6px; background: #2543b9; transform-origin: left center; }
+        .corp-emblem { position: relative; width: 360px; aspect-ratio: 1; justify-self: center; border: 3px solid rgba(37, 67, 185, 0.18); border-radius: 50%; }
+        .corp-emblem::before, .corp-emblem::after { position: absolute; inset: 48px; border: 3px solid rgba(37, 67, 185, 0.34); border-radius: 50%; content: ""; }
+        .corp-emblem::after { inset: 112px; border: 0; background: #ffc33c; }
+        .tone-scene--corporate { color: #11294a; background: #f7f8fa; }
+        .tone-scene--corporate .preview-meta { border-color: rgba(25, 58, 106, 0.22); }
+        .playful-main { position: relative; display: grid; place-items: center; text-align: center; }
+        .playful-copy { position: relative; z-index: 1; display: grid; justify-items: center; gap: 34px; }
+        .playful-title { max-width: 1460px; color: #24223a; font-size: 122px; }
+        .playful-title span { color: #e64d39; }
+        .playful-badge { display: inline-flex; align-items: center; min-height: 64px; padding: 16px 30px; border: 3px solid #24223a; border-radius: 999px; color: #24223a; background: #fff; font-size: 25px; font-weight: 700; line-height: 1.2; }
+        .playful-orb { position: absolute; width: 170px; aspect-ratio: 1; border: 8px solid #354fc4; border-radius: 50%; }
+        .playful-orb--one { top: 120px; left: 170px; width: 112px; border-width: 0; background: #ffad35; }
+        .playful-orb--two { right: 150px; bottom: 120px; width: 210px; border-color: #54a579; }
+        .playful-orb--three { top: 170px; right: 360px; width: 54px; border-width: 0; border-radius: 12px; background: #e64d39; transform: rotate(22deg); }
+        .tone-scene--playful { color: #24223a; background: #fff3d0; }
+        .tone-scene--playful .preview-meta { border-color: rgba(36, 34, 58, 0.22); }
+        .energy-main { display: flex; flex-direction: column; justify-content: center; gap: 52px; }
+        .energy-title { max-width: 1560px; color: #fff2e8; font-family: "Archivo Black", sans-serif; font-size: 142px; line-height: 0.98; }
+        .energy-title span { color: #ff604e; }
+        .energy-tags { display: flex; gap: 18px; font-family: "Space Mono", monospace; font-size: 25px; font-weight: 700; }
+        .energy-tag { padding: 14px 20px; color: #201216; background: #f5c943; }
+        .energy-tag:nth-child(2) { color: #fff2e8; background: #bd3d3d; }
+        .energy-tag:nth-child(3) { color: #201216; background: #f07c4b; }
+        .tone-scene--high-energy { color: #fff2e8; background: #241318; }
+        .tone-scene--high-energy .preview-meta { border-color: rgba(255, 242, 232, 0.28); }
+        .startup-main { display: grid; grid-template-columns: minmax(0, 1fr) 650px; align-items: center; gap: 56px; }
+        .startup-copy { display: grid; justify-items: start; gap: 34px; }
+        .startup-title { max-width: 960px; color: #183653; font-size: 100px; }
+        .startup-title span { color: #e9684e; }
+        .startup-chart { display: grid; align-self: center; gap: 28px; width: 100%; padding: 34px 28px 22px; border-top: 4px solid #183653; border-bottom: 4px solid #183653; }
+        .startup-chart-title { display: flex; justify-content: space-between; gap: 18px; font-family: "Space Mono", monospace; font-size: 21px; font-weight: 700; }
+        .startup-bars { display: flex; align-items: end; justify-content: space-between; gap: 18px; height: 320px; border-bottom: 3px solid rgba(24, 54, 83, 0.42); }
+        .startup-bar { width: 68px; height: var(--bar-height); background: #2b70bf; transform: scaleY(0); transform-origin: bottom center; }
+        .startup-bar:nth-child(2n) { background: #e9684e; }
+        .startup-bar:last-child { background: #f1c64c; }
+        .startup-labels { display: flex; justify-content: space-between; gap: 12px; font-family: "Space Mono", monospace; font-size: 17px; font-weight: 700; }
+        .tone-scene--startup-2016 { color: #183653; background-color: #dff1fa; background-image: radial-gradient(rgba(24, 54, 83, 0.13) 1.5px, transparent 1.5px); background-position: 0 0; background-size: 28px 28px; }
+        .tone-scene--startup-2016 .preview-meta { border-color: rgba(24, 54, 83, 0.26); }
+        .cyber-main { display: grid; grid-template-columns: 0.8fr 1.2fr; align-items: center; gap: 64px; }
+        .cyber-copy { display: grid; justify-items: start; gap: 38px; }
+        .cyber-title { max-width: 720px; color: #dbefbb; font-size: 83px; }
+        .cyber-title span { color: #c9f25b; }
+        .terminal-panel { overflow: hidden; border: 3px solid #526849; background: #101812; box-shadow: 0 0 0 10px rgba(201, 242, 91, 0.08); }
+        .terminal-top { display: flex; align-items: center; justify-content: space-between; min-height: 74px; padding: 0 30px; border-bottom: 2px solid #526849; color: #a4b493; font-family: "Space Mono", monospace; font-size: 21px; font-weight: 700; }
+        .terminal-body { display: grid; gap: 22px; min-height: 390px; padding: 36px 34px; color: #d8e9ce; font-family: "Space Mono", monospace; font-size: 23px; font-weight: 700; line-height: 1.4; }
+        .terminal-command { min-height: 34px; color: #c9f25b; overflow-wrap: anywhere; }
+        .terminal-prompt { color: #62dbc2; }
+        .terminal-caret { display: inline-block; width: 14px; height: 26px; margin-left: 8px; vertical-align: -4px; background: #c9f25b; }
+        .terminal-line { color: #a4b493; opacity: 0; }
+        .terminal-line strong { color: #c9f25b; }
+        .tone-scene--cyberpunk { color: #dbefbb; background: #171d19; }
+        .tone-scene--cyberpunk .preview-meta { border-color: rgba(201, 242, 91, 0.34); }
+      </style>
+
+      <div id="tone-preview-root" data-composition-id="tone-preview" data-width="1920" data-height="1080" data-duration="6">
+        <main id="tone-preview-frame" class="preview-frame clip" data-start="0" data-duration="6" data-track-index="0">
+          <section id="corporate" class="tone-scene tone-scene--corporate" data-tone="corporate">
+            <header id="corporate-meta" class="preview-meta"><span>Aperçu du ton</span><span class="tone-name">Pro / Corporate</span></header>
+            <div class="corp-main">
+              <div class="corp-copy">
+                <p id="corporate-kicker" class="corp-kicker">PRÉSENTATION · 06 S</p>
+                <h1 id="corporate-title" class="corp-title">Présentez votre <span>initiative</span></h1>
+                <div id="corporate-rule" class="corp-rule" aria-hidden="true"></div>
+              </div>
+              <div id="corporate-emblem" class="corp-emblem" aria-hidden="true"></div>
+            </div>
+            <footer id="corporate-footer" class="preview-footer">Fiche · Logo · Vidéo</footer>
+          </section>
+
+          <section id="playful" class="tone-scene tone-scene--playful" data-tone="playful" hidden>
+            <header id="playful-meta" class="preview-meta"><span>Aperçu du ton</span><span class="tone-name">Enfantin / Ludique</span></header>
+            <div class="playful-main">
+              <span class="playful-orb playful-orb--one" aria-hidden="true"></span>
+              <span id="playful-orb-two" class="playful-orb playful-orb--two" aria-hidden="true"></span>
+              <span id="playful-orb-three" class="playful-orb playful-orb--three" aria-hidden="true"></span>
+              <div class="playful-copy">
+                <p id="playful-kicker" class="playful-kicker">UNE IDÉE À FAIRE GRANDIR</p>
+                <h1 id="playful-title" class="playful-title">Présentez votre <span>initiative</span></h1>
+                <div id="playful-badge" class="playful-badge">Fiche · Logo · Vidéo</div>
+              </div>
+            </div>
+          </section>
+
+          <section id="high-energy" class="tone-scene tone-scene--high-energy" data-tone="high-energy" hidden>
+            <header id="energy-meta" class="preview-meta"><span>Aperçu du ton</span><span class="tone-name">Rapide &amp; visuel (High-Energy)</span></header>
+            <div class="energy-main">
+              <p id="energy-kicker" class="energy-kicker">BRAG / NOW</p>
+              <h1 id="energy-title" class="energy-title">Présentez votre <span>initiative</span></h1>
+              <div id="energy-tags" class="energy-tags"><span class="energy-tag">FICHE</span><span class="energy-tag">LOGO</span><span class="energy-tag">VIDÉO</span></div>
+            </div>
+            <footer id="energy-footer" class="preview-footer">Une idée. Trois façons de la montrer.</footer>
+          </section>
+
+          <section id="startup-2016" class="tone-scene tone-scene--startup-2016" data-tone="startup-2016" hidden>
+            <header id="startup-meta" class="preview-meta"><span>Aperçu du ton</span><span class="tone-name">Startup Hype (Rétro 2016)</span></header>
+            <div class="startup-main">
+              <div class="startup-copy">
+                <p id="startup-kicker" class="startup-kicker">FUNDRAISING MODE · 2016</p>
+                <h1 id="startup-title" class="startup-title">Présentez votre <span>initiative</span></h1>
+              </div>
+              <div class="startup-chart">
+                <div id="startup-chart-title" class="startup-chart-title"><span>GROWTH TRAJECTORY</span><span>∞</span></div>
+                <div class="startup-bars" aria-label="Trajectoire de croissance illustrative">
+                  <span class="startup-bar" style="--bar-height: 24%"></span><span class="startup-bar" style="--bar-height: 39%"></span>
+                  <span class="startup-bar" style="--bar-height: 48%"></span><span class="startup-bar" style="--bar-height: 64%"></span>
+                  <span class="startup-bar" style="--bar-height: 76%"></span><span class="startup-bar" style="--bar-height: 94%"></span>
+                </div>
+                <div id="startup-labels" class="startup-labels"><span>IDEA</span><span>LAUNCH</span><span>SCALE</span><span>MOONSHOT</span></div>
+              </div>
+            </div>
+            <footer id="startup-footer" class="preview-footer">VISION · SCALE · DISRUPTION</footer>
+          </section>
+
+          <section id="cyberpunk" class="tone-scene tone-scene--cyberpunk" data-tone="cyberpunk" hidden>
+            <header id="cyber-meta" class="preview-meta"><span>Aperçu du ton</span><span class="tone-name">Cyberpunk / Underground</span></header>
+            <div class="cyber-main">
+              <div class="cyber-copy">
+                <p id="cyber-kicker" class="cyber-kicker">MODE · UNDERGROUND</p>
+                <h1 id="cyber-title" class="cyber-title">Présentez votre <span>initiative</span></h1>
+              </div>
+              <div id="terminal-panel" class="terminal-panel" role="img" aria-label="Animation de terminal">
+                <div class="terminal-top"><span>TEAMSPARK://PREVIEW</span><span>● REC</span></div>
+                <div class="terminal-body">
+                  <div class="terminal-command"><span class="terminal-prompt">›</span> <span id="terminal-command-text"></span><span id="terminal-caret" class="terminal-caret"></span></div>
+                  <div id="terminal-line-one" class="terminal-line">› compiling <strong>project.md</strong> ...</div>
+                  <div id="terminal-line-two" class="terminal-line">› packaging <strong>logo.svg</strong> + preview.mp4</div>
+                  <div id="terminal-line-three" class="terminal-line"><strong>✓ READY</strong> · 3 outputs generated</div>
+                </div>
+              </div>
+            </div>
+            <footer id="cyber-footer" class="preview-footer">Fiche · Logo · Vidéo</footer>
+          </section>
+        </main>
+      </div>
+
+      <script>
+        const values = window.__hyperframes.getVariables();
+        const labels = {
+          corporate: "Pro / Corporate",
+          playful: "Enfantin / Ludique",
+          "high-energy": "Rapide & visuel (High-Energy)",
+          "startup-2016": "Startup Hype (Rétro 2016)",
+          cyberpunk: "Cyberpunk / Underground",
+        };
+        const tone = Object.hasOwn(labels, values.tone) ? values.tone : "corporate";
+        const toneLabel = values.toneLabel || labels[tone];
+        document.querySelectorAll(".tone-scene").forEach((scene) => {
+          scene.hidden = scene.dataset.tone !== tone;
+        });
+        document.querySelectorAll(".tone-name").forEach((node) => {
+          node.textContent = toneLabel;
+        });
+
+        const tl = gsap.timeline({ paused: true });
+        if (tone === "corporate") {
+          tl.fromTo("#corporate-meta", { opacity: 0, x: -18 }, { opacity: 1, x: 0, duration: 0.45, ease: "power2.out" }, 0.18);
+          tl.fromTo("#corporate-kicker", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.42, ease: "power2.out" }, 0.32);
+          tl.fromTo("#corporate-title", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.78, ease: "power3.out" }, 0.56);
+          tl.fromTo("#corporate-rule", { scaleX: 0 }, { scaleX: 1, duration: 0.65, ease: "expo.out" }, 0.95);
+          tl.fromTo("#corporate-emblem", { opacity: 0, scale: 0.88 }, { opacity: 1, scale: 1, duration: 0.62, ease: "power3.out" }, 0.72);
+          tl.to("#corporate-emblem", { rotation: 360, duration: 5, ease: "none" }, 0.85);
+          tl.fromTo("#corporate-footer", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, 1.2);
+        } else if (tone === "playful") {
+          tl.fromTo("#playful-meta", { opacity: 0, y: -18 }, { opacity: 1, y: 0, duration: 0.42, ease: "power2.out" }, 0.18);
+          tl.fromTo("#playful-kicker", { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.42, ease: "back.out(1.3)" }, 0.36);
+          tl.fromTo("#playful-title", { opacity: 0, scale: 0.55, rotation: -3 }, { opacity: 1, scale: 1, rotation: 0, duration: 0.76, ease: "back.out(1.8)" }, 0.48);
+          tl.fromTo("#playful-badge", { opacity: 0, scale: 0.5 }, { opacity: 1, scale: 1, duration: 0.48, ease: "back.out(1.7)" }, 1.08);
+          tl.fromTo("#playful-orb-two", { opacity: 0, scale: 0.45, rotation: -18 }, { opacity: 1, scale: 1, rotation: 0, duration: 0.62, ease: "back.out(1.5)" }, 0.72);
+          tl.to("#playful-orb-two", { rotation: 18, duration: 1.1, repeat: 3, yoyo: true, ease: "sine.inOut" }, 1.45);
+          tl.fromTo("#playful-orb-three", { opacity: 0, scale: 0 }, { opacity: 1, scale: 1, duration: 0.45, ease: "back.out(1.6)" }, 0.82);
+        } else if (tone === "high-energy") {
+          tl.fromTo("#energy-meta", { opacity: 0, x: -22 }, { opacity: 1, x: 0, duration: 0.28, ease: "expo.out" }, 0.16);
+          tl.fromTo("#energy-kicker", { opacity: 0, x: -80 }, { opacity: 1, x: 0, duration: 0.32, ease: "expo.out" }, 0.28);
+          tl.fromTo("#energy-title", { opacity: 0, scale: 1.12 }, { opacity: 1, scale: 1, duration: 0.48, ease: "expo.out" }, 0.5);
+          tl.fromTo("#energy-tags .energy-tag", { opacity: 0, x: 100 }, { opacity: 1, x: 0, duration: 0.42, stagger: 0.12, ease: "power4.out" }, 0.88);
+          tl.fromTo("#energy-footer", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.35, ease: "circ.out" }, 1.55);
+          tl.to("#energy-kicker", { color: "#f5c943", duration: 0.3, yoyo: true, repeat: 5, ease: "none" }, 1.5);
+        } else if (tone === "startup-2016") {
+          tl.fromTo("#startup-meta", { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.42, ease: "power2.out" }, 0.2);
+          tl.fromTo("#startup-kicker", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, 0.42);
+          tl.fromTo("#startup-title", { opacity: 0, x: -44 }, { opacity: 1, x: 0, duration: 0.58, ease: "expo.out" }, 0.7);
+          tl.fromTo("#startup-chart-title", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, 0.58);
+          tl.fromTo(".startup-bars .startup-bar", { scaleY: 0 }, { scaleY: 1, duration: 0.92, stagger: 0.1, ease: "power3.out" }, 0.85);
+          tl.fromTo("#startup-labels", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power2.out" }, 1.75);
+          tl.fromTo("#startup-footer", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.38, ease: "power2.out" }, 2.05);
+        } else {
+          const command = "teamspark showcase --tone cyberpunk";
+          const typed = { chars: 0 };
+          const commandNode = document.getElementById("terminal-command-text");
+          tl.fromTo("#cyber-meta", { opacity: 0, x: -18 }, { opacity: 1, x: 0, duration: 0.4, ease: "power2.out" }, 0.18);
+          tl.fromTo("#cyber-kicker", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.42, ease: "power2.out" }, 0.36);
+          tl.fromTo("#cyber-title", { opacity: 0, x: -28 }, { opacity: 1, x: 0, duration: 0.58, ease: "expo.out" }, 0.56);
+          tl.fromTo("#terminal-panel", { opacity: 0, scale: 0.96 }, { opacity: 1, scale: 1, duration: 0.48, ease: "power3.out" }, 0.38);
+          tl.to(typed, { chars: command.length, duration: 1.35, ease: "none", onUpdate: () => { commandNode.textContent = command.slice(0, Math.floor(typed.chars)); } }, 0.95);
+          tl.fromTo("#terminal-line-one", { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.22, ease: "power2.out" }, 2.55);
+          tl.fromTo("#terminal-line-two", { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.22, ease: "power2.out" }, 3.18);
+          tl.fromTo("#terminal-line-three", { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.22, ease: "power2.out" }, 3.85);
+          tl.to("#terminal-caret", { opacity: 0, duration: 0.2, repeat: 5, yoyo: true, ease: "none" }, 0.82);
+          tl.fromTo("#cyber-footer", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" }, 4.35);
+        }
+
+        tl.seek(0);
+        window.__timelines["tone-preview"] = tl;
+      </script>
+    </template>
+  </body>
+</html>

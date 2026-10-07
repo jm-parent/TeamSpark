@@ -59,22 +59,27 @@ const examples = [
 const tonePresets = [
   {
     label: 'Pro / Corporate',
+    preview: 'corporate',
     value: 'clean Enterprise SaaS product launch, sleek minimalist design, corporate polish, trusted B2B software presentation, calm and authoritative narration',
   },
   {
     label: 'Enfantin / Ludique',
+    preview: 'playful',
     value: "playful and whimsical children's app launch, bright cheerful colors, friendly bouncy animations, fun, lighthearted and joyful storytelling",
   },
   {
     label: 'Rapide & visuel (High-Energy)',
+    preview: 'high-energy',
     value: 'high-energy fast-paced tech demo, rapid-fire feature reveals, dynamic kinetic typography, punchy modern motion design, relentless momentum',
   },
   {
     label: 'Startup Hype (Rétro 2016)',
+    preview: 'startup-2016',
     value: 'fake Series A launch from 2016, over-the-top startup hype, ambitious growth metrics and disruptive vision',
   },
   {
     label: 'Cyberpunk / Underground',
+    preview: 'cyberpunk',
     value: 'dark cyberpunk terminal aesthetic, neon accent glows, raw developer hacker tool showcase, intense synthwave vibe',
   },
 ] as const;
@@ -132,6 +137,7 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
   const [loadingExample, setLoadingExample] = useState('');
   const [exampleError, setExampleError] = useState('');
   const ready = mode === 'manual' || repoDone;
+  const selectedTone = tonePresets.find(({ value }) => value === toneChoice);
 
   // N'écrase que les champs vides ou encore tels qu'importés : une saisie de l'utilisateur est conservée.
   function fill(fields: Record<string, string>, replace = false) {
@@ -415,6 +421,22 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
             <option value="custom">Personnalisé</option>
           </select>
         </label>
+        {mode === 'manual' && selectedTone && (
+          <figure className="tone-preview">
+            <video
+              key={selectedTone.preview}
+              src={`/tone-previews/${selectedTone.preview}.mp4`}
+              autoPlay
+              loop
+              muted
+              playsInline
+              controls
+              preload="none"
+              aria-label={`Aperçu vidéo du ton ${selectedTone.label}`}
+            />
+            <figcaption>{selectedTone.label}</figcaption>
+          </figure>
+        )}
         {toneChoice === 'custom' && (
           <label>
             Ton personnalisé
