@@ -101,10 +101,11 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
     }
   }
 
-  const addShots = (files: FileList | null) => {
-    if (!files) return;
+  const addShots = (files: File[]) => {
+    if (!files.length) return;
+    const added = files.map((file) => ({ id: nextId++, file, caption: '', url: URL.createObjectURL(file) }));
     setShots((s) =>
-      [...s, ...Array.from(files).map((file) => ({ id: nextId++, file, caption: '', url: URL.createObjectURL(file) }))].slice(0, 8),
+      [...s, ...added].slice(0, 8),
     );
   };
   const move = (i: number, d: -1 | 1) =>
@@ -238,7 +239,16 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
         <label className="drop">
           <b>Glissez vos captures ici, ou <u>parcourez vos fichiers</u></b>
           <span>8 max, dans l'ordre du parcours · PNG, JPG, WebP</span>
-          <input type="file" name="screens" accept="image/png,image/jpeg,image/webp" multiple onChange={(e) => (addShots(e.target.files), (e.target.value = ''))} />
+          <input
+            type="file"
+            name="screens"
+            accept="image/png,image/jpeg,image/webp"
+            multiple
+            onChange={(e) => {
+              addShots(Array.from(e.currentTarget.files ?? []));
+              e.currentTarget.value = '';
+            }}
+          />
         </label>
         <ol className="shots">
           {shots.map((s, i) => (
