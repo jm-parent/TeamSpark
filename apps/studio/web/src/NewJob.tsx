@@ -107,6 +107,9 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   const idx = route ? route.n - 1 : -1;
   const step = steps[idx];
 
+  // Sens du dernier changement d'étape : fixe pendant qu'on reste sur la même étape, pour ne pas relancer l'animation.
+  const nav = useRef({ idx, dir: 'to-next' });
+  if (nav.current.idx !== idx) nav.current = { idx, dir: idx > nav.current.idx ? 'to-next' : 'to-prev' };
   useEffect(() => {
     if (!route) return;
     if (!step || (idx > 0 && !draft.reached.includes(step.id))) {
@@ -253,7 +256,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   const modelName = info?.models.find((m) => m.id === (draft.model || info.default))?.name ?? 'Par défaut';
 
   return (
-    <form className="ts-form" onSubmit={onSubmit}>
+    <form className={`ts-form ${nav.current.dir}`} onSubmit={onSubmit}>
       <div>
         <h1>Votre initiative</h1>
         <p className="lead">

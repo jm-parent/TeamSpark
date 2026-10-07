@@ -1380,24 +1380,6 @@ pre {
   animation: bolt 2.4s ease-in-out infinite;
 }
 
-/* Bouton avec reflet qui balaie */
-.auth-btn,
-.btn:not(.ghost) {
-  position: relative;
-  overflow: hidden;
-}
-.auth-btn::after,
-.btn:not(.ghost)::after {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 -60%;
-  width: 40%;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
-  transform: skewX(-20deg);
-  animation: sweep 3.5s ease-in-out infinite;
-}
-
 /* Cartes de choix : halo qui suit le curseur */
 .kind-card {
   position: relative;
@@ -1462,6 +1444,49 @@ pre {
   animation-delay: 0.12s;
 }
 
+/* Changement d'étape : le contenu glisse depuis le sens de navigation, les champs s'enchaînent */
+@keyframes step-next {
+  from {
+    opacity: 0;
+    transform: translateX(36px);
+  }
+}
+@keyframes step-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-36px);
+  }
+}
+.ts-form.to-next > :is(.sec, .panel),
+.ts-form.to-prev > :is(.sec, .panel) {
+  animation: step-next 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.ts-form.to-prev > :is(.sec, .panel) {
+  animation-name: step-prev;
+}
+.ts-form :is(.sec, .panel) > :is(label, .cols, .recap-card, .choices, .shots, .drop, .example-presets, .tone-preview) {
+  animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.ts-form :is(.sec, .panel) > :nth-child(2) { animation-delay: 0.06s; }
+.ts-form :is(.sec, .panel) > :nth-child(3) { animation-delay: 0.12s; }
+.ts-form :is(.sec, .panel) > :nth-child(4) { animation-delay: 0.18s; }
+.ts-form :is(.sec, .panel) > :nth-child(5) { animation-delay: 0.24s; }
+.ts-form :is(.sec, .panel) > :nth-child(n + 6) { animation-delay: 0.3s; }
+.stepper li b {
+  transition: background 0.3s, border-color 0.3s, color 0.3s, transform 0.3s;
+}
+.stepper li.current b {
+  transform: scale(1.15);
+}
+.stepper li.done b {
+  animation: pop 0.35s ease-out;
+}
+@keyframes pop {
+  50% {
+    transform: scale(1.3);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1472,7 +1497,4 @@ pre {
   .confetti {
     display: none;
   }
-}
-.btn:disabled::after {
-  display: none;
 }
