@@ -56,6 +56,29 @@ const examples = [
   },
 ] as const;
 
+const tonePresets = [
+  {
+    label: 'Pro / Corporate',
+    value: 'clean Enterprise SaaS product launch, sleek minimalist design, corporate polish, trusted B2B software presentation, calm and authoritative narration',
+  },
+  {
+    label: 'Enfantin / Ludique',
+    value: "playful and whimsical children's app launch, bright cheerful colors, friendly bouncy animations, fun, lighthearted and joyful storytelling",
+  },
+  {
+    label: 'Rapide & visuel (High-Energy)',
+    value: 'high-energy fast-paced tech demo, rapid-fire feature reveals, dynamic kinetic typography, punchy modern motion design, relentless momentum',
+  },
+  {
+    label: 'Startup Hype (Rétro 2016)',
+    value: 'fake Series A launch from 2016, over-the-top startup hype, ambitious growth metrics and disruptive vision',
+  },
+  {
+    label: 'Cyberpunk / Underground',
+    value: 'dark cyberpunk terminal aesthetic, neon accent glows, raw developer hacker tool showcase, intense synthwave vibe',
+  },
+] as const;
+
 let nextId = 0;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -91,6 +114,8 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
   const [shots, setShots] = useState<Shot[]>([]);
   const [logoMode, setLogoMode] = useState<LogoMode>('ai');
   const [duration, setDuration] = useState(20);
+  const [toneChoice, setToneChoice] = useState('');
+  const [customTone, setCustomTone] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [repoUrl, setRepoUrl] = useState('');
@@ -218,6 +243,7 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
     data.delete('screens');
     data.delete('repoUrl'); // le jeton et l'URL ne servent qu'à l'import ; seul le contexte est envoyé
     data.delete('repoToken');
+    data.set('tone', toneChoice === 'custom' ? customTone : toneChoice);
     data.set('repoContext', mode === 'repo' ? repoContext : '');
     for (const s of shots) {
       data.append('screens', s.file);
@@ -380,6 +406,21 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
           ))}
         </div>
         {logoMode === 'upload' && <input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/svg+xml" required />}
+
+        <label>
+          Ton de l’animation
+          <select value={toneChoice} onChange={(e) => setToneChoice(e.target.value)}>
+            <option value="">Aucun ton imposé</option>
+            {tonePresets.map(({ label, value }) => <option key={value} value={value}>{label}</option>)}
+            <option value="custom">Personnalisé</option>
+          </select>
+        </label>
+        {toneChoice === 'custom' && (
+          <label>
+            Ton personnalisé
+            <textarea rows={2} maxLength={500} value={customTone} onChange={(e) => setCustomTone(e.target.value)} placeholder="Décrivez le style, le rythme ou l’ambiance souhaités" />
+          </label>
+        )}
 
         <label>
           Durée de la vidéo : {duration} s

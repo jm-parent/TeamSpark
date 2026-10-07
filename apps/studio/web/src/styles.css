@@ -598,7 +598,8 @@ pre {
   color: var(--text-2);
 }
 .app input:not([type='checkbox'], [type='radio'], [type='range']),
-.app textarea {
+.app textarea,
+.app select {
   width: 100%;
   padding: 0.6rem 0.75rem;
   font: 400 13px/20px 'Inter', system-ui, sans-serif;
@@ -614,7 +615,8 @@ pre {
   color: var(--placeholder);
 }
 .app input:focus-visible,
-.app textarea:focus-visible {
+.app textarea:focus-visible,
+.app select:focus-visible {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);

@@ -16,6 +16,12 @@ test('champs obligatoires et durée par défaut', () => {
   assert.throws(() => parseBrief({ ...base, link: 'ftp://x' }, [], undefined), /http/);
 });
 
+test('ton facultatif, nettoyé et limité à 500 caractères', () => {
+  assert.equal(parseBrief(base, [], undefined).brief.tone, '');
+  assert.equal(parseBrief({ ...base, tone: '  ambiance cinématique  ' }, [], undefined).brief.tone, 'ambiance cinématique');
+  assert.equal(parseBrief({ ...base, tone: 'x'.repeat(501) }, [], undefined).brief.tone.length, 500);
+});
+
 test('fichiers : le contenu prime sur le type déclaré', () => {
   assert.throws(() => parseBrief(base, [{ buf: Buffer.from('<html>') }], undefined), /Capture 1/);
   assert.throws(() => parseBrief({ ...base, logoMode: 'upload' }, [], undefined), /Logo|logo/);
@@ -25,7 +31,7 @@ test('fichiers : le contenu prime sur le type déclaré', () => {
 test('workspace : README, captures, logo et brief.json', () => {
   const dir = mkdtempSync(join(tmpdir(), 'studio-'));
   const parsed = parseBrief(
-    { ...base, team: 'Ada Lovelace, Alan Turing', logoMode: 'upload' },
+    { ...base, team: 'Ada Lovelace, Alan Turing', logoMode: 'upload', tone: 'cinematic' },
     [{ buf: PNG, caption: 'Accueil' }],
     { buf: PNG },
   );
@@ -35,5 +41,7 @@ test('workspace : README, captures, logo et brief.json', () => {
   const readme = readFileSync(join(dir, 'README.md'), 'utf8');
   assert.match(readme, /^# Mon outil\n\n> Une description/);
   assert.match(readme, /!\[Accueil\]\(docs\/screenshots\/01\.png\)/);
-  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'studio-brief.json'), 'utf8')).team, ['Ada Lovelace', 'Alan Turing']);
+  const studioBrief = JSON.parse(readFileSync(join(dir, 'studio-brief.json'), 'utf8'));
+  assert.deepEqual(studioBrief.team, ['Ada Lovelace', 'Alan Turing']);
+  assert.equal(studioBrief.tone, 'cinematic');
 });
