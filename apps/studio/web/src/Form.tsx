@@ -5,8 +5,85 @@ type LogoMode = 'ai' | 'upload' | 'none';
 type RepoImport = { fields: Record<string, string>; context: string; repo: { source: string; isPublic: boolean; hasReadme: boolean } };
 type Analysis = { useCase: string; audience: string; features: string; markdown: string };
 
+const examples = [
+  {
+    label: 'Google Stitch',
+    image: '/examples/stitch.svg',
+    filename: 'google-stitch-ratemyspec.png',
+    caption: 'Aperçu illustratif de RateMySpec dans Stitch',
+    duration: 30,
+    fields: {
+      title: 'Google Stitch — concevoir des interfaces avec l’IA',
+      description: 'Google Stitch transforme une description en interfaces web ou mobiles. On peut explorer plusieurs propositions, affiner les écrans sur un canevas et exporter le résultat.',
+      useCase: 'Un designer décrit un outil de revue de spécifications. Stitch génère plusieurs écrans, qu’il compare puis affine avec des instructions en langage naturel. Il sélectionne la maquette RateMySpec, vérifie son parcours et exporte le résultat pour poursuivre le développement.',
+      audience: 'Designers produit, développeurs et équipes qui prototypent rapidement une interface.',
+      features: 'Génération d’écrans depuis un prompt, variantes de conception, édition conversationnelle, canevas multi-écrans et export vers les outils de conception et de développement.',
+      team: 'Google Labs',
+      link: 'https://stitch.withgoogle.com/',
+    },
+  },
+  {
+    label: 'Google.com',
+    image: '/examples/google.svg',
+    filename: 'google-homepage.png',
+    caption: 'Aperçu illustratif de la page Google Search',
+    duration: 30,
+    fields: {
+      title: 'Google Search — trouver une information sur le web',
+      description: 'Google Search aide chacun à trouver rapidement des pages, des images et des réponses pertinentes à partir d’une requête.',
+      useCase: 'Une personne saisit une question dans la barre de recherche. Elle parcourt les résultats, ouvre une source utile puis précise sa requête ou passe à la recherche d’images pour approfondir.',
+      audience: 'Grand public, étudiants, professionnels et toute personne qui recherche une information en ligne.',
+      features: 'Recherche web, suggestions de requêtes, résultats classés, recherche d’images et accès aux services Google.',
+      team: 'Google Search',
+      link: 'https://www.google.com/',
+    },
+  },
+  {
+    label: 'Magellan',
+    image: '/examples/magellan.svg',
+    filename: 'magellan-homepage.png',
+    caption: 'Aperçu illustratif de l’accueil Magellan',
+    duration: 35,
+    fields: {
+      title: 'Magellan — conseil en management et technologies',
+      description: 'Magellan accompagne les entreprises et les acteurs publics dans leurs transformations stratégiques, métiers et technologiques, du conseil au déploiement.',
+      useCase: 'Un décideur prépare une transformation. Il découvre les expertises de conseil et de technologie, explore les domaines adaptés à son enjeu, consulte des références et des insights, puis contacte Magellan pour cadrer son projet.',
+      audience: 'Directions générales, DSI, directions métiers et organisations publiques en transformation.',
+      features: 'Conseil et technologies, Data et IA, cybersécurité, stratégie IT, expérience client, cloud et infrastructure, expertises sectorielles et prise de contact.',
+      team: 'Magellan',
+      link: 'https://www.magellangroup.eu/fr/',
+    },
+  },
+] as const;
+
 let nextId = 0;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function loadExampleImage(src: string, filename: string): Promise<File> {
+  const response = await fetch(src);
+  if (!response.ok) throw new Error('Image de l’exemple indisponible.');
+  const sourceUrl = URL.createObjectURL(await response.blob());
+  try {
+    const image = new Image();
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error('Image de l’exemple illisible.'));
+      image.src = sourceUrl;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Impossible de préparer l’image de l’exemple.');
+    context.drawImage(image, 0, 0);
+    const png = await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Impossible de préparer l’image de l’exemple.')), 'image/png'),
+    );
+    return new File([png], filename, { type: 'image/png' });
+  } finally {
+    URL.revokeObjectURL(sourceUrl);
+  }
+}
 
 export default function Form({ onStarted }: { onStarted: (id: string) => void }) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -27,15 +104,34 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
   const [analysisText, setAnalysisText] = useState('');
   const [mode, setMode] = useState<'repo' | 'manual'>('repo');
   const [repoDone, setRepoDone] = useState(false);
+  const [loadingExample, setLoadingExample] = useState('');
+  const [exampleError, setExampleError] = useState('');
   const ready = mode === 'manual' || repoDone;
 
   // N'écrase que les champs vides ou encore tels qu'importés : une saisie de l'utilisateur est conservée.
-  function fill(fields: Record<string, string>) {
+  function fill(fields: Record<string, string>, replace = false) {
     for (const [name, value] of Object.entries(fields)) {
       const el = formRef.current?.elements.namedItem(name);
       if (!value || !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) continue;
-      if (el.value && el.value !== imported.current[name]) continue;
+      if (!replace && el.value && el.value !== imported.current[name]) continue;
       el.value = imported.current[name] = value;
+    }
+  }
+
+  async function applyExample(example: (typeof examples)[number]) {
+    setLoadingExample(example.label);
+    setExampleError('');
+    try {
+      const file = await loadExampleImage(example.image, example.filename);
+      fill(example.fields, true);
+      shots.forEach((shot) => URL.revokeObjectURL(shot.url));
+      setShots([{ id: nextId++, file, caption: example.caption, url: URL.createObjectURL(file) }]);
+      setLogoMode('ai');
+      setDuration(example.duration);
+    } catch (err) {
+      setExampleError((err as Error).message);
+    } finally {
+      setLoadingExample('');
     }
   }
 
@@ -158,6 +254,18 @@ export default function Form({ onStarted }: { onStarted: (id: string) => void })
           </label>
         ))}
       </div>
+
+      <section className="example-presets" hidden={mode !== 'manual'} aria-label="Exemples préremplis">
+        <p className="note">Choisir un exemple remplace les champs et les captures déjà saisis.</p>
+        <div className="preset-list">
+          {examples.map((example) => (
+            <button key={example.label} type="button" className="preset" disabled={!!loadingExample} onClick={() => applyExample(example)}>
+              {loadingExample === example.label ? 'Chargement…' : example.label}
+            </button>
+          ))}
+        </div>
+        {exampleError && <p className="error" role="alert">{exampleError}</p>}
+      </section>
 
       <section className="panel" hidden={mode !== 'repo'}>
         <h2>Importer depuis un dépôt</h2>

@@ -690,6 +690,34 @@ pre {
 .choices.two {
   grid-template-columns: repeat(2, 1fr);
 }
+.example-presets {
+  display: grid;
+  gap: 0.5rem;
+}
+.preset-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.preset {
+  padding: 0.55rem 0.85rem;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.preset:hover:not(:disabled),
+.preset:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+.preset:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
 .fields {
   display: grid;
   gap: 2rem;
