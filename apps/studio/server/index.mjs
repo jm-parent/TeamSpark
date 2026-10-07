@@ -36,6 +36,8 @@ app.get('/api/models', async (c) => {
   return c.json({ models: await listModels(user.id, user.token), default: process.env.STUDIO_MODEL || '', estimate: ESTIMATE });
 });
 
+const ANALYSIS_MODEL = 'gpt-6-luna'; // repli sur le modèle par défaut si le compte n'y a pas accès
+
 // Une chaîne vide = modèle par défaut du serveur ; toute autre valeur doit figurer dans la liste autorisée.
 async function pickModel(user, requested) {
   const id = String(requested ?? '').trim();
@@ -56,10 +58,10 @@ app.post('/api/repo', bodyLimit({ maxSize: 4_000, onError: (c) => c.json({ error
 app.post('/api/analyze', bodyLimit({ maxSize: 4_000, onError: (c) => c.json({ error: 'Requête trop volumineuse.' }, 413) }), async (c) => {
   const user = c.get('user');
   if (hasActiveJob(user.id)) return c.json({ error: 'Une génération est déjà en cours pour ce compte.' }, 429);
-  const { url, token, model } = await c.req.json().catch(() => ({}));
+  const { url, token } = await c.req.json().catch(() => ({}));
   const id = randomUUID();
   try {
-    const picked = await pickModel(user, model);
+    const picked = (await listModels(user.id, user.token)).some((m) => m.id === ANALYSIS_MODEL) ? ANALYSIS_MODEL : '';
     const { name } = await downloadRepo(url, token, `${newJobDir(id)}/repo`);
     createJob({ id, owner: user.id, token: user.token, brief: { title: name, model: picked }, kind: 'analyze' });
     return c.json({ id }, 201);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import ChoiceScreen from './ChoiceScreen';
 import { useDraft, type Draft, type Kind, type LogoMode } from './draft';
 import { examples, loadExampleImage, tonePresets } from './examples';
@@ -11,8 +11,6 @@ type Shot = { id: number; file: File; caption: string; url: string };
 const ALL_STEPS: StepDef[] = [
   { id: 'repo', label: 'Dépôt' },
   { id: 'essential', label: 'Essentiel' },
-  { id: 'target', label: 'Cible & fonctionnalités' },
-  { id: 'team', label: 'Équipe & lien' },
   { id: 'media', label: 'Médias' },
   { id: 'style', label: 'Style & durée' },
   { id: 'recap', label: 'Récapitulatif' },
@@ -25,6 +23,16 @@ const parseHash = () => {
 };
 
 let nextId = 0;
+
+const RecapCard = ({ title, onEdit, children }: { title: string; onEdit: () => void; children: ReactNode }) => (
+  <section className="recap-card">
+    <header>
+      <h3>{title}</h3>
+      <button type="button" className="link" onClick={onEdit}>Modifier</button>
+    </header>
+    {children}
+  </section>
+);
 
 export default function NewJob({ login, onStarted }: { login: string; onStarted: (id: string) => void }) {
   const { draft, update, clear } = useDraft(login);
@@ -64,7 +72,20 @@ export default function NewJob({ login, onStarted }: { login: string; onStarted:
     update((d) => ({ kind: route.kind, reached: d.reached.includes(step.id) ? d.reached : [...d.reached, step.id] }));
   }, [route?.kind, route?.n]);
 
-  if (!route) return <ChoiceScreen hasDraft={draft.reached.length > 0} onChoose={(k) => (location.hash = hashFor(k, furthest(k)))} />;
+  const choose = (k: Kind) => {
+    if (draft.kind && draft.kind !== k) {
+      clear();
+      shots.forEach((s) => URL.revokeObjectURL(s.url));
+      setShots([]);
+      setLogoFile(undefined);
+      imported.current = {};
+      location.hash = hashFor(k, 0);
+      return;
+    }
+    location.hash = hashFor(k, furthest(k));
+  };
+
+  if (!route) return <ChoiceScreen hasDraft={draft.reached.length > 0} onChoose={choose} />;
   if (!step) return null;
 
   const { kind } = route;
@@ -125,6 +146,14 @@ export default function NewJob({ login, onStarted }: { login: string; onStarted:
   };
 
   const go = (i: number) => (location.hash = hashFor(kind, i));
+  const stepIndex = (id: string) => steps.findIndex((s) => s.id === id);
+  const details = [
+    ['Cas d\u2019usage', draft.fields.useCase],
+    ['Public', draft.fields.audience],
+    ['Fonctionnalités', draft.fields.features],
+    ['Équipe', draft.fields.team],
+    ['Lien', draft.fields.link],
+  ] as const;
 
   async function submit() {
     const bad = steps.findIndex((s) => problem(s.id));
@@ -189,14 +218,13 @@ export default function NewJob({ login, onStarted }: { login: string; onStarted:
           draft={draft}
           update={update}
           fill={fill}
-          info={info}
-          modelsFailed={failed}
           hidden={step.id !== 'repo'}
           onBusy={setRepoBusy}
         />
       )}
 
       {step.id === 'essential' && (
+        <>
         <fieldset className="sec">
           <legend>Informations essentielles <span className="tag">Requis</span></legend>
           {kind === 'general' && (
@@ -224,11 +252,9 @@ export default function NewJob({ login, onStarted }: { login: string; onStarted:
             <textarea {...field('useCase')} required rows={5} maxLength={4000} placeholder="Qui l'utilise, dans quel contexte, étape par étape, jusqu'au résultat." />
           </label>
         </fieldset>
-      )}
 
-      {step.id === 'target' && (
         <fieldset className="sec">
-          <legend>Cible &amp; fonctionnalités</legend>
+          <legend>Pour enrichir la vidéo <span className="tag">Optionnel</span></legend>
           <div className="cols">
             <label>
               Public visé
@@ -239,12 +265,6 @@ export default function NewJob({ login, onStarted }: { login: string; onStarted:
               <textarea {...field('features')} rows={3} maxLength={3000} placeholder="Ex: Génération IA, export vidéo, scoring automatique" />
             </label>
           </div>
-        </fieldset>
-      )}
-
-      {step.id === 'team' && (
-        <fieldset className="sec">
-          <legend>Équipe &amp; diffusion</legend>
           <div className="cols">
             <label>
               <span>Équipe <small>(séparée par des virgules, 5 max)</small></span>
@@ -256,6 +276,7 @@ export default function NewJob({ login, onStarted }: { login: string; onStarted:
             </label>
           </div>
         </fieldset>
+        </>
       )}
 
       {step.id === 'media' && (
@@ -315,7 +336,7 @@ export default function NewJob({ login, onStarted }: { login: string; onStarted:
               <option value="custom">Personnalisé</option>
             </select>
           </label>
-          {kind === 'general' && selectedTone && (
+          {selectedTone && (
             <figure className="tone-preview">
               <video
                 key={selectedTone.preview}
@@ -349,19 +370,39 @@ export default function NewJob({ login, onStarted }: { login: string; onStarted:
       {step.id === 'recap' && (
         <fieldset className="sec">
           <legend>Récapitulatif</legend>
-          <dl className="recap-list">
-            <dt>Parcours</dt><dd>{kind === 'tech' ? 'Technique (dépôt)' : 'Généraliste'}</dd>
-            <dt>Titre</dt><dd>{draft.fields.title}</dd>
-            <dt>Description</dt><dd>{draft.fields.description}</dd>
-            {draft.fields.team && <><dt>Équipe</dt><dd>{draft.fields.team}</dd></>}
-            <dt>Captures</dt><dd>{shots.length}</dd>
-            <dt>Logo</dt><dd>{logoLabel}</dd>
-            <dt>Ton</dt><dd>{toneLabel}</dd>
-            <dt>Durée</dt><dd>{draft.duration} s</dd>
-            <dt>Modèle</dt><dd>{modelName}</dd>
-          </dl>
+          <p className="lead">Relisez avant de lancer la génération.</p>
+          {kind === 'tech' && (
+            <RecapCard title="Dépôt" onEdit={() => go(stepIndex('repo'))}>
+              <p className="recap-text">{draft.repoUrl || '—'}</p>
+              {draft.analysisText && <p className="hint">Analyse du code effectuée, non comptée dans l'estimation.</p>}
+            </RecapCard>
+          )}
+          <RecapCard title="Initiative" onEdit={() => go(stepIndex('essential'))}>
+            <p className="recap-name">{draft.fields.title || '—'}</p>
+            <p className="recap-text">{draft.fields.description || '—'}</p>
+            <dl className="recap-list">
+              {details.map(([label, value]) => value && <Fragment key={label}><dt>{label}</dt><dd>{value}</dd></Fragment>)}
+            </dl>
+          </RecapCard>
+          <RecapCard title="Médias" onEdit={() => go(stepIndex('media'))}>
+            {shots.length > 0 && (
+              <div className="recap-shots">
+                {shots.map((s) => <img key={s.id} src={s.url} alt="" />)}
+              </div>
+            )}
+            <div className="recap-chips">
+              <span>{shots.length} capture{shots.length > 1 ? 's' : ''}</span>
+              <span>Logo : {logoLabel}</span>
+            </div>
+          </RecapCard>
+          <RecapCard title="Style & durée" onEdit={() => go(stepIndex('style'))}>
+            <div className="recap-chips">
+              <span>{toneLabel}</span>
+              <span>{draft.duration} s</span>
+              <span>{modelName}</span>
+            </div>
+          </RecapCard>
           <CostEstimate info={info} model={draft.model} duration={draft.duration} logoAi={draft.logoMode === 'ai'} />
-          {kind === 'tech' && draft.analysisText && <p className="hint">L'analyse du code est déjà effectuée et n'est pas comptée dans cette estimation.</p>}
         </fieldset>
       )}
 

@@ -21,7 +21,7 @@ export default function ChoiceScreen({ onChoose, hasDraft }: { onChoose: (k: Kin
       <div>
         <h1>Quelle est votre initiative ?</h1>
         <p className="lead">
-          Choisissez le parcours adapté.{hasDraft && ' Les informations déjà saisies sont conservées si vous changez de parcours.'}
+          Choisissez le parcours adapté.{hasDraft && ' Les informations déjà saisies sont effacées si vous changez de parcours.'}
         </p>
       </div>
       <div className="kind-cards">

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import type { Draft } from './draft';
-import { CostEstimate, ModelPicker, type ModelsInfo } from './ModelPicker';
 
 type RepoImport = { fields: Record<string, string>; context: string; repo: { source: string; isPublic: boolean; hasReadme: boolean } };
 type Analysis = { useCase: string; audience: string; features: string; markdown: string };
@@ -11,14 +10,12 @@ type Props = {
   draft: Draft;
   update: (patch: Partial<Draft>) => void;
   fill: (values: Record<string, string>) => void;
-  info?: ModelsInfo;
-  modelsFailed: boolean;
   hidden: boolean;
   onBusy: (busy: boolean) => void;
 };
 
 // Reste monté (masqué) hors de son étape : une analyse en cours survit à la navigation.
-export default function RepoStep({ draft, update, fill, info, modelsFailed, hidden, onBusy }: Props) {
+export default function RepoStep({ draft, update, fill, hidden, onBusy }: Props) {
   const [token, setToken] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
@@ -33,7 +30,7 @@ export default function RepoStep({ draft, update, fill, info, modelsFailed, hidd
       const start = await fetch('/api/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: draft.repoUrl, token, model: draft.model }),
+        body: JSON.stringify({ url: draft.repoUrl, token }),
       });
       const { id, error: err } = await start.json();
       if (!start.ok) throw new Error(err ?? 'Analyse impossible.');
@@ -105,16 +102,9 @@ export default function RepoStep({ draft, update, fill, info, modelsFailed, hidd
           <input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Lecture seule suffit" />
         </label>
       </div>
-      <p className="note">Le jeton n'est utilisé que pour lire le dépôt : il n'est ni conservé ni transmis à l'agent. Le README (et l'analyse du code) servent de contexte à la génération.</p>
       <label className="check">
-        <input type="checkbox" checked={draft.wantAnalysis} onChange={(e) => update({ wantAnalysis: e.target.checked })} /> Analyser le code avec l'IA (cas d'usage, navigation, écrans ; quelques minutes, consomme votre quota Copilot)
+        <input type="checkbox" checked={draft.wantAnalysis} onChange={(e) => update({ wantAnalysis: e.target.checked })} /> Analyser le code avec l'IA (cas d'usage, navigation, écrans ; quelques minutes)
       </label>
-      {draft.wantAnalysis && (
-        <>
-          <ModelPicker info={info} failed={modelsFailed} value={draft.model} onChange={(model) => update({ model })} />
-          <CostEstimate info={info} model={draft.model} duration={0} analysis label="Analyse du code" />
-        </>
-      )}
       <button type="button" className="btn ghost" disabled={importing || !!analyzing || !draft.repoUrl.trim()} onClick={importRepo}>
         {importing ? 'Import…' : draft.repoDone ? 'Ré-importer' : 'Importer'}
       </button>

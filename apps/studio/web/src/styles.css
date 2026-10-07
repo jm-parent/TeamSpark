@@ -899,6 +899,70 @@ pre {
   margin: 0;
   overflow-wrap: anywhere;
 }
+.recap-card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+}
+.recap-card > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.recap-card h3 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.recap-card .link {
+  color: var(--accent-hi);
+  font-size: 12px;
+}
+.recap-name {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.recap-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  margin: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-2);
+}
+.recap-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.recap-chips span {
+  padding: 0.25rem 0.65rem;
+  font-size: 12px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+}
+.recap-shots {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+}
+.recap-shots img {
+  height: 64px;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+}
 @media (max-width: 640px) {
   .kind-cards {
     grid-template-columns: 1fr;
