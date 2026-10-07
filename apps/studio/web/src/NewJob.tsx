@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import ChoiceScreen from './ChoiceScreen';
-import { useDraft, type Draft, type Kind, type LogoMode } from './draft';
+import { EMPTY, useDraft, type Draft, type Kind, type LogoMode } from './draft';
 import { examples, loadExampleImage, tonePresets } from './examples';
 import { CostEstimate, ModelPicker, useModels } from './ModelPicker';
 import RepoStep from './RepoStep';
@@ -24,6 +24,13 @@ const parseHash = () => {
 
 let nextId = 0;
 
+type SavedInput = {
+  brief: Omit<Draft['fields'], 'team'> & { team: string[]; duration: number; logoMode: LogoMode; tone: string; model?: string };
+  shots: { file: string; caption: string }[];
+  logo?: string;
+  repoContext: string;
+};
+
 const RecapCard = ({ title, onEdit, children }: { title: string; onEdit: () => void; children: ReactNode }) => (
   <section className="recap-card">
     <header>
@@ -34,7 +41,7 @@ const RecapCard = ({ title, onEdit, children }: { title: string; onEdit: () => v
   </section>
 );
 
-export default function NewJob({ login, onStarted }: { login: string; onStarted: (id: string) => void }) {
+export default function NewJob({ login, editId, onStarted }: { login: string; editId?: string; onStarted: (id: string) => void }) {
   const { draft, update, clear } = useDraft(login);
   const { info, failed } = useModels();
   const [route, setRoute] = useState(parseHash);
@@ -45,6 +52,43 @@ export default function NewJob({ login, onStarted }: { login: string; onStarted:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [loadingExample, setLoadingExample] = useState('');
+  const [editError, setEditError] = useState('');
+
+  // Rouvre une génération terminée : formulaire, captures et logo d'origine, directement au récapitulatif.
+  useEffect(() => {
+    if (!editId) return;
+    const get = (path: string) => fetch(`/api/jobs/${editId}/${path}`).then((r) => (r.ok ? r : Promise.reject(new Error('Cette génération a expiré : ses données ne sont plus disponibles.'))));
+    const file = async (name: string) => {
+      const blob = await (await get(`input/${name}`)).blob();
+      return new File([blob], name, { type: blob.type });
+    };
+    (async () => {
+      const data: SavedInput = await (await get('input')).json();
+      const files = await Promise.all(data.shots.map((s) => file(s.file)));
+      const logo = data.logo ? await file(data.logo) : undefined;
+      const b = data.brief;
+      const kind: Kind = data.repoContext ? 'tech' : 'general';
+      const preset = tonePresets.some(({ value }) => value === b.tone);
+      setShots(files.map((f, i) => ({ id: nextId++, file: f, caption: data.shots[i].caption, url: URL.createObjectURL(f) })));
+      setLogoFile(logo);
+      imported.current = {};
+      update({
+        ...EMPTY,
+        kind,
+        reached: stepsFor(kind).map((s) => s.id),
+        fields: { title: b.title, description: b.description, useCase: b.useCase, audience: b.audience, features: b.features, team: b.team.join(', '), link: b.link },
+        logoMode: b.logoMode,
+        duration: b.duration,
+        toneChoice: preset ? b.tone : b.tone ? 'custom' : '',
+        customTone: preset ? '' : b.tone,
+        model: b.model ?? '',
+        repoContext: data.repoContext,
+        repoDone: kind === 'tech',
+        shotCount: files.length,
+      });
+      location.replace(hashFor(kind, stepsFor(kind).length - 1));
+    })().catch((e) => setEditError(e.message));
+  }, [editId]);
 
   useEffect(() => {
     const onHash = () => (setRoute(parseHash()), setError(''));
@@ -85,6 +129,13 @@ export default function NewJob({ login, onStarted }: { login: string; onStarted:
     location.hash = hashFor(k, furthest(k));
   };
 
+  if (editId)
+    return (
+      <section className="job">
+        <p className={editError ? 'error' : 'hint'}>{editError || 'Chargement de la génération…'}</p>
+        {editError && <button type="button" className="btn" onClick={() => (location.hash = '#/new')}>Nouveau formulaire</button>}
+      </section>
+    );
   if (!route) return <ChoiceScreen hasDraft={draft.reached.length > 0} onChoose={choose} />;
   if (!step) return null;
 

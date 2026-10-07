@@ -103,5 +103,5 @@ export function writeWorkspace(dir, { brief, screens, logo, repoContext }) {
   // Les infos que spark-gen déduirait de git / du code : ici elles viennent du formulaire.
   const { title, team, link, duration, logoMode, tone } = brief;
   writeFileSync(join(dir, 'studio-brief.json'), JSON.stringify({ title, team, link, duration, logoMode, tone }, null, 2));
-  return { screenCount: shots.length };
+  return { screenCount: shots.length, shots, logo: logo && `logo.${logo.ext}` };
 }

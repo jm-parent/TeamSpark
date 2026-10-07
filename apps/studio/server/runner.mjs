@@ -95,12 +95,13 @@ const setStep = (job, id) => {
   publish(job, { type: 'steps', steps: job.steps });
 };
 
-export function createJob({ id, owner, token, brief, kind = 'video' }) {
+export function createJob({ id, owner, token, brief, kind = 'video', input }) {
   const job = {
     id,
     owner,
     token,
     brief,
+    input,
     kind,
     status: 'queued',
     steps: (kind === 'analyze' ? [{ id: 'analyse', label: 'Analyse du code' }] : stepsFor(brief.logoMode)).map((s) => ({ ...s, state: 'todo' })),

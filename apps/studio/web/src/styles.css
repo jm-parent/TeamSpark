@@ -1327,7 +1327,7 @@ pre {
   transform-origin: bottom;
   -webkit-mask-image: linear-gradient(to top, #000, transparent 85%);
   mask-image: linear-gradient(to top, #000, transparent 85%);
-  animation: grid-scroll 3s linear infinite;
+  animation: grid-scroll 16s linear infinite;
 }
 .auth::after {
   top: -20%;
@@ -1337,7 +1337,7 @@ pre {
   border-radius: 50%;
   background: radial-gradient(circle, var(--accent-glow), transparent 65%);
   filter: blur(40px);
-  animation: drift 14s ease-in-out infinite;
+  animation: drift 28s ease-in-out infinite;
 }
 .auth-card > *,
 .job > *,

@@ -96,13 +96,14 @@ app.post(
     }
 
     const id = randomUUID();
+    let saved;
     try {
-      writeWorkspace(newJobDir(id), parsed);
+      saved = writeWorkspace(newJobDir(id), parsed);
     } catch (e) {
       rmSync(jobDir(id), { recursive: true, force: true });
       throw e;
     }
-    createJob({ id, owner: user.id, token: user.token, brief: parsed.brief });
+    createJob({ id, owner: user.id, token: user.token, brief: parsed.brief, input: { shots: saved.shots, logo: saved.logo, repoContext: parsed.repoContext } });
     return c.json({ id }, 201);
   },
 );
@@ -170,6 +171,21 @@ app.get('/api/jobs/:id/zip', (c) => {
     'Content-Type': 'application/zip',
     'Content-Disposition': `attachment; filename="${job.result.slug}.zip"`,
   });
+});
+
+// Entrées d'une génération terminée, pour la rééditer : le formulaire d'origine, sans le jeton ni les secrets.
+app.get('/api/jobs/:id/input', (c) => {
+  const job = own(c);
+  if (!job?.input) return c.json({ error: 'Introuvable.' }, 404);
+  return c.json({ brief: job.brief, ...job.input });
+});
+
+app.get('/api/jobs/:id/input/:file', (c) => {
+  const job = own(c);
+  const file = c.req.param('file');
+  const { shots = [], logo } = job?.input ?? {};
+  const dir = shots.some((s) => s.file === file) ? 'docs/screenshots' : file === logo ? 'assets' : undefined; // liste blanche
+  return dir ? download(c, `${jobDir(job.id)}/${dir}/${file}`) : c.json({ error: 'Introuvable.' }, 404);
 });
 
 app.use('/*', serveStatic({ root: relative(process.cwd(), WEB_DIST).replaceAll('\\', '/') || '.' }));

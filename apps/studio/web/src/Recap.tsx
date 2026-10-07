@@ -127,6 +127,7 @@ export default function Recap({ job, onReset }: { job: JobView; onReset: () => v
               {r.extras.map((x) => row(x, `extras/${x.name}`))}
             </ul>
           </div>
+          <button className="btn" onClick={() => (location.hash = `#/edit/${job.id}`)}>Modifier et relancer</button>
           <button className="btn ghost" onClick={onReset}>Nouvelle génération</button>
         </div>
       </div>

@@ -40,7 +40,8 @@ export default function JobScreen({ id, onReset }: { id: string; onReset: () => 
         <h1>La génération a échoué</h1>
         <p className="error">{job.error}</p>
         <Journal log={job.log} open />
-        <button className="btn" onClick={onReset}>Revenir au formulaire</button>
+        <button className="btn" onClick={() => (location.hash = `#/edit/${job.id}`)}>Modifier et relancer</button>
+        <button className="btn ghost" onClick={onReset}>Revenir au formulaire</button>
       </section>
     );
 

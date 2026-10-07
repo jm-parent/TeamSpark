@@ -35,7 +35,9 @@ test('workspace : README, captures, logo et brief.json', () => {
     [{ buf: PNG, caption: 'Accueil' }],
     { buf: PNG },
   );
-  writeWorkspace(dir, parsed);
+  const saved = writeWorkspace(dir, parsed);
+  assert.deepEqual(saved.shots, [{ file: '01.png', caption: 'Accueil' }]);
+  assert.equal(saved.logo, 'logo.png');
   assert.ok(existsSync(join(dir, 'docs/screenshots/01.png')));
   assert.ok(existsSync(join(dir, 'assets/logo.png')));
   const readme = readFileSync(join(dir, 'README.md'), 'utf8');

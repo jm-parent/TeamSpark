@@ -9,17 +9,19 @@ import ThemeSwitcher from './Theme';
 type Auth = 'loading' | 'out' | { login: string };
 
 const idFromHash = () => location.hash.match(/^#\/job\/([\w-]+)$/)?.[1];
+const editFromHash = () => location.hash.match(/^#\/edit\/([\w-]+)$/)?.[1];
 
 export default function App() {
   const [auth, setAuth] = useState<Auth>('loading');
   const [jobId, setJobId] = useState(idFromHash());
+  const [editId, setEditId] = useState(editFromHash());
 
   useEffect(() => {
     fetch('/api/me')
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((u: { login: string }) => setAuth(u))
       .catch(() => setAuth('out'));
-    const onHash = () => setJobId(idFromHash());
+    const onHash = () => (setJobId(idFromHash()), setEditId(editFromHash()));
     addEventListener('hashchange', onHash);
     return () => removeEventListener('hashchange', onHash);
   }, []);
@@ -54,7 +56,7 @@ export default function App() {
         {jobId ? (
           <JobScreen id={jobId} onReset={reset} />
         ) : (
-          <NewJob login={auth.login} onStarted={(id) => (location.hash = `#/job/${id}`)} />
+          <NewJob login={auth.login} editId={editId} onStarted={(id) => (location.hash = `#/job/${id}`)} />
         )}
       </main>
       <div className="version">v{__APP_VERSION__}</div>
