@@ -932,6 +932,39 @@ pre {
   font-size: 12px;
   color: var(--accent-hi);
 }
+.usage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+.usage-grid > div {
+  min-width: 0;
+}
+.usage-grid dt {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.usage-grid dd {
+  margin: 0.25rem 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.usage-grid small,
+.usage-note {
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 18px;
+}
+.usage-grid small {
+  display: block;
+  margin-top: 0.25rem;
+}
+.usage-note {
+  margin: 0;
+}
+.usage-note a {
+  color: var(--accent-hi);
+}
 .recap-grid {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -989,7 +1022,8 @@ pre {
 
 @media (max-width: 600px) {
   .cols,
-  .choices {
+  .choices,
+  .usage-grid {
     grid-template-columns: 1fr;
   }
 }

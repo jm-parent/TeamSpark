@@ -7,6 +7,15 @@ export type JobView = {
   status: 'queued' | 'running' | 'done' | 'error';
   steps: Step[];
   log: string[];
+  usage?: {
+    calls: number;
+    inputTokens: number;
+    outputTokens: number;
+    totalTokens: number;
+    tokensComplete: boolean;
+    aiu: { value: number | null; complete: boolean };
+    apiEstimate: { eur: number | null; complete: boolean; missingModels: string[] };
+  };
   error?: string;
   result?: {
     slug: string;

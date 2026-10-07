@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import * as runner from './runner.mjs';
+
+test('publicView exposes usage without exposing job secrets', () => {
+  const usage = {
+    calls: 2,
+    inputTokens: 1200,
+    outputTokens: 300,
+    tokensComplete: true,
+    aiu: { value: 0.25, complete: true },
+    apiEstimate: { eur: 0.01, complete: true, missingModels: [] },
+  };
+  const view = runner.publicView({
+    id: 'job-1',
+    status: 'done',
+    steps: [],
+    log: [],
+    brief: { title: 'Demo' },
+    token: 'secret',
+    usage,
+  });
+
+  assert.deepEqual(view.usage, usage);
+  assert.equal('token' in view, false);
+});
+
+test('summarizeUsage aggregates tokens, Copilot AIUs, and API estimates by model', () => {
+  assert.equal(typeof runner.summarizeUsage, 'function');
+
+  const usage = runner.summarizeUsage([
+    { model: 'gpt-6-luna', inputTokens: 1_000_000, outputTokens: 2_000_000, copilotUsage: { totalNanoAiu: 250_000_000 } },
+    { model: 'claude-sonnet-5.5', inputTokens: 1_000, outputTokens: 2_000, copilotUsage: { totalNanoAiu: 250_000_000 } },
+  ]);
+
+  assert.equal(usage.calls, 2);
+  assert.equal(usage.inputTokens, 1_001_000);
+  assert.equal(usage.outputTokens, 2_002_000);
+  assert.equal(usage.totalTokens, 3_003_000);
+  assert.equal(usage.tokensComplete, true);
+  assert.deepEqual(usage.aiu, { value: 0.5, complete: true });
+  assert.ok(Math.abs(usage.apiEstimate.eur - 0.99858) < 1e-12);
+  assert.equal(usage.apiEstimate.complete, true);
+  assert.deepEqual(usage.apiEstimate.missingModels, []);
+});
+
+test('summarizeUsage marks missing counters and unsupported model prices as partial', () => {
+  assert.equal(typeof runner.summarizeUsage, 'function');
+
+  const usage = runner.summarizeUsage([
+    { model: 'gpt-6-luna', inputTokens: 100, outputTokens: 20, copilotUsage: { totalNanoAiu: 50_000_000 } },
+    { model: 'model-not-in-rate-card', inputTokens: 200 },
+    { model: 'constructor', inputTokens: 50, outputTokens: 50 },
+  ]);
+
+  assert.equal(usage.inputTokens, 350);
+  assert.equal(usage.outputTokens, 70);
+  assert.equal(usage.totalTokens, 420);
+  assert.equal(usage.tokensComplete, false);
+  assert.deepEqual(usage.aiu, { value: 0.05, complete: false });
+  assert.ok(Math.abs(usage.apiEstimate.eur - 0.0000178) < 1e-12);
+  assert.equal(usage.apiEstimate.complete, false);
+  assert.deepEqual(usage.apiEstimate.missingModels, ['model-not-in-rate-card', 'constructor']);
+});

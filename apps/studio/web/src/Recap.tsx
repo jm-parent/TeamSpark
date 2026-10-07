@@ -35,6 +35,50 @@ export default function Recap({ job, onReset }: { job: JobView; onReset: () => v
         <a className="btn" href={`/api/jobs/${job.id}/zip`}>Télécharger le .zip</a>
       </div>
 
+      {job.usage && (
+        <div className="panel usage-panel">
+          <h2>Consommation IA de la génération</h2>
+          <dl className="usage-grid">
+            <div>
+              <dt>Tokens</dt>
+              <dd>
+                {job.usage.tokensComplete
+                  ? job.usage.totalTokens.toLocaleString('fr-FR')
+                  : job.usage.totalTokens > 0
+                    ? `≥ ${job.usage.totalTokens.toLocaleString('fr-FR')} (partiel)`
+                    : 'Partiel / indisponible'}
+              </dd>
+              <small>
+                Entrée {job.usage.inputTokens.toLocaleString('fr-FR')} · sortie {job.usage.outputTokens.toLocaleString('fr-FR')}
+              </small>
+            </div>
+            <div>
+              <dt>AIU Copilot</dt>
+              <dd>
+                {job.usage.aiu.value === null
+                  ? 'Non communiqué'
+                  : `${job.usage.aiu.value.toLocaleString('fr-FR', { maximumFractionDigits: 6 })} AIU${job.usage.aiu.complete ? '' : ' (partiel)'}`}
+              </dd>
+            </div>
+            <div>
+              <dt>Équivalent API estimé</dt>
+              <dd>
+                {job.usage.apiEstimate.eur === null
+                  ? 'Indisponible'
+                  : `${new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(job.usage.apiEstimate.eur)}${job.usage.apiEstimate.complete ? '' : ' (sous-total partiel)'}`}
+              </dd>
+            </div>
+          </dl>
+          <p className="usage-note">
+            Équivalent API indicatif, tarifs standard hors cache et paliers de contexte vérifiés le 04/10/2026, conversion fixe de 0,89 € par USD. Ce n’est pas le montant facturé par Copilot.{' '}
+            <a href="https://www.layer3labs.io/ai-model-pricing" target="_blank" rel="noreferrer">Tarifs de référence</a>
+          </p>
+          {!job.usage.apiEstimate.complete && job.usage.apiEstimate.missingModels.length > 0 && (
+            <p className="usage-note">Estimation incomplète pour : {job.usage.apiEstimate.missingModels.join(', ')}</p>
+          )}
+        </div>
+      )}
+
       {r.warnings.map((w) => (
         <p key={w} className="warn">⚠ {w}</p>
       ))}

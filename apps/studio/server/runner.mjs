@@ -15,6 +15,91 @@ const JOB_TIMEOUT_MS = 40 * 60_000;
 const ANALYZE_TIMEOUT_MS = 10 * 60_000;
 const SECRETS = ['SESSION_SECRET', 'GITHUB_CLIENT_SECRET', 'GITHUB_CLIENT_ID'];
 const ACCESS_DENIED = 'Accès GitHub Copilot refusé : jeton expiré ou compte sans abonnement Copilot. Reconnectez-vous.';
+const USD_TO_EUR = 0.89;
+const NANO_AIU_PER_AIU = 1_000_000_000;
+const API_RATES_USD_PER_MILLION = {
+  'gpt-6-luna': [0.1, 0.5],
+  'gpt-6-sol': [2, 10],
+  'gpt-6.1-sol': [2, 10],
+  'gpt-6-astra': [10, 50],
+  'gpt-5.6-luna': [0.2, 1.2],
+  'gpt-5.6-terra': [2, 12],
+  'gpt-5.6-sol': [4, 20],
+  'gpt-5.4-mini': [0.75, 4.5],
+  'gpt-5.4': [2.5, 15],
+  'gpt-5.3-codex': [1.75, 14],
+  'gpt-5-mini': [0.25, 2],
+  'gpt-5-nano': [0.05, 0.4],
+  'gpt-5': [1.25, 10],
+  'claude-haiku-4.5': [1, 5],
+  'claude-sonnet-4.5': [3, 15],
+  'claude-sonnet-4.6': [3, 15],
+  'claude-sonnet-5': [2, 10],
+  'claude-sonnet-5.5': [2, 10],
+  'claude-opus-4.5': [5, 25],
+  'claude-opus-4.6': [5, 25],
+  'claude-opus-4.7': [5, 25],
+  'claude-opus-4.8': [5, 25],
+  'claude-opus-5': [5, 25],
+  'claude-opus-5.5': [4, 20],
+  'gemini-2.5-flash-lite': [0.1, 0.4],
+  'gemini-2.5-flash': [0.3, 2.5],
+  'gemini-2.5-pro': [1.25, 10],
+  'gemini-3.1-flash-lite': [0.25, 1.5],
+  'gemini-3.8-flash': [0.75, 3.75],
+  'gemini-3.1-pro': [2, 12],
+};
+
+export const summarizeUsage = (events) => {
+  if (!events.length) return undefined;
+
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let nanoAiu = 0;
+  let aiuCalls = 0;
+  let pricedCalls = 0;
+  let estimatedUsd = 0;
+  let tokensComplete = true;
+  const missingModels = new Set();
+
+  for (const event of events) {
+    const validInput = Number.isSafeInteger(event.inputTokens) && event.inputTokens >= 0;
+    const validOutput = Number.isSafeInteger(event.outputTokens) && event.outputTokens >= 0;
+    const aiu = event.copilotUsage?.totalNanoAiu;
+    const validAiu = Number.isSafeInteger(aiu) && aiu >= 0;
+    const modelName = typeof event.model === 'string' ? event.model.trim() : '';
+    const modelKey = modelName.toLowerCase().split('/').at(-1).replace(/\s+/g, '-');
+    const rates = Object.hasOwn(API_RATES_USD_PER_MILLION, modelKey) ? API_RATES_USD_PER_MILLION[modelKey] : undefined;
+
+    if (validInput) inputTokens += event.inputTokens;
+    else tokensComplete = false;
+    if (validOutput) outputTokens += event.outputTokens;
+    else tokensComplete = false;
+    if (validAiu) {
+      nanoAiu += aiu;
+      aiuCalls++;
+    }
+
+    if (rates && validInput && validOutput) {
+      estimatedUsd += (event.inputTokens * rates[0] + event.outputTokens * rates[1]) / 1_000_000;
+      pricedCalls++;
+    } else missingModels.add(modelName || 'Modèle inconnu');
+  }
+
+  return {
+    calls: events.length,
+    inputTokens,
+    outputTokens,
+    totalTokens: inputTokens + outputTokens,
+    tokensComplete,
+    aiu: { value: aiuCalls ? nanoAiu / NANO_AIU_PER_AIU : null, complete: aiuCalls === events.length },
+    apiEstimate: {
+      eur: pricedCalls ? estimatedUsd * USD_TO_EUR : null,
+      complete: pricedCalls === events.length,
+      missingModels: [...missingModels],
+    },
+  };
+};
 
 const jobs = new Map();
 const queue = [];
@@ -53,6 +138,7 @@ export function createJob({ id, owner, token, brief, kind = 'video' }) {
     status: 'queued',
     steps: (kind === 'analyze' ? [{ id: 'analyse', label: 'Analyse du code' }] : stepsFor(brief.logoMode)).map((s) => ({ ...s, state: 'todo' })),
     log: [],
+    usageEvents: [],
     stepIdx: -1,
     listeners: new Set(),
     createdAt: Date.now(),
@@ -72,7 +158,7 @@ export const getJob = (id, owner) => {
 export const hasActiveJob = (owner) =>
   [...jobs.values()].some((j) => j.owner === owner && (j.status === 'queued' || j.status === 'running'));
 
-export const publicView = ({ id, status, steps, log, error, result, analysis, brief }) => ({
+export const publicView = ({ id, status, steps, log, error, result, analysis, brief, usage }) => ({
   id,
   status,
   steps,
@@ -80,6 +166,7 @@ export const publicView = ({ id, status, steps, log, error, result, analysis, br
   error,
   title: brief.title,
   analysis,
+  usage,
   result: result && {
     slug: result.slug,
     projectMd: result.projectMd,
@@ -125,12 +212,15 @@ function run(job) {
     else if (ev.type === 'log') {
       job.log.push(ev.text);
       publish(job, { type: 'log', text: ev.text });
-    } else if (ev.type === 'error') failure = ev.message;
+    } else if (ev.type === 'usage' && ev.data && typeof ev.data === 'object') job.usageEvents.push(ev.data);
+    else if (ev.type === 'error') failure = ev.message;
   });
 
   child.on('close', (code) => {
     clearTimeout(timer);
     running--;
+    job.usage = summarizeUsage(job.usageEvents);
+    delete job.usageEvents;
     try {
       if (code !== 0 && !failure) failure = `Le processus de génération s'est arrêté (code ${code}).`;
       if (failure) throw new Error(/401|Bad credentials|No GitHub OAuth token/i.test(failure) ? ACCESS_DENIED : failure);
