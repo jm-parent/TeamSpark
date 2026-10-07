@@ -1,0 +1,79 @@
+# TeamSpark
+
+**Les initiatives de l’équipe, en lumière.** TeamSpark rassemble les projets internes dans un portail plein écran et fournit un Studio pour préparer leurs fiches de présentation et leurs vidéos.
+
+## Portail d’équipe
+
+Le portail affiche les projets en rotation sur un canevas 16:9 : description, équipe, captures ou vidéo, puis QR code vers le projet.
+
+![Écran du portail TeamSpark présentant un projet](docs/screenshots/teamspark-portal.png)
+
+## Studio de création
+
+Studio permet d’importer un dépôt GitHub ou Azure DevOps, ou de saisir un projet à la main. Il prépare `project.md`, un logo et une vidéo Brag. En saisie manuelle, les cinq tons prédéfinis disposent chacun d’un aperçu vidéo avant génération.
+
+![Formulaire Studio avec l’aperçu vidéo Cyberpunk](docs/screenshots/studio-tone-preview.png)
+
+## Applications
+
+- `apps/teamspark` — portail d’affichage React/Vite. Son manifeste est généré à partir de `apps/teamspark/projects/`.
+- `apps/studio` — interface React/Vite et API Hono pour l’import, l’analyse et la génération.
+- `docs/screenshots` — captures intégrées à cette présentation.
+
+## Démarrage local
+
+Prérequis : Node.js 24 et npm.
+
+À la racine du dépôt :
+
+```sh
+npm ci
+npm run dev
+```
+
+Le portail est servi par Vite. Le manifeste est régénéré à chaque démarrage.
+
+Pour Studio, copier `apps/studio/.env.example` vers `apps/studio/.env`, renseigner les identifiants d’une application OAuth GitHub et définir une clé `SESSION_SECRET` aléatoire d’au moins 32 caractères. L’URL de callback GitHub doit correspondre à `PUBLIC_URL` et se terminer par `/auth/callback`.
+
+Puis lancer dans un autre terminal :
+
+```sh
+npm run studio:dev
+```
+
+Studio démarre son API sur le port 3001 et son interface via Vite. Si le port web 5173 est déjà pris, Vite choisit un autre port : ajuster alors `PUBLIC_URL` et l’URL de callback OAuth en conséquence. La génération utilise votre session GitHub Copilot.
+
+## Ajouter un projet
+
+Créer un dossier sous `apps/teamspark/projects/`, puis y ajouter un `project.md` avec les métadonnées du projet :
+
+```yaml
+---
+title: Nom du projet
+description: Résumé destiné à l’écran d’équipe.
+team:
+  - Prénom Nom
+logo: logo.svg
+images: []
+video: brag.mp4
+link: https://github.com/organisation/projet
+duration: 20
+---
+```
+
+Placer les médias référencés dans ce même dossier. `npm run manifest` valide les fiches, copie leurs médias dans les assets publics et met à jour `manifest.json`.
+
+## Build et tests
+
+```sh
+npm run build
+npm test
+npm run build -w apps/studio
+npm test -w apps/studio
+```
+
+Le conteneur Studio peut être construit depuis la racine avec :
+
+```sh
+docker build -f apps/studio/Dockerfile -t teamspark-studio .
+```
