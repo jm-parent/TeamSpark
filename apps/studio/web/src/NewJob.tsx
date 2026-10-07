@@ -1,0 +1,376 @@
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import ChoiceScreen from './ChoiceScreen';
+import { useDraft, type Draft, type Kind, type LogoMode } from './draft';
+import { examples, loadExampleImage, tonePresets } from './examples';
+import { CostEstimate, ModelPicker, useModels } from './ModelPicker';
+import RepoStep from './RepoStep';
+import Stepper, { type StepDef } from './Stepper';
+
+type Shot = { id: number; file: File; caption: string; url: string };
+
+const ALL_STEPS: StepDef[] = [
+  { id: 'repo', label: 'Dépôt' },
+  { id: 'essential', label: 'Essentiel' },
+  { id: 'target', label: 'Cible & fonctionnalités' },
+  { id: 'team', label: 'Équipe & lien' },
+  { id: 'media', label: 'Médias' },
+  { id: 'style', label: 'Style & durée' },
+  { id: 'recap', label: 'Récapitulatif' },
+];
+const stepsFor = (kind: Kind) => (kind === 'tech' ? ALL_STEPS : ALL_STEPS.slice(1));
+const hashFor = (kind: Kind, i: number) => `#/new/${kind}/${i + 1}`;
+const parseHash = () => {
+  const m = location.hash.match(/^#\/new\/(tech|general)\/(\d+)$/);
+  return m ? { kind: m[1] as Kind, n: Number(m[2]) } : undefined;
+};
+
+let nextId = 0;
+
+export default function NewJob({ login, onStarted }: { login: string; onStarted: (id: string) => void }) {
+  const { draft, update, clear } = useDraft(login);
+  const { info, failed } = useModels();
+  const [route, setRoute] = useState(parseHash);
+  const imported = useRef<Record<string, string>>({});
+  const [shots, setShots] = useState<Shot[]>([]);
+  const [logoFile, setLogoFile] = useState<File>();
+  const [repoBusy, setRepoBusy] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [loadingExample, setLoadingExample] = useState('');
+
+  useEffect(() => {
+    const onHash = () => (setRoute(parseHash()), setError(''));
+    addEventListener('hashchange', onHash);
+    return () => removeEventListener('hashchange', onHash);
+  }, []);
+
+  // Dernière étape atteinte pour ce parcours (0 si aucune) : sert à reprendre et à refuser un saut en avant.
+  const furthest = (kind: Kind) => stepsFor(kind).reduce((last, s, i) => (draft.reached.includes(s.id) ? i : last), 0);
+
+  useEffect(() => {
+    if (!location.hash && draft.kind) location.replace(hashFor(draft.kind, furthest(draft.kind)));
+  }, []);
+
+  const steps = route ? stepsFor(route.kind) : [];
+  const idx = route ? route.n - 1 : -1;
+  const step = steps[idx];
+
+  useEffect(() => {
+    if (!route) return;
+    if (!step || (idx > 0 && !draft.reached.includes(step.id))) {
+      location.replace(hashFor(route.kind, furthest(route.kind)));
+      return;
+    }
+    update((d) => ({ kind: route.kind, reached: d.reached.includes(step.id) ? d.reached : [...d.reached, step.id] }));
+  }, [route?.kind, route?.n]);
+
+  if (!route) return <ChoiceScreen hasDraft={draft.reached.length > 0} onChoose={(k) => (location.hash = hashFor(k, furthest(k)))} />;
+  if (!step) return null;
+
+  const { kind } = route;
+  const last = idx === steps.length - 1;
+  const selectedTone = tonePresets.find(({ value }) => value === draft.toneChoice);
+
+  const field = (name: keyof Draft['fields']) => ({
+    value: draft.fields[name],
+    onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      const value = e.target.value;
+      update((d) => ({ fields: { ...d.fields, [name]: value } }));
+    },
+  });
+
+  // N'écrase que les champs vides ou encore tels qu'importés : une saisie de l'utilisateur est conservée.
+  const fill = (values: Record<string, string>, replace = false) =>
+    update((d) => {
+      const fields: Record<string, string> = { ...d.fields };
+      for (const [name, value] of Object.entries(values)) {
+        if (!value || !(name in fields)) continue;
+        if (!replace && fields[name] && fields[name] !== imported.current[name]) continue;
+        fields[name] = imported.current[name] = value;
+      }
+      return { fields: fields as Draft['fields'] };
+    });
+
+  const applyShots = (next: Shot[]) => (setShots(next), update({ shotCount: next.length }));
+
+  async function applyExample(example: (typeof examples)[number]) {
+    setLoadingExample(example.label);
+    setError('');
+    try {
+      const file = await loadExampleImage(example.image, example.filename);
+      fill(example.fields, true);
+      shots.forEach((s) => URL.revokeObjectURL(s.url));
+      applyShots([{ id: nextId++, file, caption: example.caption, url: URL.createObjectURL(file) }]);
+      update({ logoMode: 'ai', duration: example.duration });
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setLoadingExample('');
+    }
+  }
+
+  const addShots = (files: File[]) =>
+    files.length && applyShots([...shots, ...files.map((file) => ({ id: nextId++, file, caption: '', url: URL.createObjectURL(file) }))].slice(0, 8));
+  const move = (i: number, d: -1 | 1) => {
+    const a = [...shots];
+    [a[i], a[i + d]] = [a[i + d], a[i]];
+    applyShots(a);
+  };
+
+  // Message d'erreur si l'étape n'est pas complète ; les champs requis sont aussi contrôlés par le navigateur.
+  const problem = (id: string) => {
+    if (id === 'repo' && (!draft.repoDone || repoBusy)) return repoBusy ? 'Import en cours…' : 'Importez d’abord le dépôt.';
+    if (id === 'essential' && ['title', 'description', 'useCase'].some((k) => !draft.fields[k as keyof Draft['fields']].trim())) return 'Titre, description et cas d’usage sont obligatoires.';
+    if (id === 'media' && draft.logoMode === 'upload' && !logoFile) return 'Importez votre logo (ou choisissez un autre mode).';
+  };
+
+  const go = (i: number) => (location.hash = hashFor(kind, i));
+
+  async function submit() {
+    const bad = steps.findIndex((s) => problem(s.id));
+    if (bad >= 0) {
+      go(bad);
+      setTimeout(() => setError(problem(steps[bad].id) ?? ''));
+      return;
+    }
+    const data = new FormData();
+    for (const [k, v] of Object.entries(draft.fields)) data.set(k, v);
+    data.set('duration', String(draft.duration));
+    data.set('logoMode', draft.logoMode);
+    data.set('tone', draft.toneChoice === 'custom' ? draft.customTone : draft.toneChoice);
+    data.set('model', draft.model);
+    data.set('repoContext', kind === 'tech' ? draft.repoContext : '');
+    for (const s of shots) {
+      data.append('screens', s.file);
+      data.append('captions', s.caption);
+    }
+    if (draft.logoMode === 'upload' && logoFile) data.set('logo', logoFile);
+    setBusy(true);
+    try {
+      const r = await fetch('/api/jobs', { method: 'POST', body: data });
+      const body = await r.json();
+      if (!r.ok) throw new Error(body.error ?? 'Échec de l’envoi.');
+      clear();
+      onStarted(body.id);
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    const msg = problem(step.id);
+    if (msg) return setError(msg);
+    setError('');
+    if (last) return void submit();
+    update((d) => ({ reached: d.reached.includes(steps[idx + 1].id) ? d.reached : [...d.reached, steps[idx + 1].id] }));
+    go(idx + 1);
+  }
+
+  const logoLabel = { ai: 'Généré par l’IA', upload: 'Mon logo', none: 'Sans logo' }[draft.logoMode];
+  const toneLabel = selectedTone?.label ?? (draft.toneChoice === 'custom' ? draft.customTone || 'Personnalisé' : 'Aucun ton imposé');
+  const modelName = info?.models.find((m) => m.id === (draft.model || info.default))?.name ?? 'Par défaut';
+
+  return (
+    <form className="ts-form" onSubmit={onSubmit}>
+      <div>
+        <h1>Votre initiative</h1>
+        <p className="lead">
+          {kind === 'tech' ? 'Parcours technique' : 'Parcours généraliste'} ·{' '}
+          <button type="button" className="link" onClick={() => (location.hash = '#/new')}>Changer de type</button>
+        </p>
+      </div>
+
+      <Stepper steps={steps} current={idx} reached={draft.reached} onGo={go} />
+
+      {kind === 'tech' && (
+        <RepoStep
+          draft={draft}
+          update={update}
+          fill={fill}
+          info={info}
+          modelsFailed={failed}
+          hidden={step.id !== 'repo'}
+          onBusy={setRepoBusy}
+        />
+      )}
+
+      {step.id === 'essential' && (
+        <fieldset className="sec">
+          <legend>Informations essentielles <span className="tag">Requis</span></legend>
+          {kind === 'general' && (
+            <section className="example-presets" aria-label="Exemples préremplis">
+              <p className="note">Choisir un exemple remplace les champs et les captures déjà saisis.</p>
+              <div className="preset-list">
+                {examples.map((example) => (
+                  <button key={example.label} type="button" className="preset" disabled={!!loadingExample} onClick={() => applyExample(example)}>
+                    {loadingExample === example.label ? 'Chargement…' : example.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          <label>
+            Titre *
+            <input {...field('title')} required maxLength={80} placeholder="Ex: Refonte du portail client et agent conversationnel unifié" />
+          </label>
+          <label>
+            Description *
+            <textarea {...field('description')} required rows={3} maxLength={2000} placeholder="Que fait l'initiative, en quelques phrases ?" />
+          </label>
+          <label>
+            Cas d'usage normal *
+            <textarea {...field('useCase')} required rows={5} maxLength={4000} placeholder="Qui l'utilise, dans quel contexte, étape par étape, jusqu'au résultat." />
+          </label>
+        </fieldset>
+      )}
+
+      {step.id === 'target' && (
+        <fieldset className="sec">
+          <legend>Cible &amp; fonctionnalités</legend>
+          <div className="cols">
+            <label>
+              Public visé
+              <input {...field('audience')} maxLength={1000} placeholder="Ex: Équipes produit, développeurs, clients finaux" />
+            </label>
+            <label>
+              Fonctionnalités clés
+              <textarea {...field('features')} rows={3} maxLength={3000} placeholder="Ex: Génération IA, export vidéo, scoring automatique" />
+            </label>
+          </div>
+        </fieldset>
+      )}
+
+      {step.id === 'team' && (
+        <fieldset className="sec">
+          <legend>Équipe &amp; diffusion</legend>
+          <div className="cols">
+            <label>
+              <span>Équipe <small>(séparée par des virgules, 5 max)</small></span>
+              <input {...field('team')} placeholder="Prénom Nom, Prénom Nom" />
+            </label>
+            <label>
+              <span>Lien public <small>(produit ou dépôt)</small></span>
+              <input {...field('link')} type="url" placeholder="https://…" />
+            </label>
+          </div>
+        </fieldset>
+      )}
+
+      {step.id === 'media' && (
+        <fieldset className="sec">
+          <legend>Médias</legend>
+          {draft.shotCount > 0 && shots.length === 0 && (
+            <p className="note" role="status">Vos captures ne sont pas conservées au rechargement de la page : importez-les de nouveau.</p>
+          )}
+          <label className="drop">
+            <b>Glissez vos captures ici, ou <u>parcourez vos fichiers</u></b>
+            <span>8 max, dans l'ordre du parcours · PNG, JPG, WebP</span>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              multiple
+              onChange={(e) => {
+                addShots(Array.from(e.currentTarget.files ?? []));
+                e.currentTarget.value = '';
+              }}
+            />
+          </label>
+          <ol className="shots">
+            {shots.map((s, i) => (
+              <li key={s.id}>
+                <img src={s.url} alt="" />
+                <input value={s.caption} placeholder="Légende (optionnelle)" maxLength={200} onChange={(e) => applyShots(shots.map((x) => (x.id === s.id ? { ...x, caption: e.target.value } : x)))} />
+                <button type="button" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Monter">↑</button>
+                <button type="button" disabled={i === shots.length - 1} onClick={() => move(i, 1)} aria-label="Descendre">↓</button>
+                <button type="button" onClick={() => applyShots(shots.filter((x) => x.id !== s.id))} aria-label="Retirer">✕</button>
+              </li>
+            ))}
+          </ol>
+
+          <div className="choices" role="radiogroup" aria-label="Logo">
+            {([['ai', 'Généré par l’IA', 'Recommandé'], ['upload', 'Mon logo', 'Import direct'], ['none', 'Sans logo', 'Neutre']] as const).map(([v, label, sub]) => (
+              <label key={v} className="choice">
+                <input type="radio" name="logoMode" value={v} checked={draft.logoMode === v} onChange={() => update({ logoMode: v as LogoMode })} />
+                {label}
+                <small>{sub}</small>
+              </label>
+            ))}
+          </div>
+          {draft.logoMode === 'upload' && (
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={(e) => setLogoFile(e.currentTarget.files?.[0])} />
+          )}
+        </fieldset>
+      )}
+
+      {step.id === 'style' && (
+        <fieldset className="sec">
+          <legend>Style &amp; durée</legend>
+          <label>
+            Ton de l’animation
+            <select value={draft.toneChoice} onChange={(e) => update({ toneChoice: e.target.value })}>
+              <option value="">Aucun ton imposé</option>
+              {tonePresets.map(({ label, value }) => <option key={value} value={value}>{label}</option>)}
+              <option value="custom">Personnalisé</option>
+            </select>
+          </label>
+          {kind === 'general' && selectedTone && (
+            <figure className="tone-preview">
+              <video
+                key={selectedTone.preview}
+                src={`/tone-previews/${selectedTone.preview}.mp4`}
+                autoPlay
+                loop
+                muted
+                playsInline
+                controls
+                preload="none"
+                aria-label={`Aperçu vidéo du ton ${selectedTone.label}`}
+              />
+              <figcaption>{selectedTone.label}</figcaption>
+            </figure>
+          )}
+          {draft.toneChoice === 'custom' && (
+            <label>
+              Ton personnalisé
+              <textarea rows={2} maxLength={500} value={draft.customTone} onChange={(e) => update({ customTone: e.target.value })} placeholder="Décrivez le style, le rythme ou l’ambiance souhaités" />
+            </label>
+          )}
+          <label>
+            Durée de la vidéo : {draft.duration} s
+            <input type="range" min={20} max={120} step={5} value={draft.duration} onChange={(e) => update({ duration: Number(e.target.value) })} />
+          </label>
+          <ModelPicker info={info} failed={failed} value={draft.model} onChange={(model) => update({ model })} />
+          <CostEstimate info={info} model={draft.model} duration={draft.duration} logoAi={draft.logoMode === 'ai'} />
+        </fieldset>
+      )}
+
+      {step.id === 'recap' && (
+        <fieldset className="sec">
+          <legend>Récapitulatif</legend>
+          <dl className="recap-list">
+            <dt>Parcours</dt><dd>{kind === 'tech' ? 'Technique (dépôt)' : 'Généraliste'}</dd>
+            <dt>Titre</dt><dd>{draft.fields.title}</dd>
+            <dt>Description</dt><dd>{draft.fields.description}</dd>
+            {draft.fields.team && <><dt>Équipe</dt><dd>{draft.fields.team}</dd></>}
+            <dt>Captures</dt><dd>{shots.length}</dd>
+            <dt>Logo</dt><dd>{logoLabel}</dd>
+            <dt>Ton</dt><dd>{toneLabel}</dd>
+            <dt>Durée</dt><dd>{draft.duration} s</dd>
+            <dt>Modèle</dt><dd>{modelName}</dd>
+          </dl>
+          <CostEstimate info={info} model={draft.model} duration={draft.duration} logoAi={draft.logoMode === 'ai'} />
+          {kind === 'tech' && draft.analysisText && <p className="hint">L'analyse du code est déjà effectuée et n'est pas comptée dans cette estimation.</p>}
+        </fieldset>
+      )}
+
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="wizard-nav">
+        <button type="button" className="btn ghost" disabled={idx === 0 || busy} onClick={() => go(idx - 1)}>Précédent</button>
+        <button className="btn" disabled={busy || (step.id === 'repo' && repoBusy)}>{last ? (busy ? 'Envoi…' : 'Lancer la génération') : 'Suivant'}</button>
+      </div>
+      {last && <p className="hint center">Génération motorisée par votre accès GitHub Copilot</p>}
+    </form>
+  );
+}

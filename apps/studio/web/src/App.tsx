@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import Brand from './Brand';
-import Form from './Form';
+import { clearDraft } from './draft';
 import JobScreen from './JobScreen';
 import Login from './Login';
+import NewJob from './NewJob';
 import ThemeSwitcher from './Theme';
 
 type Auth = 'loading' | 'out' | { login: string };
@@ -23,7 +24,11 @@ export default function App() {
     return () => removeEventListener('hashchange', onHash);
   }, []);
 
-  const logout = () => fetch('/auth/logout', { method: 'POST' }).then(() => setAuth('out'));
+  const logout = () =>
+    fetch('/auth/logout', { method: 'POST' }).then(() => {
+      if (typeof auth === 'object') clearDraft(auth.login); // le brouillon ne reste pas sur un poste partagé
+      setAuth('out');
+    });
   const reset = () => (location.hash = '');
 
   if (auth === 'loading') return null;
@@ -49,7 +54,7 @@ export default function App() {
         {jobId ? (
           <JobScreen id={jobId} onReset={reset} />
         ) : (
-          <Form onStarted={(id) => (location.hash = `#/job/${id}`)} />
+          <NewJob login={auth.login} onStarted={(id) => (location.hash = `#/job/${id}`)} />
         )}
       </main>
       <div className="version">v{__APP_VERSION__}</div>

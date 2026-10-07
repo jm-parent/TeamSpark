@@ -10,6 +10,8 @@ import { streamSSE } from 'hono/streaming';
 import { mountAuth } from './auth.mjs';
 import { LIMITS, parseBrief, writeWorkspace } from './brief.mjs';
 import { RepoError, describeRepo, downloadRepo, fetchRepo } from './repo.mjs';
+import { listModels } from './models.mjs';
+import { ESTIMATE } from './pricing.mjs';
 import { createJob, getJob, hasActiveJob, jobDir, newJobDir, publicView } from './runner.mjs';
 
 const WEB_DIST = fileURLToPath(new URL('../web/dist', import.meta.url));
@@ -29,6 +31,18 @@ mountAuth(app);
 
 app.get('/api/me', (c) => c.json({ login: c.get('user').login }));
 
+app.get('/api/models', async (c) => {
+  const user = c.get('user');
+  return c.json({ models: await listModels(user.id, user.token), default: process.env.STUDIO_MODEL || '', estimate: ESTIMATE });
+});
+
+// Une chaîne vide = modèle par défaut du serveur ; toute autre valeur doit figurer dans la liste autorisée.
+async function pickModel(user, requested) {
+  const id = String(requested ?? '').trim();
+  if (id && !(await listModels(user.id, user.token)).some((m) => m.id === id)) throw new Error('Modèle non autorisé.');
+  return id;
+}
+
 app.post('/api/repo', bodyLimit({ maxSize: 4_000, onError: (c) => c.json({ error: 'Requête trop volumineuse.' }, 413) }), async (c) => {
   const { url, token } = await c.req.json().catch(() => ({}));
   try {
@@ -42,15 +56,16 @@ app.post('/api/repo', bodyLimit({ maxSize: 4_000, onError: (c) => c.json({ error
 app.post('/api/analyze', bodyLimit({ maxSize: 4_000, onError: (c) => c.json({ error: 'Requête trop volumineuse.' }, 413) }), async (c) => {
   const user = c.get('user');
   if (hasActiveJob(user.id)) return c.json({ error: 'Une génération est déjà en cours pour ce compte.' }, 429);
-  const { url, token } = await c.req.json().catch(() => ({}));
+  const { url, token, model } = await c.req.json().catch(() => ({}));
   const id = randomUUID();
   try {
+    const picked = await pickModel(user, model);
     const { name } = await downloadRepo(url, token, `${newJobDir(id)}/repo`);
-    createJob({ id, owner: user.id, token: user.token, brief: { title: name }, kind: 'analyze' });
+    createJob({ id, owner: user.id, token: user.token, brief: { title: name, model: picked }, kind: 'analyze' });
     return c.json({ id }, 201);
   } catch (e) {
     rmSync(jobDir(id), { recursive: true, force: true });
-    return c.json({ error: e instanceof RepoError ? e.message : "Impossible de lancer l'analyse." }, 400);
+    return c.json({ error: e instanceof RepoError || e.message === 'Modèle non autorisé.' ? e.message : "Impossible de lancer l'analyse." }, 400);
   }
 });
 
@@ -73,6 +88,7 @@ app.post(
     let parsed;
     try {
       parsed = parseBrief(form, screens, logo);
+      parsed.brief.model = await pickModel(user, form.model);
     } catch (e) {
       return c.json({ error: e.message }, 400);
     }
