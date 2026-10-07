@@ -26,7 +26,17 @@ export default function ChoiceScreen({ onChoose, hasDraft }: { onChoose: (k: Kin
       </div>
       <div className="kind-cards">
         {CARDS.map((c) => (
-          <button key={c.kind} type="button" className="kind-card" onClick={() => onChoose(c.kind)}>
+          <button
+            key={c.kind}
+            type="button"
+            className="kind-card"
+            onClick={() => onChoose(c.kind)}
+            onPointerMove={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`);
+              e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`);
+            }}
+          >
             <h2>{c.title}</h2>
             <p>{c.text}</p>
             <ul>

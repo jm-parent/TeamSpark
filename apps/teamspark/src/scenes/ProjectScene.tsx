@@ -53,7 +53,7 @@ export default function ProjectScene({ project: p }: { project: Project }) {
 
   const root = useScene(p.duration, (tl) => {
     tl.from('.word', { yPercent: 115, duration: 0.9, stagger: 0.08, ease: 'power4.out' }, 0.6)
-      .from('.frame', { x: 140, opacity: 0, duration: 1, ease: 'power3.out' }, 0.5);
+      .from('.frame, .frame-ring', { x: 140, opacity: 0, duration: 1, ease: 'power3.out' }, 0.5);
     if (p.logo) tl.from('.logo', { scale: 0.6, opacity: 0, duration: 0.7, ease: 'back.out(1.7)' }, 0.5);
     if (p.description) tl.from('.desc', { y: 30, opacity: 0, duration: 0.8, ease: 'power2.out' }, 1.1);
     if (p.team.length) tl.from('.pill', { y: 20, opacity: 0, duration: 0.5, stagger: 0.1, ease: 'power2.out' }, 1.4);
@@ -92,6 +92,7 @@ export default function ProjectScene({ project: p }: { project: Project }) {
         </div>
       </div>
 
+      <div className="frame-ring" />
       <div className="frame">
         {p.images.length === 0 && !p.youtube && !p.video && <div className="frame-fallback">{p.title.charAt(0)}</div>}
         {p.images.map((src) => (
@@ -107,6 +108,7 @@ export default function ProjectScene({ project: p }: { project: Project }) {
           <span>Scanner pour en savoir plus</span>
         </div>
       )}
+      <div className="timer" style={{ animationDuration: `${p.duration}s` }} />
       <Wipes />
     </div>
   );

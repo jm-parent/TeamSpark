@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { JobView } from './types';
 import Journal from './Journal';
 import Recap from './Recap';
+import Ticker from './Ticker';
 
 export default function JobScreen({ id, onReset }: { id: string; onReset: () => void }) {
   const [job, setJob] = useState<JobView>();
@@ -49,7 +50,7 @@ export default function JobScreen({ id, onReset }: { id: string; onReset: () => 
   const queued = job.status === 'queued';
 
   return (
-    <section className="job">
+    <section className="job live">
       <span className="tag">{queued ? 'EN ATTENTE' : 'GÉNÉRATION EN COURS'}</span>
       <h1>
         Génération de « <em>{job.title}</em> »
@@ -62,7 +63,9 @@ export default function JobScreen({ id, onReset }: { id: string; onReset: () => 
             <b>Avancement global</b>
             <small>{queued ? 'En attente d’un créneau de génération' : current >= 0 ? `Étape ${current + 1} sur ${total} en cours` : `${done} étapes sur ${total} terminées`}</small>
           </div>
-          <strong>{total ? Math.round((done / total) * 100) : 0}%</strong>
+          <strong>
+            <Ticker value={total ? (done / total) * 100 : 0} />%
+          </strong>
         </div>
         <div className="meter" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
           <i style={{ width: `${total ? (done / total) * 100 : 0}%` }} />

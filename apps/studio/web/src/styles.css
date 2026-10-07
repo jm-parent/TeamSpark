@@ -1226,3 +1226,253 @@ pre {
     grid-template-columns: 1fr;
   }
 }
+
+/* Effets visuels : CSS pur, désactivés si l'utilisateur réduit les animations */
+@property --beam {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes beam-spin {
+  to {
+    --beam: 360deg;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes sweep {
+  to {
+    transform: translateX(260%) skewX(-20deg);
+  }
+}
+@keyframes drift {
+  50% {
+    transform: translate(6%, 8%) scale(1.15);
+  }
+}
+@keyframes bolt {
+  50% {
+    filter: drop-shadow(0 0 6px var(--accent-text));
+    transform: scale(1.12);
+  }
+}
+@keyframes grid-scroll {
+  to {
+    background-position: 0 48px;
+  }
+}
+@keyframes confetti-fall {
+  from {
+    transform: translate(0, -10vh) rotate(0);
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--dx), 105vh) rotate(var(--rot));
+    opacity: 0;
+  }
+}
+
+/* Faisceau lumineux qui court sur la bordure */
+.auth-card,
+.banner,
+.stages .running {
+  position: relative;
+}
+.auth-card::before,
+.banner::before,
+.stages .running::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(from var(--beam), transparent 0 72%, var(--accent-hi) 88%, var(--safran) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: beam-spin 5s linear infinite;
+}
+
+/* Écran de connexion : aurore + grille en perspective */
+.auth {
+  position: relative;
+  overflow: hidden;
+}
+.auth > * {
+  position: relative;
+  z-index: 1;
+}
+.auth::before,
+.auth::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+}
+.auth::before {
+  left: -10%;
+  right: -10%;
+  bottom: 0;
+  height: 55%;
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 48px 48px;
+  transform: perspective(500px) rotateX(58deg);
+  transform-origin: bottom;
+  -webkit-mask-image: linear-gradient(to top, #000, transparent 85%);
+  mask-image: linear-gradient(to top, #000, transparent 85%);
+  animation: grid-scroll 3s linear infinite;
+}
+.auth::after {
+  top: -20%;
+  left: 15%;
+  width: 55vmax;
+  height: 55vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-glow), transparent 65%);
+  filter: blur(40px);
+  animation: drift 14s ease-in-out infinite;
+}
+.auth-card > *,
+.job > *,
+.ts-form > * {
+  animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.auth-card > :nth-child(2),
+.job > :nth-child(2),
+.ts-form > :nth-child(2) {
+  animation-delay: 0.08s;
+}
+.auth-card > :nth-child(3),
+.job > :nth-child(3),
+.ts-form > :nth-child(3) {
+  animation-delay: 0.16s;
+}
+.auth-card > :nth-child(4),
+.job > :nth-child(4),
+.ts-form > :nth-child(4) {
+  animation-delay: 0.24s;
+}
+.auth-card > :nth-child(5),
+.job > :nth-child(5) {
+  animation-delay: 0.32s;
+}
+.auth-card h1 em {
+  background: linear-gradient(90deg, var(--accent-text), var(--safran), var(--accent-text));
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmer-text 4s linear infinite;
+}
+@keyframes shimmer-text {
+  to {
+    background-position: -200% 0;
+  }
+}
+.brand svg {
+  animation: bolt 2.4s ease-in-out infinite;
+}
+
+/* Bouton avec reflet qui balaie */
+.auth-btn,
+.btn:not(.ghost) {
+  position: relative;
+  overflow: hidden;
+}
+.auth-btn::after,
+.btn:not(.ghost)::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 -60%;
+  width: 40%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  transform: skewX(-20deg);
+  animation: sweep 3.5s ease-in-out infinite;
+}
+
+/* Cartes de choix : halo qui suit le curseur */
+.kind-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+.kind-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), var(--accent-glow), transparent 70%);
+  transition: opacity 0.25s;
+}
+.kind-card:hover {
+  transform: translateY(-3px);
+}
+.kind-card:hover::before {
+  opacity: 1;
+}
+
+/* Génération : barre à reflet, étape active vivante */
+.meter i {
+  position: relative;
+  overflow: hidden;
+}
+.meter i::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 -50%;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: sweep 1.6s linear infinite;
+}
+.stages .done .mark {
+  background: var(--accent-soft);
+}
+
+/* Confettis du récapitulatif */
+.confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  pointer-events: none;
+}
+.confetti i {
+  position: absolute;
+  top: 0;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: confetti-fall ease-in forwards;
+}
+.recap .panel,
+.recap .gallery img {
+  animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.recap .stack:nth-child(2) .panel {
+  animation-delay: 0.12s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .confetti {
+    display: none;
+  }
+}
+.btn:disabled::after {
+  display: none;
+}

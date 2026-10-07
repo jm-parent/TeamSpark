@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import Confetti from './Confetti';
 import Journal from './Journal';
+import Ticker from './Ticker';
 import type { FileInfo, JobView } from './types';
 
 const size = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} Mo` : `${Math.max(1, Math.round(n / 1024))} Ko`);
@@ -19,6 +21,7 @@ export default function Recap({ job, onReset }: { job: JobView; onReset: () => v
 
   return (
     <section className="job recap">
+      <Confetti />
       <div className="recap-head">
         <h1>
           « <em className="plain">{job.title}</em> » est <em>prêt</em>
@@ -43,7 +46,7 @@ export default function Recap({ job, onReset }: { job: JobView; onReset: () => v
               <dt>Tokens</dt>
               <dd>
                 {job.usage.tokensComplete
-                  ? job.usage.totalTokens.toLocaleString('fr-FR')
+                  ? <Ticker value={job.usage.totalTokens} format={(n) => n.toLocaleString('fr-FR')} />
                   : job.usage.totalTokens > 0
                     ? `≥ ${job.usage.totalTokens.toLocaleString('fr-FR')} (partiel)`
                     : 'Partiel / indisponible'}

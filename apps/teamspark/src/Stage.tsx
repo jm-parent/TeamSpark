@@ -4,6 +4,7 @@ import gsap from 'gsap';
 const W = 1920;
 const H = 1080;
 const fit = () => Math.min(window.innerWidth / W, window.innerHeight / H);
+const SPARKS = Array.from({ length: 14 }, (_, i) => ({ left: (i * 137) % 100, delay: -((i * 3.7) % 16), dur: 14 + (i % 5) * 3 }));
 
 // Scène fixe 1920x1080 mise à l'échelle pour n'importe quelle résolution de TV.
 export default function Stage({ children }: { children: ReactNode }) {
@@ -29,6 +30,9 @@ export default function Stage({ children }: { children: ReactNode }) {
         <div className="backdrop" ref={bg}>
           <div className="beam beam-1" />
           <div className="beam beam-2" />
+          {SPARKS.map((s, i) => (
+            <i key={i} className="spark" style={{ left: `${s.left}%`, animationDelay: `${s.delay}s`, animationDuration: `${s.dur}s` }} />
+          ))}
         </div>
         {children}
       </div>
