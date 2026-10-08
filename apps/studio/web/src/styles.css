@@ -839,9 +839,25 @@ pre {
   border-color: var(--accent-mid);
   box-shadow: 0 0 16px var(--accent-soft);
 }
+.kind-logo {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  margin-bottom: 0.25rem;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: 12px;
+  transition: transform 0.2s;
+}
+.kind-card:hover .kind-logo {
+  transform: scale(1.08) rotate(-4deg);
+}
 .kind-card h2 {
   margin: 0;
-  font-size: 18px;
+  font-family: var(--font-title);
+  font-size: 22px;
 }
 .kind-card p {
   margin: 0;
@@ -850,9 +866,20 @@ pre {
 }
 .kind-card ul {
   margin: 0.25rem 0 0;
-  padding-left: 1.1rem;
+  padding: 0;
+  list-style: none;
   font-size: 13px;
   line-height: 20px;
+}
+.kind-card li {
+  padding-left: 1.2rem;
+  background: no-repeat left 0.35rem / 0.7rem 0.7rem url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f59e0b' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 12 5 5L20 6'/%3E%3C/svg%3E");
+}
+.kind-cta {
+  margin-top: 0.5rem;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-text);
 }
 .stepper {
   display: flex;

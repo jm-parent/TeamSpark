@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
-import ChoiceScreen from './ChoiceScreen';
+import ChoiceScreen, { FLOW_NAMES } from './ChoiceScreen';
 import DeckStep from './DeckStep';
 import { fetchSlide, slideUrl } from './deckApi';
 import { EMPTY, useDraft, type Draft, type Kind, type LogoMode } from './draft';
@@ -292,7 +292,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
       <div>
         <h1>Votre initiative</h1>
         <p className="lead">
-          {{ tech: 'Parcours technique', general: 'Parcours généraliste', deck: 'Parcours présentation' }[kind]} ·{' '}
+          {FLOW_NAMES[kind]} ·{' '}
           <button type="button" className="link" onClick={() => (location.hash = '#/new')}>Changer de type</button>
         </p>
       </div>

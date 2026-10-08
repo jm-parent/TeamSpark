@@ -1,22 +1,49 @@
+import type { ReactNode } from 'react';
 import type { Kind } from './draft';
 
-const CARDS: { kind: Kind; title: string; text: string; points: string[] }[] = [
+const icon = (paths: ReactNode) => (
+  <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {paths}
+  </svg>
+);
+
+export const FLOW_NAMES: Record<Kind, string> = { tech: 'TechFlow', general: 'GenFlow', deck: 'PresFlow' };
+
+const CARDS: { kind: Kind; logo: ReactNode; text: string; points: string[] }[] = [
   {
     kind: 'tech',
-    title: 'Initiative technique',
-    text: 'Vous avez accès à un dépôt GitHub ou Azure DevOps.',
+    logo: icon(
+      <>
+        <path d="m8 7-5 5 5 5" />
+        <path d="m16 7 5 5-5 5" />
+        <path d="m13.5 5-3 14" />
+      </>,
+    ),
+    text: 'Vous avez un dépôt GitHub ou Azure DevOps.',
     points: ['Import du README et des métadonnées', 'Analyse du code par l’IA (optionnelle)', 'Champs pré-remplis à relire et compléter'],
   },
   {
     kind: 'general',
-    title: 'Initiative généraliste',
-    text: 'Pas de dépôt, mais vous disposez d’informations sur votre projet.',
+    logo: icon(
+      <>
+        <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+        <path d="m5.6 5.6 2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" />
+        <circle cx="12" cy="12" r="2.5" />
+      </>,
+    ),
+    text: 'Pas de dépôt, mais vous connaissez votre projet.',
     points: ['Saisie guidée en plusieurs étapes', 'Exemples préremplis pour démarrer', 'Captures et logo importés à la main'],
   },
   {
     kind: 'deck',
-    title: 'Présentation PowerPoint',
-    text: 'Vous avez un support de présentation du projet.',
+    logo: icon(
+      <>
+        <rect x="3" y="4" width="18" height="12" rx="2" />
+        <path d="M12 16v4M8 20h8" />
+        <path d="m10 8.5 4 2-4 2z" />
+      </>,
+    ),
+    text: 'Vous avez déjà un support de présentation.',
     points: ['Import d’un fichier .pptx', 'Texte, notes et slides analysés par l’IA', 'Slides proposées pour la vidéo, ajustables'],
   },
 ];
@@ -43,13 +70,15 @@ export default function ChoiceScreen({ onChoose, hasDraft }: { onChoose: (k: Kin
               e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`);
             }}
           >
-            <h2>{c.title}</h2>
+            <span className="kind-logo">{c.logo}</span>
+            <h2>{FLOW_NAMES[c.kind]}</h2>
             <p>{c.text}</p>
             <ul>
               {c.points.map((p) => (
                 <li key={p}>{p}</li>
               ))}
             </ul>
+            <span className="kind-cta">Commencer →</span>
           </button>
         ))}
       </div>
