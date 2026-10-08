@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff9a5a"/><stop offset="1" stop-color="#ffd9a8"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="800" fill="#fff"/>
+  <rect width="1280" height="72" fill="#0b1f3a"/>
+  <g fill="#fff" font-family="Arial,sans-serif" font-size="15">
+    <text x="40" y="44" font-size="24" font-weight="700">RUN IN LYON</text>
+    <text x="700" y="44">Événement</text><text x="800" y="44">Parcours</text>
+    <text x="890" y="44">Inscriptions</text><text x="1000" y="44">Solidarité</text><text x="1090" y="44">Infos pratiques</text>
+  </g>
+  <rect x="0" y="72" width="1280" height="440" fill="url(#sky)"/>
+  <circle cx="900" cy="330" r="90" fill="#fff3c4" opacity=".85"/>
+  <path d="M0 440h1280v72H0z" fill="#3b6ea5" opacity=".75"/>
+  <g fill="#0b1f3a" opacity=".85">
+    <path d="M60 440v-90h40v90zM110 440v-130h50v130zM170 440v-70h60v70zM240 440v-110h45v110zM760 440v-100h60v100zM830 440v-150h40v150zM880 440v-80h70v80zM960 440v-120h50v120zM1020 440v-90h60v90z"/>
+  </g>
+  <g fill="#0b1f3a">
+    <circle cx="300" cy="420" r="9"/><circle cx="335" cy="425" r="9"/><circle cx="370" cy="418" r="9"/>
+    <circle cx="405" cy="424" r="9"/><circle cx="440" cy="420" r="9"/><circle cx="475" cy="426" r="9"/>
+    <circle cx="510" cy="419" r="9"/><circle cx="545" cy="424" r="9"/><circle cx="580" cy="420" r="9"/>
+    <circle cx="615" cy="425" r="9"/><circle cx="650" cy="419" r="9"/><circle cx="685" cy="424" r="9"/>
+  </g>
+  <g fill="#fff" font-family="Arial,sans-serif">
+    <text x="60" y="200" font-size="56" font-weight="700">Prêt pour le grand départ ?</text>
+    <text x="60" y="250" font-size="22">Le festival de running qui fait vibrer Lyon chaque automne</text>
+  </g>
+  <rect x="60" y="280" width="220" height="52" rx="26" fill="#e63946"/>
+  <text x="108" y="313" fill="#fff" font-family="Arial,sans-serif" font-size="18" font-weight="700">S’inscrire</text>
+  <g font-family="Arial,sans-serif">
+    <g transform="translate(60 560)">
+      <rect width="270" height="150" rx="14" fill="#f1f5f9"/>
+      <text x="24" y="52" font-size="34" font-weight="700" fill="#0b1f3a">Marathon</text>
+      <text x="24" y="92" font-size="18" fill="#475569">42,195 km</text>
+    </g>
+    <g transform="translate(350 560)">
+      <rect width="270" height="150" rx="14" fill="#f1f5f9"/>
+      <text x="24" y="52" font-size="34" font-weight="700" fill="#0b1f3a">Semi</text>
+      <text x="24" y="92" font-size="18" fill="#475569">21,1 km</text>
+    </g>
+    <g transform="translate(640 560)">
+      <rect width="270" height="150" rx="14" fill="#f1f5f9"/>
+      <text x="24" y="52" font-size="34" font-weight="700" fill="#0b1f3a">10 km</text>
+      <text x="24" y="92" font-size="18" fill="#475569">Au cœur de la Presqu’île</text>
+    </g>
+    <g transform="translate(930 560)">
+      <rect width="270" height="150" rx="14" fill="#fde8ea"/>
+      <text x="24" y="52" font-size="28" font-weight="700" fill="#e63946">Run Solidaire</text>
+      <text x="24" y="92" font-size="18" fill="#475569">5 km pour une bonne cause</text>
+    </g>
+  </g>
+</svg>

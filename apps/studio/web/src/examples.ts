@@ -47,6 +47,43 @@ export const examples = [
       link: 'https://www.magellangroup.eu/fr/',
     },
   },
+  {
+    label: 'Run In Lyon',
+    image: '/examples/runinlyon.svg',
+    filename: 'run-in-lyon-homepage.png',
+    caption: 'Aperçu illustratif de l’accueil Run In Lyon',
+    duration: 30,
+    tone: 'Photographique et cinématographique, professionnel et inspirant ; électro-pop dynamique qui monte en puissance jusqu’à l’arrivée, ambiance de fête et de foule enthousiaste.',
+    fields: {
+      title: 'Run In Lyon — Festival de running et événement majeur de course à pied',
+      description: 'Run In Lyon est un événement sportif incontournable qui transforme chaque automne la ville de Lyon en un immense terrain de jeu pour des dizaines de milliers de coureurs. Il propose une traversée unique au cœur du patrimoine lyonnais, mêlant performance, partage, solidarité et découverte urbaine.',
+      useCase: `Un coureur (débutant, amateur ou confirmé), un visiteur ou un passionné de sport souhaite découvrir le patrimoine lyonnais autrement. Il consulte les informations de l’événement, explore les différents formats de course (Marathon, Semi, 10 km ou Run Solidaire), s’informe sur les parcours au cœur de la ville et s’inscrit pour participer à l’expérience.
+
+Scénario de la vidéo souhaité :
+
+1. Introduction (0 s - 8 s) : le réveil de la ville et l’énergie du départ.
+- Visuel : vue aérienne dynamique sur les quais de Saône ou de Rhône au lever du soleil. La brume se lève et l’on découvre une foule enthousiaste de coureurs prêts sur la ligne de départ.
+- Ambiance sonore : bruit de vagues urbaines, battements de cœur rythmés qui s’accélèrent, murmures de la foule.
+- Texte à l’écran : « Run In Lyon : Prêt pour le grand départ ? »
+- Prompt IA : Cinematic drone shot of dawn over Lyon city with the Rhône river, beautiful morning light reflecting on buildings, a massive enthusiastic crowd of runners at a starting line, energetic atmosphere, photorealistic, 4k.
+
+2. Le cœur de l’action (8 s - 20 s) : la traversée du patrimoine.
+- Visuel : enchaînement rapide de plans fluides de coureurs souriants devant des lieux emblématiques de Lyon (place Bellecour, rues du Vieux Lyon, berges). Plans serrés sur des baskets qui foulent le pavé et des visages concentrés mais heureux.
+- Ambiance sonore : montée en puissance musicale, rythme motivant (électro-pop dynamique), encouragements de spectateurs.
+- Texte à l’écran : « Surpassez-vous au cœur du patrimoine lyonnais. »
+- Prompt IA : Dynamic tracking shot of diverse runners crossing iconic historic streets of Lyon, cheering crowd on the sidelines, vibrant colors, close-up on shoes hitting the pavement, high energy, cinematic lighting.
+
+3. Conclusion et appel à l’action (20 s - 30 s) : l’arrivée et l’émotion.
+- Visuel : un coureur franchit la ligne d’arrivée sous une arche, bras levés, plein de fierté. Plan large sur la médaille autour du cou et le sourire des participants dans une ambiance de fête. Le logo officiel apparaît en fondu final.
+- Ambiance sonore : la musique atteint son apogée, applaudissements nourris, effet sonore triomphant.
+- Texte à l’écran : « Marathon, Semi, 10 km, 5 km — Inscrivez-vous dès maintenant ! runinlyon.com »
+- Prompt IA : A triumphant runner crossing the finish line arch with arms raised in victory, receiving a medal, smiling broadly, sunny day, professional sports event aesthetic, slow motion effect, clean background with the Lyon skyline.`,
+      audience: 'Coureurs de tous niveaux, passionnés de course à pied, sportifs locaux et internationaux, familles et entreprises engagées.',
+      features: 'Multiples formats de course (Marathon, Semi-marathon, 10 km, 5 km solidaire), parcours patrimoniaux au cœur de Lyon (quais, monuments, Presqu’île), engagement solidaire, village de course et animations, retrait des dossards et billetterie.',
+      team: 'A.S.O. (Amaury Sport Organisation), Équipe Run In Lyon, Harmonie Mutuelle (partenaire titre)',
+      link: 'https://www.runinlyon.com/fr',
+    },
+  },
 ] as const;
 
 export const tonePresets = [

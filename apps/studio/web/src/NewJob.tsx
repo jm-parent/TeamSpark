@@ -176,7 +176,8 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
       fill(example.fields, true);
       shots.forEach((s) => URL.revokeObjectURL(s.url));
       applyShots([{ id: nextId++, file, caption: example.caption, url: URL.createObjectURL(file) }]);
-      update({ logoMode: 'ai', duration: example.duration });
+      const tone = 'tone' in example ? example.tone : '';
+      update({ logoMode: 'ai', duration: example.duration, toneChoice: tone ? 'custom' : '', customTone: tone });
     } catch (err) {
       setError((err as Error).message);
     } finally {
