@@ -796,6 +796,23 @@ pre {
   grid-template-columns: repeat(3, 1fr);
   gap: 1rem;
 }
+.deck-recap {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem;
+  font-size: 14px;
+  background: var(--tint);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.deck-recap p,
+.deck-recap ol {
+  margin: 0;
+}
+.deck-recap ol {
+  padding-left: 1.25rem;
+  line-height: 22px;
+}
 .deck-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fetchSlide, startDeckAnalysis, waitForAnalysis } from './deckApi';
+import { fetchSlide, startDeckAnalysis, waitForAnalysis, type DeckAnalysis } from './deckApi';
 import type { Draft } from './draft';
 import Journal from './Journal';
 
@@ -18,6 +18,7 @@ export default function DeckStep({ draft, update, fill, hidden, onBusy, onSlides
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [errorLog, setErrorLog] = useState<string[]>([]);
+  const [result, setResult] = useState<DeckAnalysis>();
   const busy = !!status;
 
   useEffect(() => onBusy(busy), [busy, onBusy]);
@@ -33,7 +34,10 @@ export default function DeckStep({ draft, update, fill, hidden, onBusy, onSlides
       setStatus('Chargement des slides…');
       const picked = await Promise.all(a.slides.map(async (s) => ({ file: await fetchSlide(id, s.n), caption: s.caption })));
       fill({ title, description: a.description, useCase: a.useCase, audience: a.audience, features: a.features });
-      update({ repoContext: a.markdown, analysisText: a.markdown, deckJobId: id, deckSlideCount: a.slideCount, deckDone: true });
+      // Le storyboard proposé devient le « contenu souhaité », modifiable à l'étape Style, et sert de fil narratif à /brag.
+      const storyboard = a.sequences.map((s, i) => `${i + 1}. ${[s.title, s.description].filter(Boolean).join(' — ')}`).join('\n');
+      update({ repoContext: a.markdown, analysisText: a.markdown, deckJobId: id, deckSlideCount: a.slideCount, deckDone: true, ...(storyboard && { focus: storyboard }) });
+      setResult(a);
       onSlides(picked);
     } catch (err) {
       setError((err as Error).message);
@@ -56,7 +60,29 @@ export default function DeckStep({ draft, update, fill, hidden, onBusy, onSlides
         {busy ? 'Analyse…' : draft.deckDone ? 'Ré-analyser' : 'Analyser la présentation'}
       </button>
       {busy && <p className="hint" role="status">{status}</p>}
-      {!busy && draft.deckDone && <p className="hint" role="status">Présentation analysée ({draft.deckSlideCount} slides). Relisez et complétez les champs aux étapes suivantes.</p>}
+      {!busy && draft.deckDone && (
+        <>
+          <p className="hint" role="status">
+            Présentation analysée ({draft.deckSlideCount > 0 ? `${draft.deckSlideCount} slides` : 'texte et notes uniquement, aperçus des slides indisponibles'}). Relisez et complétez les champs aux étapes suivantes.
+          </p>
+          {result && (
+            <div className="deck-recap">
+              {result.description && <p><b>Ce que l’IA a compris :</b> {result.description}</p>}
+              {result.audience && <p><b>Public :</b> {result.audience}</p>}
+              {result.sequences.length > 0 && (
+                <>
+                  <p><b>Proposition de vidéo</b> (modifiable à l’étape « Style &amp; durée ») :</p>
+                  <ol>
+                    {result.sequences.map((s, i) => (
+                      <li key={i}><b>{s.title}</b>{s.description && ` — ${s.description}`}</li>
+                    ))}
+                  </ol>
+                </>
+              )}
+            </div>
+          )}
+        </>
+      )}
       {error && <p className="error" role="alert">{error}</p>}
       {error && errorLog.length > 0 && <Journal log={errorLog} open />}
     </section>

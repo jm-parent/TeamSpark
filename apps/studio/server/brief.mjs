@@ -66,7 +66,7 @@ export function parseBrief(fields, screens, logo) {
       duration,
       logoMode,
       tone: text(fields.tone, 500),
-      focus: text(fields.focus, 1000),
+      focus: text(fields.focus, 2000),
     },
     screens: checkedScreens,
     logo: checkedLogo,

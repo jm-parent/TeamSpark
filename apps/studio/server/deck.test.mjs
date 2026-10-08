@@ -68,12 +68,15 @@ test('prepareDeck : deck.md et slides/NN.png', { skip: !process.env.STUDIO_TEST_
   assert.match(readFileSync(join(dir, 'deck.md'), 'utf8'), /## Slide 1/);
 });
 
-test('prepareDeck : binaire absent → DeckError affichable', async () => {
+test('prepareDeck : binaire absent → analyse sans aperçus, avec avertissement', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'studio-deck-'));
   mkdirSync(join(dir, 'deck'));
   process.env.SOFFICE_BIN = join(dir, 'introuvable');
   try {
-    await assert.rejects(prepareDeck(dir, { slides: [{ n: 1, text: 'x', notes: '' }] }), (e) => e instanceof DeckError && /indisponible/.test(e.message));
+    const res = await prepareDeck(dir, { slides: [{ n: 1, text: 'x', notes: '' }] });
+    assert.equal(res.slideCount, 0);
+    assert.match(res.warning, /indisponibles/);
+    assert.ok(existsSync(join(dir, 'deck.md')) && !existsSync(join(dir, 'slides')));
   } finally {
     delete process.env.SOFFICE_BIN;
   }

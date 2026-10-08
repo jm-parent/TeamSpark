@@ -160,7 +160,11 @@ function run(job) {
   publish(job, { type: 'status', status: 'running' });
   if (!job.prepare) return start(job);
   job.prepare().then(
-    () => (setStep(job, 'analyse'), start(job)),
+    (res) => {
+      if (res?.warning) job.log.push(res.warning);
+      setStep(job, 'analyse');
+      start(job);
+    },
     (e) => {
       running--;
       job.status = 'error';

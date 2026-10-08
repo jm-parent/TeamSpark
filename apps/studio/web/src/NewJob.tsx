@@ -452,7 +452,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
             Ce que je veux voir dans la vidéo <small>(facultatif)</small>
             <textarea
               rows={5}
-              maxLength={1000}
+              maxLength={2000}
               value={draft.focus}
               onChange={(e) => (setBeforeImprove(undefined), update({ focus: e.target.value }))}
               placeholder="Ex. : montrer le tableau de bord, insister sur le gain de temps, finir sur l’écran de résultat…"
@@ -465,7 +465,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
             {beforeImprove !== undefined && !improving && (
               <button type="button" className="link" onClick={() => (update({ focus: beforeImprove }), setBeforeImprove(undefined))}>Annuler</button>
             )}
-            <span className="hint">{draft.focus.length}/1000</span>
+            <span className="hint">{draft.focus.length}/2000</span>
           </div>
           {improveError && <p className="error" role="alert">{improveError}</p>}
           <label>

@@ -147,11 +147,18 @@ async function convertDeck(dir) {
   return pages.length;
 }
 
+// Les aperçus sont un bonus : si le rendu échoue (la cause est déjà loguée), l'analyse continue sur le texte et les notes.
 export async function prepareDeck(dir, deck) {
   try {
     writeFileSync(join(dir, 'deck.md'), deckMarkdown(deck.slides));
+  } catch {
+    throw new DeckError('Préparation de la présentation impossible.');
+  }
+  try {
     return { slideCount: await convertDeck(dir) };
   } catch (e) {
-    throw e instanceof DeckError ? e : new DeckError('Préparation de la présentation impossible.');
+    if (!(e instanceof DeckError)) console.error('[deck]', e);
+    rmSync(join(dir, 'slides'), { recursive: true, force: true });
+    return { slideCount: 0, warning: 'Aperçus des slides indisponibles : analyse du texte et des notes seulement.' };
   }
 }

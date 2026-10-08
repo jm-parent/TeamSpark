@@ -107,7 +107,7 @@ const improving = new Set();
 app.post('/api/improve-focus', bodyLimit({ maxSize: 16_000, onError: (c) => c.json({ error: 'Requête trop volumineuse.' }, 413) }), async (c) => {
   const user = c.get('user');
   const b = await c.req.json().catch(() => ({}));
-  const focus = clip(b.focus, 1000);
+  const focus = clip(b.focus, 2000);
   if (!focus) return c.json({ error: "Décrivez d'abord ce que vous voulez voir." }, 400);
   if (improving.has(user.id)) return c.json({ error: 'Une amélioration est déjà en cours.' }, 429);
   improving.add(user.id);

@@ -6,6 +6,7 @@ export type DeckAnalysis = {
   markdown: string;
   slideCount: number;
   slides: { n: number; file: string; caption: string }[];
+  sequences: { title: string; description: string }[];
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

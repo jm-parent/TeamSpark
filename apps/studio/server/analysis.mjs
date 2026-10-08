@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const MAX_SLIDES = 8;
+const MAX_SEQUENCES = 8;
 const DECK_TEXT_MAX = 30_000;
 
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
@@ -51,8 +52,12 @@ export function readAnalysis(dir) {
     })
     .slice(0, MAX_SLIDES);
   const deckText = readOptional(join(dir, 'deck.md')).slice(0, DECK_TEXT_MAX);
+  const sequences = (Array.isArray(raw.sequences) ? raw.sequences : [])
+    .map((s) => ({ title: str(s?.title, 60), description: str(s?.description, 160) }))
+    .filter((s) => s.title || s.description)
+    .slice(0, MAX_SEQUENCES);
   const markdown = analysisMarkdown(a) + (deckText ? `\n\n## Texte de la présentation (extrait du PowerPoint)\n\n${deckText}` : '');
-  return { ...a, slides, slideCount: files.length, markdown };
+  return { ...a, slides, sequences, slideCount: files.length, markdown };
 }
 
 const bullets = (items) => items.map((i) => `- ${i}`).join('\n');

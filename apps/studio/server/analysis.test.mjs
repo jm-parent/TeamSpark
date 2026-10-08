@@ -65,6 +65,10 @@ test('readAnalysis : slides proposées bornées aux fichiers rendus, texte du de
   assert.match(a.markdown, /Texte de la présentation[\s\S]*## Slide 1\n\nBonjour/);
 
   const plain = tmp();
+  writeFileSync(join(plain, 'analysis.json'), JSON.stringify({ sequences: [{ title: 'Accroche', description: 'd'.repeat(500) }, {}, 'x', ...Array(10).fill({ title: 't' })] }));
+  const seq = readAnalysis(plain).sequences;
+  assert.equal(seq.length, 8);
+  assert.deepEqual([seq[0].title, seq[0].description.length], ['Accroche', 160]);
   writeFileSync(join(plain, 'analysis.json'), '{}');
   assert.deepEqual([readAnalysis(plain).slides, readAnalysis(plain).slideCount], [[], 0]);
 });

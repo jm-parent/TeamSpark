@@ -25,7 +25,7 @@ test('ton facultatif, nettoyé et limité à 500 caractères', () => {
 test('contenu souhaité facultatif, nettoyé et limité à 1000 caractères', () => {
   assert.equal(parseBrief(base, [], undefined).brief.focus, '');
   assert.equal(parseBrief({ ...base, focus: '  montrer le tableau de bord  ' }, [], undefined).brief.focus, 'montrer le tableau de bord');
-  assert.equal(parseBrief({ ...base, focus: 'x'.repeat(1001) }, [], undefined).brief.focus.length, 1000);
+  assert.equal(parseBrief({ ...base, focus: 'x'.repeat(2001) }, [], undefined).brief.focus.length, 2000);
 });
 
 test('fichiers : le contenu prime sur le type déclaré', () => {

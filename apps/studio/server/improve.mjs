@@ -1,6 +1,6 @@
 import { CopilotClient } from '@github/copilot-sdk';
 
-export const FOCUS_MAX = 1000;
+export const FOCUS_MAX = 2000;
 const TIMEOUT_MS = 60_000;
 
 const section = (label, v) => (v ? `${label} : ${v}` : '');
