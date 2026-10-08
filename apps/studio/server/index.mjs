@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, rmSync } from 'node:fs';
-import { extname, relative } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
@@ -9,6 +9,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { streamSSE } from 'hono/streaming';
 import { mountAuth } from './auth.mjs';
 import { LIMITS, parseBrief, writeWorkspace } from './brief.mjs';
+import { DECK_LIMITS, DECK_STEPS, DeckError, extractDeck, prepareDeck } from './deck.mjs';
 import { RepoError, describeRepo, downloadRepo, fetchRepo } from './repo.mjs';
 import { improveFocus } from './improve.mjs';
 import { listModels } from './models.mjs';

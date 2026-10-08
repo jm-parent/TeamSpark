@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -44,4 +44,27 @@ test('readAnalysis : borne et normalise la sortie du modèle', () => {
   assert.equal(a.features.length, 3000);
   assert.match(a.markdown, /### Navigation\n\n- Accueil — liste/);
   assert.throws(() => readAnalysis(tmp()), /exploitable/);
+});
+
+test('readAnalysis : slides proposées bornées aux fichiers rendus, texte du deck ajouté', () => {
+  const dir = tmp();
+  mkdirSync(join(dir, 'slides'));
+  for (const f of ['01.png', '02.png', '03.png']) writeFileSync(join(dir, 'slides', f), 'x');
+  writeFileSync(join(dir, 'deck.md'), '## Slide 1\n\nBonjour\n');
+  writeFileSync(
+    join(dir, 'analysis.json'),
+    JSON.stringify({
+      useCase: '1. Ouvrir',
+      slides: [{ n: 3, caption: 'Résultats', reason: 'chiffres' }, { n: 3, caption: 'doublon' }, { n: 9, caption: 'inexistante' }, { n: 'x' }, { n: 1, caption: 'c'.repeat(500) }],
+    }),
+  );
+  const a = readAnalysis(dir);
+  assert.equal(a.slideCount, 3);
+  assert.deepEqual(a.slides.map((s) => [s.n, s.file]), [[3, '03.png'], [1, '01.png']]);
+  assert.equal(a.slides[1].caption.length, 200);
+  assert.match(a.markdown, /Texte de la présentation[\s\S]*## Slide 1\n\nBonjour/);
+
+  const plain = tmp();
+  writeFileSync(join(plain, 'analysis.json'), '{}');
+  assert.deepEqual([readAnalysis(plain).slides, readAnalysis(plain).slideCount], [[], 0]);
 });
