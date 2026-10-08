@@ -22,6 +22,12 @@ test('ton facultatif, nettoyé et limité à 500 caractères', () => {
   assert.equal(parseBrief({ ...base, tone: 'x'.repeat(501) }, [], undefined).brief.tone.length, 500);
 });
 
+test('contenu souhaité facultatif, nettoyé et limité à 1000 caractères', () => {
+  assert.equal(parseBrief(base, [], undefined).brief.focus, '');
+  assert.equal(parseBrief({ ...base, focus: '  montrer le tableau de bord  ' }, [], undefined).brief.focus, 'montrer le tableau de bord');
+  assert.equal(parseBrief({ ...base, focus: 'x'.repeat(1001) }, [], undefined).brief.focus.length, 1000);
+});
+
 test('fichiers : le contenu prime sur le type déclaré', () => {
   assert.throws(() => parseBrief(base, [{ buf: Buffer.from('<html>') }], undefined), /Capture 1/);
   assert.throws(() => parseBrief({ ...base, logoMode: 'upload' }, [], undefined), /Logo|logo/);
@@ -31,7 +37,7 @@ test('fichiers : le contenu prime sur le type déclaré', () => {
 test('workspace : README, captures, logo et brief.json', () => {
   const dir = mkdtempSync(join(tmpdir(), 'studio-'));
   const parsed = parseBrief(
-    { ...base, team: 'Ada Lovelace, Alan Turing', logoMode: 'upload', tone: 'cinematic' },
+    { ...base, team: 'Ada Lovelace, Alan Turing', logoMode: 'upload', tone: 'cinematic', focus: 'finir sur le résultat' },
     [{ buf: PNG, caption: 'Accueil' }],
     { buf: PNG },
   );
@@ -46,4 +52,5 @@ test('workspace : README, captures, logo et brief.json', () => {
   const studioBrief = JSON.parse(readFileSync(join(dir, 'studio-brief.json'), 'utf8'));
   assert.deepEqual(studioBrief.team, ['Ada Lovelace', 'Alan Turing']);
   assert.equal(studioBrief.tone, 'cinematic');
+  assert.equal(studioBrief.focus, 'finir sur le résultat');
 });

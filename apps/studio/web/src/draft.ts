@@ -11,6 +11,7 @@ export type Draft = {
   duration: number;
   toneChoice: string;
   customTone: string;
+  focus: string;
   model: string;
   repoUrl: string;
   repoContext: string;
@@ -27,6 +28,7 @@ export const EMPTY: Draft = {
   duration: 20,
   toneChoice: '',
   customTone: '',
+  focus: '',
   model: '',
   repoUrl: '',
   repoContext: '',

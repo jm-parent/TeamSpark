@@ -10,6 +10,7 @@ import { streamSSE } from 'hono/streaming';
 import { mountAuth } from './auth.mjs';
 import { LIMITS, parseBrief, writeWorkspace } from './brief.mjs';
 import { RepoError, describeRepo, downloadRepo, fetchRepo } from './repo.mjs';
+import { improveFocus } from './improve.mjs';
 import { listModels } from './models.mjs';
 import { ESTIMATE } from './pricing.mjs';
 import { createJob, getJob, hasActiveJob, jobDir, newJobDir, publicView } from './runner.mjs';
@@ -68,6 +69,35 @@ app.post('/api/analyze', bodyLimit({ maxSize: 4_000, onError: (c) => c.json({ er
   } catch (e) {
     rmSync(jobDir(id), { recursive: true, force: true });
     return c.json({ error: e instanceof RepoError || e.message === 'Modèle non autorisé.' ? e.message : "Impossible de lancer l'analyse." }, 400);
+  }
+});
+
+// Reformule l'intention de l'utilisateur en brief structuré ; une seule requête en vol par compte.
+const improving = new Set();
+const clip = (v, max) => String(v ?? '').trim().slice(0, max);
+app.post('/api/improve-focus', bodyLimit({ maxSize: 16_000, onError: (c) => c.json({ error: 'Requête trop volumineuse.' }, 413) }), async (c) => {
+  const user = c.get('user');
+  const b = await c.req.json().catch(() => ({}));
+  const focus = clip(b.focus, 1000);
+  if (!focus) return c.json({ error: "Décrivez d'abord ce que vous voulez voir." }, 400);
+  if (improving.has(user.id)) return c.json({ error: 'Une amélioration est déjà en cours.' }, 429);
+  improving.add(user.id);
+  try {
+    const model = (await listModels(user.id, user.token)).some((m) => m.id === ANALYSIS_MODEL) ? ANALYSIS_MODEL : '';
+    const improved = await improveFocus({
+      token: user.token,
+      model,
+      focus,
+      title: clip(b.title, 80),
+      description: clip(b.description, 2000),
+      useCase: clip(b.useCase, 4000),
+      tone: clip(b.tone, 500),
+    });
+    return c.json({ focus: improved });
+  } catch {
+    return c.json({ error: 'Amélioration impossible, réessayez.' }, 502);
+  } finally {
+    improving.delete(user.id);
   }
 });
 

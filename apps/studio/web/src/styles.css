@@ -941,6 +941,14 @@ pre {
   line-height: 20px;
   color: var(--text-2);
 }
+.focus-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.focus-actions .hint {
+  margin-left: auto;
+}
 .recap-chips {
   display: flex;
   flex-wrap: wrap;

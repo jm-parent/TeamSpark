@@ -66,6 +66,7 @@ export function parseBrief(fields, screens, logo) {
       duration,
       logoMode,
       tone: text(fields.tone, 500),
+      focus: text(fields.focus, 1000),
     },
     screens: checkedScreens,
     logo: checkedLogo,
@@ -101,7 +102,7 @@ export function writeWorkspace(dir, { brief, screens, logo, repoContext }) {
   writeFileSync(join(dir, 'README.md'), readme + '\n');
 
   // Les infos que spark-gen déduirait de git / du code : ici elles viennent du formulaire.
-  const { title, team, link, duration, logoMode, tone } = brief;
-  writeFileSync(join(dir, 'studio-brief.json'), JSON.stringify({ title, team, link, duration, logoMode, tone }, null, 2));
+  const { title, team, link, duration, logoMode, tone, focus } = brief;
+  writeFileSync(join(dir, 'studio-brief.json'), JSON.stringify({ title, team, link, duration, logoMode, tone, focus }, null, 2));
   return { screenCount: shots.length, shots, logo: logo && `logo.${logo.ext}` };
 }

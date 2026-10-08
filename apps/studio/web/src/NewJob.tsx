@@ -25,7 +25,7 @@ const parseHash = () => {
 let nextId = 0;
 
 type SavedInput = {
-  brief: Omit<Draft['fields'], 'team'> & { team: string[]; duration: number; logoMode: LogoMode; tone: string; model?: string };
+  brief: Omit<Draft['fields'], 'team'> & { team: string[]; duration: number; logoMode: LogoMode; tone: string; focus?: string; model?: string };
   shots: { file: string; caption: string }[];
   logo?: string;
   repoContext: string;
@@ -53,6 +53,9 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   const [error, setError] = useState('');
   const [loadingExample, setLoadingExample] = useState('');
   const [editError, setEditError] = useState('');
+  const [improving, setImproving] = useState(false);
+  const [improveError, setImproveError] = useState('');
+  const [beforeImprove, setBeforeImprove] = useState<string>();
 
   // Rouvre une génération terminée : formulaire, captures et logo d'origine, directement au récapitulatif.
   useEffect(() => {
@@ -81,6 +84,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
         duration: b.duration,
         toneChoice: preset ? b.tone : b.tone ? 'custom' : '',
         customTone: preset ? '' : b.tone,
+        focus: b.focus ?? '',
         model: b.model ?? '',
         repoContext: data.repoContext,
         repoDone: kind === 'tech',
@@ -210,6 +214,26 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
     ['Lien', draft.fields.link],
   ] as const;
 
+  async function improve() {
+    setImproving(true);
+    setImproveError('');
+    try {
+      const r = await fetch('/api/improve-focus', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...draft.fields, focus: draft.focus, tone: draft.toneChoice === 'custom' ? draft.customTone : draft.toneChoice }),
+      });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(body.error ?? 'Amélioration impossible, réessayez.');
+      setBeforeImprove(draft.focus);
+      update({ focus: body.focus });
+    } catch (err) {
+      setImproveError((err as Error).message);
+    } finally {
+      setImproving(false);
+    }
+  }
+
   async function submit() {
     const bad = steps.findIndex((s) => problem(s.id));
     if (bad >= 0) {
@@ -222,6 +246,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
     data.set('duration', String(draft.duration));
     data.set('logoMode', draft.logoMode);
     data.set('tone', draft.toneChoice === 'custom' ? draft.customTone : draft.toneChoice);
+    data.set('focus', draft.focus);
     data.set('model', draft.model);
     data.set('repoContext', kind === 'tech' ? draft.repoContext : '');
     for (const s of shots) {
@@ -384,6 +409,26 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
         <fieldset className="sec">
           <legend>Style &amp; durée</legend>
           <label>
+            Ce que je veux voir dans la vidéo <small>(facultatif)</small>
+            <textarea
+              rows={5}
+              maxLength={1000}
+              value={draft.focus}
+              onChange={(e) => (setBeforeImprove(undefined), update({ focus: e.target.value }))}
+              placeholder="Ex. : montrer le tableau de bord, insister sur le gain de temps, finir sur l’écran de résultat…"
+            />
+          </label>
+          <div className="focus-actions">
+            <button type="button" className="btn ghost" disabled={improving || !draft.focus.trim()} onClick={improve}>
+              {improving ? 'Amélioration…' : 'Améliorer ✨'}
+            </button>
+            {beforeImprove !== undefined && !improving && (
+              <button type="button" className="link" onClick={() => (update({ focus: beforeImprove }), setBeforeImprove(undefined))}>Annuler</button>
+            )}
+            <span className="hint">{draft.focus.length}/1000</span>
+          </div>
+          {improveError && <p className="error" role="alert">{improveError}</p>}
+          <label>
             Ton de l’animation
             <select value={draft.toneChoice} onChange={(e) => update({ toneChoice: e.target.value })}>
               <option value="">Aucun ton imposé</option>
@@ -456,6 +501,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
               <span>{draft.duration} s</span>
               <span>{modelName}</span>
             </div>
+            {draft.focus.trim() && <p className="recap-text">{draft.focus}</p>}
           </RecapCard>
           <CostEstimate info={info} model={draft.model} duration={draft.duration} logoAi={draft.logoMode === 'ai'} />
         </fieldset>
