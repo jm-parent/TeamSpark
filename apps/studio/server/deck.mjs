@@ -97,8 +97,12 @@ export const deckMarkdown = (slides) =>
 const run = (cmd, args, { env, timeout }) =>
   new Promise((resolvePromise, reject) => {
     const child = spawn(cmd, args, { env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ...env }, stdio: ['ignore', 'ignore', 'pipe'] });
-    let stderr = '';
-    child.stderr.on('data', (d) => (stderr = (stderr + d).slice(-1000)));
+    let head = '';
+    let tail = '';
+    child.stderr.on('data', (d) => {
+      if (head.length < 1500) head += d;
+      tail = (tail + d).slice(-500);
+    });
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
       reject(new DeckError('La conversion de la présentation a pris trop de temps.'));
@@ -107,6 +111,7 @@ const run = (cmd, args, { env, timeout }) =>
     child.on('close', (code, signal) => {
       clearTimeout(timer);
       if (code === 0) return resolvePromise();
+      const stderr = head.length < 1500 ? head : `${head.slice(0, 1500)}\n[…]\n${tail}`;
       const detail = `${cmd} a échoué (code ${code}, signal ${signal}) : ${stderr.trim() || 'aucune sortie d’erreur'}`;
       console.error(`[deck] ${detail}`);
       reject(new DeckError('Conversion de la présentation impossible.', detail));
