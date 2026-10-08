@@ -12,7 +12,7 @@ import { LIMITS, parseBrief, writeWorkspace } from './brief.mjs';
 import { RepoError, describeRepo, downloadRepo, fetchRepo } from './repo.mjs';
 import { improveFocus } from './improve.mjs';
 import { listModels } from './models.mjs';
-import { ESTIMATE } from './pricing.mjs';
+import { DEFAULT_TIER, ESTIMATE, tierFor } from './pricing.mjs';
 import { createJob, getJob, hasActiveJob, jobDir, newJobDir, publicView } from './runner.mjs';
 
 const WEB_DIST = fileURLToPath(new URL('../web/dist', import.meta.url));
@@ -34,7 +34,7 @@ app.get('/api/me', (c) => c.json({ login: c.get('user').login }));
 
 app.get('/api/models', async (c) => {
   const user = c.get('user');
-  return c.json({ models: await listModels(user.id, user.token), default: process.env.STUDIO_MODEL || '', estimate: ESTIMATE });
+  return c.json({ models: await listModels(user.id, user.token), default: DEFAULT_TIER, estimate: ESTIMATE });
 });
 
 const ANALYSIS_MODEL = 'gpt-6-luna'; // repli sur le modèle par défaut si le compte n'y a pas accès
@@ -120,7 +120,9 @@ app.post(
     let parsed;
     try {
       parsed = parseBrief(form, screens, logo);
-      parsed.brief.model = await pickModel(user, form.model);
+      parsed.brief.model = (await pickModel(user, form.model)) || DEFAULT_TIER;
+      const min = tierFor(parsed.brief.model)?.minDuration ?? 0;
+      if (parsed.brief.duration < min) throw new Error(`Ce modèle impose une durée d'au moins ${min} secondes.`);
     } catch (e) {
       return c.json({ error: e.message }, 400);
     }

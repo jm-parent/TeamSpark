@@ -1,5 +1,5 @@
 import { CopilotClient } from '@github/copilot-sdk';
-import { API_RATES_USD_PER_MILLION, blendedEurPerMillion, ratesFor } from './pricing.mjs';
+import { TIERS, blendedEurPerMillion } from './pricing.mjs';
 
 const TTL_MS = 10 * 60_000;
 const LIST_TIMEOUT_MS = 15_000;
@@ -17,22 +17,22 @@ async function accountModels(token) {
   }
 }
 
-// Modèles du compte ∩ table de tarifs ; si le SDK échoue, la table seule (le serveur reste la source de vérité).
+// Paliers accessibles au compte ; si le SDK échoue ou n'en retourne aucun, les trois paliers (le serveur reste la source de vérité).
 export async function listModels(userId, token) {
   const hit = cache.get(userId);
   if (hit && hit.until > Date.now()) return hit.models;
 
-  const names = new Map();
+  const available = new Set();
   try {
-    for (const m of await accountModels(token)) if (m.policy?.state !== 'disabled') names.set(m.id, m.name);
+    for (const m of await accountModels(token)) if (m.policy?.state !== 'disabled') available.add(m.id);
   } catch {
-    /* repli sur la table */
+    /* repli sur tous les paliers */
   }
-  let ids = [...names.keys()].filter((id) => ratesFor(id));
-  const fromSdk = ids.length > 0;
-  if (!fromSdk) ids = Object.keys(API_RATES_USD_PER_MILLION);
+  let tiers = TIERS.filter((t) => available.has(t.id));
+  const fromSdk = tiers.length > 0;
+  if (!fromSdk) tiers = TIERS;
 
-  const models = ids.map((id) => ({ id, name: names.get(id) ?? id, eurPerMillion: blendedEurPerMillion(id) }));
+  const models = tiers.map((t) => ({ id: t.id, name: t.name, minDuration: t.minDuration, eurPerMillion: blendedEurPerMillion(t.id) }));
   cache.set(userId, { models, until: Date.now() + (fromSdk ? TTL_MS : 60_000) });
   return models;
 }

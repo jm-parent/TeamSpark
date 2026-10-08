@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export type ModelOption = { id: string; name: string; eurPerMillion: number };
+export type ModelOption = { id: string; name: string; eurPerMillion: number; minDuration: number };
 export type ModelsInfo = {
   models: ModelOption[];
   default: string;
@@ -23,9 +23,12 @@ export function useModels() {
 
 type Params = { duration: number; logoAi?: boolean; analysis?: boolean };
 
+export const modelId = (info: ModelsInfo | undefined, model: string) => (info?.models.some((m) => m.id === model) ? model : info?.default ?? '');
+export const minDurationFor = (info: ModelsInfo | undefined, model: string) => info?.models.find((m) => m.id === modelId(info, model))?.minDuration ?? 20;
+
 // Même formule que server/pricing.mjs (estimateEur), alimentée par les constantes du serveur.
 export function estimate(info: ModelsInfo | undefined, model: string, { duration, logoAi, analysis }: Params) {
-  const price = info?.models.find((m) => m.id === (model || info.default))?.eurPerMillion;
+  const price = info?.models.find((m) => m.id === modelId(info, model))?.eurPerMillion;
   if (!info || price === undefined) return undefined;
   const e = info.estimate;
   const tokens = e.tokensPer20s * (duration / 20) * (logoAi ? e.logoFactor : 1) + (analysis ? e.analysisTokens : 0);
@@ -36,19 +39,17 @@ export function estimate(info: ModelsInfo | undefined, model: string, { duration
 export function ModelPicker({ info, failed, value, onChange }: { info?: ModelsInfo; failed: boolean; value: string; onChange: (v: string) => void }) {
   if (failed) return <p className="note">Liste des modèles indisponible : le modèle par défaut du serveur sera utilisé.</p>;
   if (!info) return <p className="note">Chargement des modèles…</p>;
-  const def = info.models.find((m) => m.id === info.default);
   return (
     <label>
-      Modèle de génération
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{def ? `Par défaut : ${def.name}` : 'Par défaut de Copilot (coût inconnu)'}</option>
+      Coût de la génération
+      <select value={modelId(info, value)} onChange={(e) => onChange(e.target.value)}>
         {info.models.map((m) => (
           <option key={m.id} value={m.id}>
-            {m.name} · {eur(m.eurPerMillion)} / 1 M tokens
+            {m.name}
           </option>
         ))}
       </select>
-      <small>Prix moyen pondéré (90 % entrée, 10 % sortie) hors cache, conversion fixe de 0,89 € par USD.</small>
+      {(info.models.find((m) => m.id === modelId(info, value))?.minDuration ?? 20) > 20 && <small>Ce choix impose une vidéo d'au moins {minDurationFor(info, value)} s.</small>}
     </label>
   );
 }

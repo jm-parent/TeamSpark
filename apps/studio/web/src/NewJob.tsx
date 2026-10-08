@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ChangeEvent, type FormEvent
 import ChoiceScreen from './ChoiceScreen';
 import { EMPTY, useDraft, type Draft, type Kind, type LogoMode } from './draft';
 import { examples, loadExampleImage, tonePresets } from './examples';
-import { CostEstimate, ModelPicker, useModels } from './ModelPicker';
+import { CostEstimate, ModelPicker, minDurationFor, modelId, useModels } from './ModelPicker';
 import RepoStep from './RepoStep';
 import Stepper, { type StepDef } from './Stepper';
 
@@ -243,11 +243,11 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
     }
     const data = new FormData();
     for (const [k, v] of Object.entries(draft.fields)) data.set(k, v);
-    data.set('duration', String(draft.duration));
+    data.set('duration', String(duration));
     data.set('logoMode', draft.logoMode);
     data.set('tone', draft.toneChoice === 'custom' ? draft.customTone : draft.toneChoice);
     data.set('focus', draft.focus);
-    data.set('model', draft.model);
+    data.set('model', modelId(info, draft.model));
     data.set('repoContext', kind === 'tech' ? draft.repoContext : '');
     for (const s of shots) {
       data.append('screens', s.file);
@@ -279,7 +279,9 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
 
   const logoLabel = { ai: 'Généré par l’IA', upload: 'Mon logo', none: 'Sans logo' }[draft.logoMode];
   const toneLabel = selectedTone?.label ?? (draft.toneChoice === 'custom' ? draft.customTone || 'Personnalisé' : 'Aucun ton imposé');
-  const modelName = info?.models.find((m) => m.id === (draft.model || info.default))?.name ?? 'Par défaut';
+  const modelName = info?.models.find((m) => m.id === modelId(info, draft.model))?.name ?? 'Par défaut';
+  const minDuration = minDurationFor(info, draft.model);
+  const duration = Math.max(draft.duration, minDuration);
 
   return (
     <form className={`ts-form ${nav.current.dir}`} onSubmit={onSubmit}>
@@ -459,11 +461,11 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
             </label>
           )}
           <label>
-            Durée de la vidéo : {draft.duration} s
-            <input type="range" min={20} max={120} step={5} value={draft.duration} onChange={(e) => update({ duration: Number(e.target.value) })} />
+            Durée de la vidéo : {duration} s
+            <input type="range" min={minDuration} max={120} step={5} value={duration} onChange={(e) => update({ duration: Number(e.target.value) })} />
           </label>
           <ModelPicker info={info} failed={failed} value={draft.model} onChange={(model) => update({ model })} />
-          <CostEstimate info={info} model={draft.model} duration={draft.duration} logoAi={draft.logoMode === 'ai'} />
+          <CostEstimate info={info} model={draft.model} duration={duration} logoAi={draft.logoMode === 'ai'} />
         </fieldset>
       )}
 
@@ -498,12 +500,12 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
           <RecapCard title="Style & durée" onEdit={() => go(stepIndex('style'))}>
             <div className="recap-chips">
               <span>{toneLabel}</span>
-              <span>{draft.duration} s</span>
+              <span>{duration} s</span>
               <span>{modelName}</span>
             </div>
             {draft.focus.trim() && <p className="recap-text">{draft.focus}</p>}
           </RecapCard>
-          <CostEstimate info={info} model={draft.model} duration={draft.duration} logoAi={draft.logoMode === 'ai'} />
+          <CostEstimate info={info} model={draft.model} duration={duration} logoAi={draft.logoMode === 'ai'} />
         </fieldset>
       )}
 
