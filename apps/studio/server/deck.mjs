@@ -92,15 +92,19 @@ export const deckMarkdown = (slides) =>
 // Environnement minimal : les secrets du serveur (SESSION_SECRET, GITHUB_CLIENT_SECRET…) ne vont pas aux outils de conversion.
 const run = (cmd, args, { env, timeout }) =>
   new Promise((resolvePromise, reject) => {
-    const child = spawn(cmd, args, { env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ...env }, stdio: 'ignore' });
+    const child = spawn(cmd, args, { env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ...env }, stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    child.stderr.on('data', (d) => (stderr = (stderr + d).slice(-1000)));
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
       reject(new DeckError('La conversion de la présentation a pris trop de temps.'));
     }, timeout);
     child.on('error', () => (clearTimeout(timer), reject(new DeckError('Conversion indisponible sur ce serveur.'))));
-    child.on('close', (code) => {
+    child.on('close', (code, signal) => {
       clearTimeout(timer);
-      code === 0 ? resolvePromise() : reject(new DeckError('Conversion de la présentation impossible.'));
+      if (code === 0) return resolvePromise();
+      console.error(`[deck] ${cmd} a échoué (code ${code}, signal ${signal}) : ${stderr.trim()}`);
+      reject(new DeckError('Conversion de la présentation impossible.'));
     });
   });
 
