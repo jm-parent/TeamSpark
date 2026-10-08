@@ -17,6 +17,7 @@ const ANALYZE_TIMEOUT_MS = 10 * 60_000;
 const SECRETS = ['SESSION_SECRET', 'GITHUB_CLIENT_SECRET', 'GITHUB_CLIENT_ID'];
 const ACCESS_DENIED = 'Accès GitHub Copilot refusé : jeton expiré ou compte sans abonnement Copilot. Reconnectez-vous.';
 const NANO_AIU_PER_AIU = 1_000_000_000;
+const STEP_LOG_MAX = 150;
 
 export const summarizeUsage = (events) => {
   if (!events.length) return undefined;
@@ -104,7 +105,7 @@ export function createJob({ id, owner, token, brief, kind = 'video', input }) {
     input,
     kind,
     status: 'queued',
-    steps: (kind === 'analyze' ? [{ id: 'analyse', label: 'Analyse du code' }] : stepsFor(brief.logoMode)).map((s) => ({ ...s, state: 'todo' })),
+    steps: (kind === 'analyze' ? [{ id: 'analyse', label: 'Analyse du code' }] : stepsFor(brief.logoMode)).map((s) => ({ ...s, state: 'todo', log: [] })),
     log: [],
     usageEvents: [],
     stepIdx: -1,
@@ -180,7 +181,11 @@ function run(job) {
     if (ev.type === 'step') setStep(job, ev.id);
     else if (ev.type === 'log') {
       job.log.push(ev.text);
-      publish(job, { type: 'log', text: ev.text });
+      const step = job.steps[Math.max(job.stepIdx, 0)];
+      const text = `${new Date().toLocaleTimeString('fr-FR')}  ${ev.text}`;
+      step.log.push(text);
+      if (step.log.length > STEP_LOG_MAX) step.log.shift();
+      publish(job, { type: 'log', step: step.id, text });
     } else if (ev.type === 'usage' && ev.data && typeof ev.data === 'object') job.usageEvents.push(ev.data);
     else if (ev.type === 'error') failure = ev.message;
   });

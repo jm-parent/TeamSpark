@@ -1,8 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { JobView } from './types';
 import Journal from './Journal';
 import Recap from './Recap';
 import Ticker from './Ticker';
+
+// Suit le bas du journal tant que l'utilisateur n'a pas remonté la page.
+function StepLog({ lines, follow }: { lines: string[]; follow: boolean }) {
+  const ref = useRef<HTMLPreElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (el && follow && el.scrollHeight - el.scrollTop - el.clientHeight < 60) el.scrollTop = el.scrollHeight;
+  }, [lines.length, follow]);
+  return <pre ref={ref} className="log step-log">{lines.length ? lines.join('\n') : 'Aucune trace pour cette étape.'}</pre>;
+}
 
 export default function JobScreen({ id, onReset }: { id: string; onReset: () => void }) {
   const [job, setJob] = useState<JobView>();
@@ -13,6 +23,10 @@ export default function JobScreen({ id, onReset }: { id: string; onReset: () => 
     const parse = (e: MessageEvent) => JSON.parse(e.data);
     es.addEventListener('snapshot', (e) => setJob(parse(e).job));
     es.addEventListener('steps', (e) => setJob((j) => j && { ...j, steps: parse(e).steps }));
+    es.addEventListener('log', (e) => {
+      const { step, text } = parse(e);
+      setJob((j) => j && { ...j, steps: j.steps.map((s) => (s.id === step ? { ...s, log: [...s.log, text].slice(-150) } : s)) });
+    });
     es.addEventListener('end', (e) => (setJob(parse(e).job), es.close()));
     es.onerror = () => {
       // Un job inconnu (expiré, autre compte) renvoie 404 : EventSource ne le distingue pas d'une coupure.
@@ -74,9 +88,15 @@ export default function JobScreen({ id, onReset }: { id: string; onReset: () => 
         <ol className="stages">
           {job.steps.map((s, i) => (
             <li key={s.id} className={s.state}>
-              <span className="mark">{s.state === 'done' ? '✓' : s.state === 'todo' ? i + 1 : ''}</span>
-              <span>{s.label}</span>
-              <span className="state">{s.state === 'done' ? 'Terminé' : s.state === 'running' ? 'En cours' : 'En attente'}</span>
+              <details>
+                <summary>
+                  <span className="mark">{s.state === 'done' ? '✓' : s.state === 'todo' ? i + 1 : ''}</span>
+                  <span>{s.label}</span>
+                  <span className="state">{s.state === 'done' ? 'Terminé' : s.state === 'running' ? 'En cours' : 'En attente'}</span>
+                  <span className="count">{s.log.length ? `${s.log.length} lignes` : ''}</span>
+                </summary>
+                <StepLog lines={s.log} follow={s.state === 'running'} />
+              </details>
             </li>
           ))}
         </ol>

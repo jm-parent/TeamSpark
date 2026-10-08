@@ -1042,15 +1042,42 @@ pre {
   list-style: none;
 }
 .stages li {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
   padding: 0.75rem;
   background: var(--tint);
   border-left: 2px solid transparent;
   border-radius: 4px;
 }
-.stages li > span:nth-child(2) {
+.stages summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  list-style: none;
+  color: inherit;
+}
+.stages summary::-webkit-details-marker {
+  display: none;
+}
+.stages summary::after {
+  content: '▾';
+  font-size: 12px;
+  color: var(--text-2);
+  transition: transform 0.15s;
+}
+.stages details:not([open]) summary::after {
+  transform: rotate(-90deg);
+}
+.stages .count {
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--text-2);
+}
+.stages .step-log {
+  max-height: 20rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.stages summary > span:nth-child(2) {
   flex: 1;
   font-size: 14px;
   font-weight: 500;
@@ -1075,7 +1102,7 @@ pre {
   background: var(--accent-soft);
   border-left-color: var(--accent);
 }
-.stages .running > span:nth-child(2) {
+.stages .running summary > span:nth-child(2) {
   color: var(--text);
 }
 .stages .running .mark {
@@ -1091,7 +1118,7 @@ pre {
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
-.stages .done > span:nth-child(2) {
+.stages .done summary > span:nth-child(2) {
   color: var(--text);
 }
 .stages .done .mark {

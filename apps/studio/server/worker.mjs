@@ -14,7 +14,8 @@ const brief = analyze ? {} : JSON.parse(readFileSync(join(jobDir, 'studio-brief.
 const DEBUG = process.env.STUDIO_DEBUG === '1';
 
 const emit = (ev) => process.stdout.write(JSON.stringify(ev) + '\n');
-const log = (text) => emit({ type: 'log', text: String(text).slice(0, 300) });
+const log = (text, max = 300) => emit({ type: 'log', text: String(text).slice(0, max) });
+const compact = (v) => (typeof v === 'string' ? v : JSON.stringify(v ?? '')).replace(/\s+/g, ' ').trim();
 
 let step = 'analyse';
 const setStep = (id) => {
@@ -96,10 +97,28 @@ async function main() {
       wasFreeform: true,
     }),
   });
-  session.on('tool.execution_start', (e) => log(`outil : ${e.data?.toolName ?? '?'}`));
-  session.on('tool.execution_complete', (e) => e.data?.success === false && log(`échec outil : ${e.data?.error?.message ?? '?'}`));
-  session.on('assistant.message', (e) => log(String(e.data?.content ?? '').split('\n')[0]));
-  session.on('assistant.usage', (e) => emit({ type: 'usage', data: e.data }));
+  const tools = new Map();
+  session.on('tool.execution_start', (e) => {
+    const { toolCallId, toolName = '?', arguments: args } = e.data ?? {};
+    tools.set(toolCallId, toolName);
+    log(`→ ${toolName} ${compact(args)}`, 500);
+  });
+  session.on('tool.execution_complete', (e) => {
+    const d = e.data ?? {};
+    const name = tools.get(d.toolCallId) ?? '?';
+    tools.delete(d.toolCallId);
+    if (d.success === false) log(`← ${name} échec : ${d.error?.message ?? '?'}`, 500);
+    else log(`← ${name} ok ${compact(d.result?.content)}`, 500);
+  });
+  session.on('assistant.message', (e) => {
+    const text = String(e.data?.content ?? '').trim();
+    if (text) log(`assistant : ${text}`, 1000);
+  });
+  session.on('assistant.usage', (e) => {
+    const d = e.data ?? {};
+    log(`modèle ${d.model ?? '?'} · ${d.inputTokens ?? '?'} jetons en entrée · ${d.outputTokens ?? '?'} en sortie${d.duration ? ` · ${(d.duration / 1000).toFixed(1)} s` : ''}`);
+    emit({ type: 'usage', data: d });
+  });
 
   try {
     if (analyze) {
