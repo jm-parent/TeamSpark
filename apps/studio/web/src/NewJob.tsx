@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import ChoiceScreen from './ChoiceScreen';
+import DeckStep from './DeckStep';
+import { fetchSlide, slideUrl } from './deckApi';
 import { EMPTY, useDraft, type Draft, type Kind, type LogoMode } from './draft';
 import { examples, loadExampleImage, tonePresets } from './examples';
 import { CostEstimate, ModelPicker, minDurationFor, modelId, useModels } from './ModelPicker';
@@ -15,10 +17,11 @@ const ALL_STEPS: StepDef[] = [
   { id: 'style', label: 'Style & durée' },
   { id: 'recap', label: 'Récapitulatif' },
 ];
-const stepsFor = (kind: Kind) => (kind === 'tech' ? ALL_STEPS : ALL_STEPS.slice(1));
+const DECK_STEP: StepDef = { id: 'deck', label: 'Présentation' };
+const stepsFor = (kind: Kind) => (kind === 'tech' ? ALL_STEPS : kind === 'deck' ? [DECK_STEP, ...ALL_STEPS.slice(1)] : ALL_STEPS.slice(1));
 const hashFor = (kind: Kind, i: number) => `#/new/${kind}/${i + 1}`;
 const parseHash = () => {
-  const m = location.hash.match(/^#\/new\/(tech|general)\/(\d+)$/);
+  const m = location.hash.match(/^#\/new\/(tech|general|deck)\/(\d+)$/);
   return m ? { kind: m[1] as Kind, n: Number(m[2]) } : undefined;
 };
 
@@ -200,6 +203,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   // Message d'erreur si l'étape n'est pas complète ; les champs requis sont aussi contrôlés par le navigateur.
   const problem = (id: string) => {
     if (id === 'repo' && (!draft.repoDone || repoBusy)) return repoBusy ? 'Import en cours…' : 'Importez d’abord le dépôt.';
+    if (id === 'deck' && (!draft.deckDone || repoBusy)) return repoBusy ? 'Analyse en cours…' : 'Analysez d’abord la présentation.';
     if (id === 'essential' && ['title', 'description', 'useCase'].some((k) => !draft.fields[k as keyof Draft['fields']].trim())) return 'Titre, description et cas d’usage sont obligatoires.';
     if (id === 'media' && draft.logoMode === 'upload' && !logoFile) return 'Importez votre logo (ou choisissez un autre mode).';
   };
@@ -248,7 +252,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
     data.set('tone', draft.toneChoice === 'custom' ? draft.customTone : draft.toneChoice);
     data.set('focus', draft.focus);
     data.set('model', modelId(info, draft.model));
-    data.set('repoContext', kind === 'tech' ? draft.repoContext : '');
+    data.set('repoContext', kind === 'general' ? '' : draft.repoContext);
     for (const s of shots) {
       data.append('screens', s.file);
       data.append('captions', s.caption);
@@ -288,7 +292,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
       <div>
         <h1>Votre initiative</h1>
         <p className="lead">
-          {kind === 'tech' ? 'Parcours technique' : 'Parcours généraliste'} ·{' '}
+          {{ tech: 'Parcours technique', general: 'Parcours généraliste', deck: 'Parcours présentation' }[kind]} ·{' '}
           <button type="button" className="link" onClick={() => (location.hash = '#/new')}>Changer de type</button>
         </p>
       </div>
@@ -302,6 +306,20 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
           fill={fill}
           hidden={step.id !== 'repo'}
           onBusy={setRepoBusy}
+        />
+      )}
+
+      {kind === 'deck' && (
+        <DeckStep
+          draft={draft}
+          update={update}
+          fill={fill}
+          hidden={step.id !== 'deck'}
+          onBusy={setRepoBusy}
+          onSlides={(items) => {
+            shots.forEach((s) => URL.revokeObjectURL(s.url));
+            applyShots(items.map(({ file, caption }) => ({ id: nextId++, file, caption, url: URL.createObjectURL(file) })));
+          }}
         />
       )}
 
@@ -391,6 +409,26 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
               </li>
             ))}
           </ol>
+          {kind === 'deck' && draft.deckJobId && draft.deckSlideCount > 0 && (
+            <>
+              <p className="note">Slides de la présentation : cliquez pour en ajouter à la vidéo (8 max).</p>
+              <div className="deck-grid">
+                {Array.from({ length: draft.deckSlideCount }, (_, i) => i + 1).map((n) => {
+                  const name = `${String(n).padStart(2, '0')}.png`;
+                  return (
+                    <button
+                      key={n}
+                      type="button"
+                      disabled={shots.length >= 8 || shots.some((s) => s.file.name === name)}
+                      onClick={() => fetchSlide(draft.deckJobId, n).then((f) => addShots([f]), (err: Error) => setError(err.message))}
+                    >
+                      <img loading="lazy" src={slideUrl(draft.deckJobId, n)} alt={`Slide ${n}`} />
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
 
           <div className="choices" role="radiogroup" aria-label="Logo">
             {([['ai', 'Généré par l’IA', 'Recommandé'], ['upload', 'Mon logo', 'Import direct'], ['none', 'Sans logo', 'Neutre']] as const).map(([v, label, sub]) => (
@@ -479,6 +517,11 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
               {draft.analysisText && <p className="hint">Analyse du code effectuée, non comptée dans l'estimation.</p>}
             </RecapCard>
           )}
+          {kind === 'deck' && (
+            <RecapCard title="Présentation" onEdit={() => go(stepIndex('deck'))}>
+              <p className="recap-text">{draft.deckSlideCount} slides analysées</p>
+            </RecapCard>
+          )}
           <RecapCard title="Initiative" onEdit={() => go(stepIndex('essential'))}>
             <p className="recap-name">{draft.fields.title || '—'}</p>
             <p className="recap-text">{draft.fields.description || '—'}</p>
@@ -512,7 +555,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
       {error && <p className="error" role="alert">{error}</p>}
       <div className="wizard-nav">
         <button type="button" className="btn ghost" disabled={idx === 0 || busy} onClick={() => go(idx - 1)}>Précédent</button>
-        <button className="btn" disabled={busy || (step.id === 'repo' && repoBusy)}>{last ? (busy ? 'Envoi…' : 'Lancer la génération') : 'Suivant'}</button>
+        <button className="btn" disabled={busy || ((step.id === 'repo' || step.id === 'deck') && repoBusy)}>{last ? (busy ? 'Envoi…' : 'Lancer la génération') : 'Suivant'}</button>
       </div>
       {last && <p className="hint center">Génération motorisée par votre accès GitHub Copilot</p>}
     </form>

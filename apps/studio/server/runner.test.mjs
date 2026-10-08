@@ -25,6 +25,25 @@ test('publicView exposes usage without exposing job secrets', () => {
   assert.equal('token' in view, false);
 });
 
+test('createJob : un prepare qui échoue met le job en erreur sans lancer le worker', async () => {
+  const job = runner.createJob({
+    id: 'prep-fail',
+    owner: 'u1',
+    token: 'secret',
+    brief: { title: 'Deck' },
+    kind: 'analyze',
+    steps: [{ id: 'convert', label: 'Conversion' }, { id: 'analyse', label: 'Analyse' }],
+    prepare: async () => {
+      throw new Error('Conversion indisponible sur ce serveur.');
+    },
+  });
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(job.status, 'error');
+  assert.equal(job.error, 'Conversion indisponible sur ce serveur.');
+  assert.equal('token' in job, false);
+  assert.deepEqual(job.steps.map((s) => s.id), ['convert', 'analyse']);
+});
+
 test('summarizeUsage aggregates tokens, Copilot AIUs, and API estimates by model', () => {
   assert.equal(typeof runner.summarizeUsage, 'function');
 

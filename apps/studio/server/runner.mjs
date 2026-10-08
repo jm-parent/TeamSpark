@@ -96,7 +96,7 @@ const setStep = (job, id) => {
   publish(job, { type: 'steps', steps: job.steps });
 };
 
-export function createJob({ id, owner, token, brief, kind = 'video', input }) {
+export function createJob({ id, owner, token, brief, kind = 'video', input, steps, prepare }) {
   const job = {
     id,
     owner,
@@ -104,8 +104,9 @@ export function createJob({ id, owner, token, brief, kind = 'video', input }) {
     brief,
     input,
     kind,
+    prepare,
     status: 'queued',
-    steps: (kind === 'analyze' ? [{ id: 'analyse', label: 'Analyse du code' }] : stepsFor(brief.logoMode)).map((s) => ({ ...s, state: 'todo', log: [] })),
+    steps: (steps ?? (kind === 'analyze' ? [{ id: 'analyse', label: 'Analyse du code' }] : stepsFor(brief.logoMode))).map((s) => ({ ...s, state: 'todo', log: [] })),
     log: [],
     usageEvents: [],
     stepIdx: -1,
@@ -157,7 +158,21 @@ function run(job) {
   job.status = 'running';
   setStep(job, job.steps[0].id);
   publish(job, { type: 'status', status: 'running' });
+  if (!job.prepare) return start(job);
+  job.prepare().then(
+    () => (setStep(job, 'analyse'), start(job)),
+    (e) => {
+      running--;
+      job.status = 'error';
+      job.error = e.message;
+      delete job.token;
+      publish(job, { type: 'end', job: publicView(job) });
+      pump();
+    },
+  );
+}
 
+function start(job) {
   const env = { ...process.env, STUDIO_JOB_DIR: jobDir(job.id), STUDIO_MODE: job.kind };
   for (const k of SECRETS) delete env[k];
   if (job.brief.model) env.STUDIO_MODEL = job.brief.model; // déjà validé contre la liste autorisée

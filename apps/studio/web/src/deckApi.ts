@@ -1,0 +1,39 @@
+export type DeckAnalysis = {
+  description: string;
+  audience: string;
+  useCase: string;
+  features: string;
+  markdown: string;
+  slideCount: number;
+  slides: { n: number; file: string; caption: string }[];
+};
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export const slideUrl = (id: string, n: number) => `/api/jobs/${id}/slides/${String(n).padStart(2, '0')}.png`;
+
+export async function startDeckAnalysis(file: File): Promise<string> {
+  const data = new FormData();
+  data.set('deck', file);
+  const r = await fetch('/api/analyze-deck', { method: 'POST', body: data });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error ?? 'Analyse impossible.');
+  return body.id;
+}
+
+export async function waitForAnalysis(id: string, onLog: (line: string) => void): Promise<{ title: string; analysis: DeckAnalysis }> {
+  for (;;) {
+    await sleep(3000);
+    const r = await fetch(`/api/jobs/${id}`);
+    const j = await r.json();
+    if (!r.ok || j.status === 'error') throw new Error(j.error ?? 'Analyse impossible.');
+    if (j.status === 'done') return { title: j.title, analysis: j.analysis };
+    onLog(j.log?.at(-1) ?? 'Analyse en cours…');
+  }
+}
+
+export async function fetchSlide(id: string, n: number): Promise<File> {
+  const r = await fetch(slideUrl(id, n));
+  if (!r.ok) throw new Error('Cette présentation a expiré : relancez l’analyse.');
+  return new File([await r.blob()], `${String(n).padStart(2, '0')}.png`, { type: 'image/png' });
+}
