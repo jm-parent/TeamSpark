@@ -73,9 +73,37 @@ app.post('/api/analyze', bodyLimit({ maxSize: 4_000, onError: (c) => c.json({ er
   }
 });
 
+const clip = (v, max) => String(v ?? '').trim().slice(0, max);
+
+// PowerPoint : validation immédiate, puis conversion et analyse dans le job (résultat lu via /api/jobs/:id).
+app.post(
+  '/api/analyze-deck',
+  bodyLimit({ maxSize: DECK_LIMITS.bytes + 100_000, onError: (c) => c.json({ error: 'Présentation trop volumineuse (30 Mo max).' }, 413) }),
+  async (c) => {
+    const user = c.get('user');
+    if (hasActiveJob(user.id)) return c.json({ error: 'Une génération est déjà en cours pour ce compte.' }, 429);
+    const file = (await c.req.parseBody()).deck;
+    if (!(file instanceof File) || !file.size) return c.json({ error: 'Choisissez un fichier .pptx.' }, 400);
+    const id = randomUUID();
+    try {
+      const buf = Buffer.from(await file.arrayBuffer());
+      const deck = extractDeck(buf);
+      const dir = newJobDir(id);
+      mkdirSync(join(dir, 'deck'));
+      writeFileSync(join(dir, 'deck', 'deck.pptx'), buf);
+      const model = (await listModels(user.id, user.token)).some((m) => m.id === ANALYSIS_MODEL) ? ANALYSIS_MODEL : '';
+      const title = clip(file.name.replace(/\.pptx$/i, ''), 80);
+      createJob({ id, owner: user.id, token: user.token, brief: { title, model }, kind: 'analyze', steps: DECK_STEPS, prepare: () => prepareDeck(dir, deck) });
+      return c.json({ id }, 201);
+    } catch (e) {
+      rmSync(jobDir(id), { recursive: true, force: true });
+      return c.json({ error: e instanceof DeckError ? e.message : "Impossible de lancer l'analyse." }, 400);
+    }
+  },
+);
+
 // Reformule l'intention de l'utilisateur en brief structuré ; une seule requête en vol par compte.
 const improving = new Set();
-const clip = (v, max) => String(v ?? '').trim().slice(0, max);
 app.post('/api/improve-focus', bodyLimit({ maxSize: 16_000, onError: (c) => c.json({ error: 'Requête trop volumineuse.' }, 413) }), async (c) => {
   const user = c.get('user');
   const b = await c.req.json().catch(() => ({}));
@@ -219,6 +247,13 @@ app.get('/api/jobs/:id/input/:file', (c) => {
   const { shots = [], logo } = job?.input ?? {};
   const dir = shots.some((s) => s.file === file) ? 'docs/screenshots' : file === logo ? 'assets' : undefined; // liste blanche
   return dir ? download(c, `${jobDir(job.id)}/${dir}/${file}`) : c.json({ error: 'Introuvable.' }, 404);
+});
+
+app.get('/api/jobs/:id/slides/:file', (c) => {
+  const job = own(c);
+  const file = c.req.param('file');
+  const path = job && /^\d{2}\.png$/.test(file) ? `${jobDir(job.id)}/slides/${file}` : undefined; // liste blanche
+  return path && existsSync(path) ? download(c, path) : c.json({ error: 'Introuvable.' }, 404);
 });
 
 app.use('/*', serveStatic({ root: relative(process.cwd(), WEB_DIST).replaceAll('\\', '/') || '.' }));

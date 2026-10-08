@@ -6,7 +6,7 @@ FROM node:24-bookworm-slim
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-    ffmpeg git unzip ca-certificates fontconfig fonts-liberation fonts-noto-color-emoji \
+    ffmpeg git unzip ca-certificates fontconfig fonts-liberation fonts-noto-color-emoji libreoffice-impress poppler-utils \
     libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 \
     libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2 libpango-1.0-0 libcairo2 libxshmfence1 libx11-6 libxcb1 libxext6 \
  && rm -rf /var/lib/apt/lists/*
