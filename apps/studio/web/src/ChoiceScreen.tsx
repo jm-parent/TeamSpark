@@ -7,7 +7,7 @@ const icon = (paths: ReactNode) => (
   </svg>
 );
 
-export const FLOW_NAMES: Record<Kind, string> = { tech: 'TechFlow', general: 'GenFlow', deck: 'PresFlow' };
+export const FLOW_NAMES: Record<Kind, string> = { tech: 'TechFlow', general: 'GenFlow', deck: 'PPTFlow' };
 
 const CARDS: { kind: Kind; logo: ReactNode; text: string; points: string[] }[] = [
   {
