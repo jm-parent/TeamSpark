@@ -26,7 +26,8 @@ export async function waitForAnalysis(id: string, onLog: (line: string) => void)
     await sleep(3000);
     const r = await fetch(`/api/jobs/${id}`);
     const j = await r.json();
-    if (!r.ok || j.status === 'error') throw new Error(j.error ?? 'Analyse impossible.');
+    if (j.status === 'error') throw Object.assign(new Error(j.error ?? 'Analyse impossible.'), { log: (j.log ?? []) as string[] });
+    if (!r.ok) throw new Error(j.error ?? 'Analyse impossible.');
     if (j.status === 'done') return { title: j.title, analysis: j.analysis };
     onLog(j.log?.at(-1) ?? 'Analyse en cours…');
   }

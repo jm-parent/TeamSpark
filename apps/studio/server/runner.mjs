@@ -165,6 +165,7 @@ function run(job) {
       running--;
       job.status = 'error';
       job.error = e.message;
+      if (e.detail) job.log.push(e.detail);
       delete job.token;
       publish(job, { type: 'end', job: publicView(job) });
       pump();

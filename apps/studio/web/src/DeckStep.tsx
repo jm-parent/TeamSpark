@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchSlide, startDeckAnalysis, waitForAnalysis } from './deckApi';
 import type { Draft } from './draft';
+import Journal from './Journal';
 
 type Props = {
   draft: Draft;
@@ -16,6 +17,7 @@ export default function DeckStep({ draft, update, fill, hidden, onBusy, onSlides
   const [file, setFile] = useState<File>();
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
+  const [errorLog, setErrorLog] = useState<string[]>([]);
   const busy = !!status;
 
   useEffect(() => onBusy(busy), [busy, onBusy]);
@@ -23,6 +25,7 @@ export default function DeckStep({ draft, update, fill, hidden, onBusy, onSlides
   async function analyze() {
     if (!file) return;
     setError('');
+    setErrorLog([]);
     setStatus('Envoi de la présentation…');
     try {
       const id = await startDeckAnalysis(file);
@@ -34,6 +37,7 @@ export default function DeckStep({ draft, update, fill, hidden, onBusy, onSlides
       onSlides(picked);
     } catch (err) {
       setError((err as Error).message);
+      setErrorLog((err as { log?: string[] }).log ?? []);
     } finally {
       setStatus('');
     }
@@ -54,6 +58,7 @@ export default function DeckStep({ draft, update, fill, hidden, onBusy, onSlides
       {busy && <p className="hint" role="status">{status}</p>}
       {!busy && draft.deckDone && <p className="hint" role="status">Présentation analysée ({draft.deckSlideCount} slides). Relisez et complétez les champs aux étapes suivantes.</p>}
       {error && <p className="error" role="alert">{error}</p>}
+      {error && errorLog.length > 0 && <Journal log={errorLog} open />}
     </section>
   );
 }

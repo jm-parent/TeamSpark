@@ -9,6 +9,10 @@ export const DECK_LIMITS = { bytes: 30_000_000, entries: 3000, unzipped: 300_000
 
 export class DeckError extends Error {
   name = 'DeckError';
+  constructor(message, detail) {
+    super(message);
+    this.detail = detail;
+  }
 }
 
 export const DECK_STEPS = [
@@ -103,8 +107,9 @@ const run = (cmd, args, { env, timeout }) =>
     child.on('close', (code, signal) => {
       clearTimeout(timer);
       if (code === 0) return resolvePromise();
-      console.error(`[deck] ${cmd} a échoué (code ${code}, signal ${signal}) : ${stderr.trim()}`);
-      reject(new DeckError('Conversion de la présentation impossible.'));
+      const detail = `${cmd} a échoué (code ${code}, signal ${signal}) : ${stderr.trim() || 'aucune sortie d’erreur'}`;
+      console.error(`[deck] ${detail}`);
+      reject(new DeckError('Conversion de la présentation impossible.', detail));
     });
   });
 
