@@ -793,8 +793,31 @@ pre {
 /* Parcours de saisie : choix du type, fil d'Ariane, navigation */
 .kind-cards {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 1rem;
+}
+.deck-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 0.5rem;
+}
+.deck-grid button {
+  padding: 0;
+  overflow: hidden;
+  background: none;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.deck-grid button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.deck-grid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
 }
 .kind-card {
   display: grid;

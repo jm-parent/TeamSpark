@@ -13,6 +13,12 @@ const CARDS: { kind: Kind; title: string; text: string; points: string[] }[] = [
     text: 'Pas de dépôt, mais vous disposez d’informations sur votre projet.',
     points: ['Saisie guidée en plusieurs étapes', 'Exemples préremplis pour démarrer', 'Captures et logo importés à la main'],
   },
+  {
+    kind: 'deck',
+    title: 'Présentation PowerPoint',
+    text: 'Vous avez un support de présentation du projet.',
+    points: ['Import d’un fichier .pptx', 'Texte, notes et slides analysés par l’IA', 'Slides proposées pour la vidéo, ajustables'],
+  },
 ];
 
 export default function ChoiceScreen({ onChoose, hasDraft }: { onChoose: (k: Kind) => void; hasDraft: boolean }) {

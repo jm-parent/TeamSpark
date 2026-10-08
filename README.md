@@ -14,6 +14,8 @@ Studio permet d’importer un dépôt GitHub ou Azure DevOps, ou de saisir un pr
 
 ![Formulaire Studio avec l’aperçu vidéo Cyberpunk](docs/screenshots/studio-tone-preview.png)
 
+Un troisième parcours part d’une présentation PowerPoint : Studio convertit le `.pptx` en images (LibreOffice et poppler), l’IA lit le texte, les notes et les slides, préremplit la fiche et propose les slides à montrer ; la vidéo Brag est ensuite générée comme pour les autres parcours. Ce parcours exige `libreoffice-impress` et `poppler-utils` (présents dans l’image Docker ; à installer pour un test local). Pour le test d’intégration de la conversion : `STUDIO_TEST_PPTX=chemin/deck.pptx npm test -w apps/studio`.
+
 ## Applications
 
 - `apps/teamspark` — portail d’affichage React/Vite. Son manifeste est généré à partir de `apps/teamspark/projects/`.

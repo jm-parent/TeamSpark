@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export type Kind = 'tech' | 'general';
+export type Kind = 'tech' | 'general' | 'deck';
 export type LogoMode = 'ai' | 'upload' | 'none';
 
 export type Draft = {
@@ -19,6 +19,9 @@ export type Draft = {
   repoDone: boolean;
   wantAnalysis: boolean;
   shotCount: number;
+  deckJobId: string;
+  deckSlideCount: number;
+  deckDone: boolean;
 };
 
 export const EMPTY: Draft = {
@@ -36,6 +39,9 @@ export const EMPTY: Draft = {
   repoDone: false,
   wantAnalysis: true,
   shotCount: 0,
+  deckJobId: '',
+  deckSlideCount: 0,
+  deckDone: false,
 };
 
 const keyOf = (login: string) => `teamspark-draft:${login}`;
