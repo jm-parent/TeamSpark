@@ -22,6 +22,11 @@ export type Draft = {
   deckJobId: string;
   deckSlideCount: number;
   deckDone: boolean;
+  tourUrl: string;
+  tourId: string;
+  tourTarget: string;
+  tourStepCount: number;
+  tourDone: boolean;
 };
 
 export const EMPTY: Draft = {
@@ -42,6 +47,11 @@ export const EMPTY: Draft = {
   deckJobId: '',
   deckSlideCount: 0,
   deckDone: false,
+  tourUrl: '',
+  tourId: '',
+  tourTarget: '',
+  tourStepCount: 0,
+  tourDone: false,
 };
 
 const keyOf = (login: string) => `teamspark-draft:${login}`;

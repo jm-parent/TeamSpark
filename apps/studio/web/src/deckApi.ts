@@ -22,7 +22,7 @@ export async function startDeckAnalysis(file: File): Promise<string> {
   return body.id;
 }
 
-export async function waitForAnalysis(id: string, onLog: (line: string) => void): Promise<{ title: string; analysis: DeckAnalysis }> {
+export async function waitForAnalysis<T = DeckAnalysis>(id: string, onLog: (line: string) => void): Promise<{ title: string; analysis: T }> {
   for (;;) {
     await sleep(3000);
     const r = await fetch(`/api/jobs/${id}`);

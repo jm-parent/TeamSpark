@@ -1,0 +1,66 @@
+import { waitForAnalysis } from './deckApi';
+import type { TourAnalysis } from './tourFlow';
+
+export type TourSession = { id: string; token: string; target: string; tokenExpiresAt: number };
+export type TourView = {
+  id: string;
+  status: 'waiting' | 'received';
+  target: string;
+  expiresAt: number;
+  tour?: { shots: { id: string; ext: 'png' | 'jpg' }[] };
+  steps?: { title: string }[];
+  markdown?: string;
+};
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
+
+async function json<T>(r: Response, fallback: string): Promise<T> {
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error ?? fallback);
+  return body as T;
+}
+
+export const createTour = (url: string) =>
+  fetch('/api/tours', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ url }) }).then((r) => json<TourSession>(r, 'Impossible de démarrer la visite.'));
+
+export async function getTour(id: string): Promise<TourView> {
+  const r = await fetch(`/api/tours/${id}`);
+  if (r.status === 404) throw new Error('La session de visite a expiré : recommencez.');
+  return json<TourView>(r, 'Visite indisponible.');
+}
+
+// Un échec de nettoyage ne doit jamais gêner l'utilisateur : la session expire de toute façon.
+export const discardTour = (id: string) => fetch(`/api/tours/${id}`, { method: 'DELETE' }).then(() => undefined, () => undefined);
+
+const delay = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener('abort', () => (clearTimeout(timer), reject(new DOMException('Annulé', 'AbortError'))), { once: true });
+  });
+
+export async function waitForTour(id: string, signal: AbortSignal): Promise<TourView> {
+  for (;;) {
+    signal.throwIfAborted();
+    const view = await getTour(id);
+    if (view.status === 'received') return view;
+    await delay(2000, signal);
+  }
+}
+
+export async function analyzeTour(id: string, title: string, onLog: (line: string) => void) {
+  const r = await fetch(`/api/tours/${id}/analyze`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ title }) });
+  const { id: jobId } = await json<{ id: string }>(r, 'Analyse impossible.');
+  return waitForAnalysis<TourAnalysis>(jobId, onLog);
+}
+
+export const fetchTourMarkdown = (id: string, body: object) =>
+  fetch(`/api/tours/${id}/markdown`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) })
+    .then((r) => json<{ markdown: string }>(r, 'Document de visite indisponible.'))
+    .then((b) => b.markdown);
+
+export async function fetchTourShot(id: string, shotId: string): Promise<File> {
+  const r = await fetch(`/api/tours/${id}/shots/${shotId}`);
+  if (!r.ok) throw new Error('Cette visite a expiré : recommencez.');
+  const blob = await r.blob();
+  return new File([blob], `${shotId}.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`, { type: blob.type });
+}
