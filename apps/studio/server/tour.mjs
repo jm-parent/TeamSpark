@@ -85,3 +85,34 @@ export function parseTour(journal, files = {}) {
 
   return { target, startedAt: new Date(startedAt).toISOString(), endedAt: new Date(endedAt).toISOString(), events, shots };
 }
+
+const MASK = '[masqué]';
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+const DEMO_EMAIL = /@(?:[\w-]+\.)*example\.(?:com|org|net)$/i;
+const SECRETS = [
+  /\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/g, // JWT
+  /\b(?:ghp|gho|ghu|ghs|github_pat|sk|pk|xox[abp])[-_][A-Za-z0-9_-]{16,}/g, // jetons à préfixe connu
+  /\b\d(?:[ -]?\d){11,18}\b/g, // numéros de carte, longues suites de chiffres
+  /\b[A-Za-z0-9_-]{32,}\b/g, // chaînes opaques (ponytail: heuristique, un identifiant long et légitime sera masqué)
+];
+
+export function maskText(s) {
+  let out = String(s).replace(EMAIL, (m) => (DEMO_EMAIL.test(m) ? m : MASK));
+  for (const re of SECRETS) out = out.replace(re, MASK);
+  return out;
+}
+
+// Second masquage, indépendant de celui de l'extension : le serveur ne fait pas confiance au client.
+export function maskTour(tour) {
+  return {
+    ...tour,
+    events: tour.events.map((e) => ({
+      ...e,
+      ...(e.value !== undefined && { value: maskText(e.value) }),
+      ...(e.note !== undefined && { note: maskText(e.note) }),
+      ...(e.title !== undefined && { title: maskText(e.title) }),
+      ...(e.target && { target: { ...e.target, text: maskText(e.target.text) } }),
+      ...(e.field && { field: { ...e.field, label: maskText(e.field.label) } }),
+    })),
+  };
+}

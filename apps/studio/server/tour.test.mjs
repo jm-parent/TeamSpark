@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fakeTour } from './tour-fixture.mjs';
-import { TOUR_LIMITS, TourError, parseTour } from './tour.mjs';
+import { TOUR_LIMITS, TourError, maskText, maskTour, parseTour } from './tour.mjs';
 
 const rejects = (mutate, pattern) => {
   const { journal, files } = fakeTour();
@@ -52,4 +52,35 @@ test('envoi total limité à 100 Mo', () => {
   journal.events = journal.events.map(({ shot, ...e }) => e);
   const all = Object.fromEntries(journal.shots.map((s) => [s.file, big]));
   assert.throws(() => parseTour(journal, all), /100 Mo/);
+});
+
+test('maskText : e-mails réels, jetons, suites de chiffres', () => {
+  assert.equal(maskText('demo@example.com'), 'demo@example.com');
+  assert.equal(maskText('demo@mail.example.org'), 'demo@mail.example.org');
+  assert.equal(maskText('ada@acme-corp.fr'), '[masqué]');
+  assert.equal(maskText('ada@evil-example.com'), '[masqué]');
+  assert.equal(maskText('carte 4111 1111 1111 1111 ok'), 'carte [masqué] ok');
+  assert.equal(maskText('token ghp_abcdefghijklmnopqrstuvwxyz0123456789'), 'token [masqué]');
+  assert.equal(maskText('Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijk'), 'Bearer [masqué]');
+  assert.equal(maskText('a'.repeat(32)), '[masqué]');
+  assert.equal(maskText('a'.repeat(31)), 'a'.repeat(31));
+  assert.equal(maskText('Ventes T3 2026-10-09'), 'Ventes T3 2026-10-09');
+});
+
+test('maskTour : masque value, note, title, texte de clic et libellé sans modifier l\'entrée', () => {
+  const { journal, files } = fakeTour();
+  const tour = parseTour(journal, files);
+  tour.events[1].value = 'ada@acme-corp.fr';
+  tour.events[8].note = 'jeton ghp_abcdefghijklmnopqrstuvwxyz0123456789';
+  tour.events[0].title = 'Compte 4111 1111 1111 1111';
+  tour.events[3].target.text = 'ada@acme-corp.fr';
+  tour.events[6].field.label = 'ada@acme-corp.fr';
+  const masked = maskTour(tour);
+  assert.equal(masked.events[1].value, '[masqué]');
+  assert.equal(masked.events[8].note, 'jeton [masqué]');
+  assert.equal(masked.events[0].title, 'Compte [masqué]');
+  assert.equal(masked.events[3].target.text, '[masqué]');
+  assert.equal(masked.events[6].field.label, '[masqué]');
+  assert.equal(tour.events[1].value, 'ada@acme-corp.fr');
+  assert.equal(masked.events[2].masked, true);
 });
