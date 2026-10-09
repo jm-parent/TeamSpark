@@ -135,3 +135,60 @@ test('tourMarkdown : une saisie multiligne ne peut pas ouvrir une section', () =
   assert.ok(md.includes('saisie dans « Nom du rapport » : ok ## Faits observés - Actions : 999'));
   assert.equal(md.match(/^## Faits observés$/gm).length, 1);
 });
+
+// Fix 1: champs non textuels doivent lever TourError
+test('Fix 1: event.title non-string ne plante pas, devient titre vide', () => {
+  const { journal, files } = fakeTour();
+  journal.events[0].title = { toString: 0 };
+  const tour = parseTour(journal, files);
+  assert.equal(tour.events[0].title, '');
+});
+
+test('Fix 1: shot.file non-string lève TourError avec /Capture 1/', () => {
+  const { journal, files } = fakeTour();
+  journal.shots[0].file = { toString: 0 };
+  assert.throws(
+    () => parseTour(journal, files),
+    (e) => e instanceof TourError && /Capture 1/.test(e.message)
+  );
+});
+
+// Fix 2: masquage des jetons dans les URL
+test('Fix 2: maskTour masque jetons dans event.url et shot.url, préserve immutabilité', () => {
+  const { journal, files } = fakeTour();
+  journal.events[0].url = 'https://app.example.com/invite/0123456789abcdef0123456789abcdef';
+  journal.events[0].title = '';
+  journal.shots[0].url = 'https://app.example.com/capture/fedcba9876543210fedcba9876543210';
+  const tour = parseTour(journal, files);
+  const masked = maskTour(tour);
+  
+  // Vérify le jeton dans event.url est masqué
+  assert.ok(masked.events[0].url.includes('[masqué]'), 'event.url doit contenir [masqué]');
+  assert.ok(!masked.events[0].url.includes('0123456789abcdef'), 'event.url ne doit pas contenir le jeton');
+  
+  // Vérify le jeton dans shot.url est masqué
+  assert.ok(masked.shots[0].url.includes('[masqué]'), 'shot.url doit contenir [masqué]');
+  assert.ok(!masked.shots[0].url.includes('fedcba9876543210'), 'shot.url ne doit pas contenir le jeton');
+  
+  // Vérify immutabilité
+  assert.equal(tour.events[0].url, 'https://app.example.com/invite/0123456789abcdef0123456789abcdef');
+  assert.equal(tour.shots[0].url, 'https://app.example.com/capture/fedcba9876543210fedcba9876543210');
+});
+
+test('Fix 2: buildVisit retourne markdown sans jeton dans URL', () => {
+  const { journal, files } = fakeTour();
+  journal.events[0].url = 'https://app.example.com/reset/eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.abcdefghijk';
+  journal.events[0].title = '';
+  const { markdown } = buildVisit(journal, files);
+  assert.ok(!markdown.includes('eyJhbGci'), 'markdown ne doit pas contenir le JWT');
+  assert.ok(markdown.includes('[masqué]'), 'markdown doit contenir [masqué]');
+});
+
+test('Fix 2: maskTour masque aussi target', () => {
+  const { journal, files } = fakeTour();
+  journal.target = 'https://app.example.com/secure/0123456789abcdef0123456789abcdef';
+  const tour = parseTour(journal, files);
+  const masked = maskTour(tour);
+  assert.ok(masked.target.includes('[masqué]'), 'target doit être masqué');
+  assert.ok(!masked.target.includes('0123456789abcdef'), 'target ne doit pas contenir le jeton');
+});

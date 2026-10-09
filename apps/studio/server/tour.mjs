@@ -5,7 +5,7 @@ export const TOUR_LIMITS = { durationMs: 30 * 60_000, events: 5_000, shots: 60, 
 export class TourError extends Error {}
 
 const EVENT_TYPES = ['navigate', 'click', 'input', 'submit', 'scroll', 'mark'];
-const clip = (v, max) => String(v ?? '').trim().slice(0, max);
+const clip = (v, max) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').trim().slice(0, max);
 
 // Origine + chemin seulement : paramètres, fragments et identifiants d'URL portent souvent des jetons.
 function httpUrl(v, at) {
@@ -71,7 +71,7 @@ export function parseTour(journal, files = {}) {
     const id = clip(s?.id, 20);
     if (!/^[\w-]+$/.test(id) || ids.has(id)) throw new TourError(`${at} : identifiant invalide ou en double.`);
     ids.add(id);
-    const buf = Object.hasOwn(files, s.file) ? files[s.file] : undefined;
+    const buf = typeof s.file === 'string' && Object.hasOwn(files, s.file) ? files[s.file] : undefined;
     const ext = Buffer.isBuffer(buf) && buf.length <= TOUR_LIMITS.shotBytes && sniff(buf, ['png', 'jpg']);
     if (!ext) throw new TourError(`${at} : PNG ou JPEG de 2 Mo maximum.`);
     if (!validTime(s.t)) throw new TourError(`${at} : horodatage invalide.`);
@@ -106,13 +106,19 @@ export function maskText(s) {
 export function maskTour(tour) {
   return {
     ...tour,
+    target: maskText(tour.target),
     events: tour.events.map((e) => ({
       ...e,
+      ...(e.url !== undefined && { url: maskText(e.url) }),
       ...(e.value !== undefined && { value: maskText(e.value) }),
       ...(e.note !== undefined && { note: maskText(e.note) }),
       ...(e.title !== undefined && { title: maskText(e.title) }),
       ...(e.target && { target: { ...e.target, text: maskText(e.target.text) } }),
       ...(e.field && { field: { ...e.field, label: maskText(e.field.label) } }),
+    })),
+    shots: tour.shots.map((s) => ({
+      ...s,
+      url: maskText(s.url),
     })),
   };
 }
@@ -177,6 +183,7 @@ export function tourMarkdown(tour, { title = '', context = '', interpretation = 
   return lines.join('\n') + '\n';
 }
 
+// tour.shots[].buf : à écrire sur disque (${id}.${ext}) puis retirer avant toute sérialisation JSON.
 // Entrée unique pour la réception et la revue : valider, masquer, puis rendre.
 export function buildVisit(journal, files, opts) {
   const tour = maskTour(parseTour(journal, files));
