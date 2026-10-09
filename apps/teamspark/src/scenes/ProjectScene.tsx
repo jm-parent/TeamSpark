@@ -107,7 +107,11 @@ export default function ProjectScene({ project: p }: { project: Project }) {
       {p.link && (
         <div className="qr">
           <div className="qr-box">{qr && <img src={qr} alt="" />}</div>
-          <span>Scanner pour en savoir plus</span>
+          <div className="qr-text">
+            <strong>Scanner pour en savoir plus</strong>
+            <span>Découvrir la solution &amp; nous contacter</span>
+            <code>{p.title.toLowerCase().replace(/\s+/g, '-')}</code>
+          </div>
         </div>
       )}
       <div className="timer" style={{ animationDuration: `${p.duration}s` }} />

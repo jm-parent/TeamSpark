@@ -304,16 +304,40 @@ h2 {
   top: 740px;
   display: flex;
   align-items: center;
-  font-size: 26px;
-  color: var(--muted);
+  gap: 32px;
+  padding: 24px 40px 24px 24px;
+  border-radius: 28px;
+  border: 1px solid rgba(185, 180, 255, 0.22);
+  background: linear-gradient(135deg, rgba(0, 0, 90, 0.55), rgba(0, 0, 56, 0.85));
+  box-shadow: 0 16px 40px rgba(0, 0, 20, 0.5);
 }
 .qr-box {
+  flex: none;
   width: 170px;
   height: 170px;
-  margin-right: 24px;
-  border-radius: 16px;
+  border-radius: 22px;
   overflow: hidden;
   background: #fff;
+}
+.qr-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.qr-text strong {
+  font-size: 32px;
+  font-weight: 700;
+  color: #fff;
+}
+.qr-text span {
+  font-size: 24px;
+  color: var(--azur);
+}
+.qr-text code {
+  margin-top: 4px;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 24px;
+  color: var(--safran);
 }
 .qr-box img {
   display: block;
