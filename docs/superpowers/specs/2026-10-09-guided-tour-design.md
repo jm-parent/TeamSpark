@@ -88,16 +88,18 @@ La partie factuelle est générée de façon déterministe à partir du journal 
 
 ## Extension
 
-- **Permissions minimales** : accès à l'origine cible demandé au démarrage (pas `<all_urls>` à l'installation), `scripting`, `storage`, `tabs` limité à l'onglet enregistré. Pas d'accès aux cookies ni à `webRequest`.
-- **Appairage** : jeton conservé en mémoire de session uniquement ; liste fixe d'origines Studio autorisées.
-- **Capture** : script de contenu pour les événements, `captureVisibleTab` aux moments significatifs, dédoublonnage et plafond.
-- **Masquage local** : mots de passe, champs à autocomplétion sensible, paiement et motifs reconnus perdent leur valeur avant stockage. Les iframes d'une autre origine ne sont pas lues.
-- **Transparence** : bandeau visible pendant l'enregistrement, effacement des données après envoi ou abandon.
-- **Distribution** : package non listé ou déploiement par politique d'entreprise, version épinglée, version minimale vérifiée par l'API.
+- **Permissions minimales** : `scripting` et `storage` ; `host_permissions` limitées aux origines de Studio (fixées à la construction, variable `STUDIO_ORIGINS`) ; l'accès au site cible est demandé à l'exécution, par un clic de l'utilisateur, pour cette seule origine (`optional_host_permissions` http(s)). Ni `activeTab`, ni `<all_urls>`, ni `tabs`, ni cookies, ni `webRequest`.
+- **Appairage** : jeton et identifiant de session conservés dans `chrome.storage.session` seulement (inaccessible aux scripts de contenu) ; le script de contenu de Studio ne fait que relayer les messages.
+- **Fenêtre de contrôle** : petite fenêtre de l'extension ouverte par le service worker (sans état) et gardée ouverte pendant la visite ; elle porte l'état en mémoire. Étape 1 : consentement et demande d'accès au site, puis ouverture du site dans une nouvelle fenêtre. Étape 2 : partage de l'onglet. Ensuite : compteurs, repère, arrêt et envoi, annulation. C'est elle qui envoie le journal (page d'extension : l'origine de Studio dans `host_permissions` la dispense du CORS), jamais le script de contenu.
+- **Capture** : partage d'onglet (`getDisplayMedia`, une boîte de dialogue Chrome par visite) car `captureVisibleTab` exigerait `<all_urls>` ou `activeTab`, révoqué à chaque navigation SSO. Images JPEG (qualité 0,85 puis 0,6, 1,9 Mo au plus), dédoublonnées par miniature 16×16 en niveaux de gris, 60 au plus, 600 ms au moins entre deux captures, 900 ms après une navigation, un clic ou un envoi de formulaire.
+- **Événements** : script de contenu enregistré dynamiquement pour l'origine cible, exécuté seulement dans l'onglet ouvert par l'extension et entre le début du partage et l'arrêt ; iframes non lues ; une visite qui passe par une autre origine (SSO) n'y enregistre rien et reprend au retour. La valeur d'un champ est enregistrée à la sortie du champ.
+- **Masquage local** : mots de passe, champs fichier, autocomplétion sensible, champs dont le nom ou le libellé évoque un secret ou un paiement : `masked: true` et aucune valeur, avant tout stockage ou envoi.
+- **Transparence** : pas de bandeau dans la page visitée (la fenêtre de contrôle et la barre de partage de Chrome indiquent l'enregistrement, et rien n'apparaît sur les captures) ; script retiré à l'arrêt, à l'annulation et à la fermeture de la fenêtre ; données effacées après envoi ou abandon.
+- **Distribution** : `npm run extension:build` produit `apps/extension/dist`, chargeable en mode développeur ; package non référencé ou déploiement par politique d'entreprise, version minimale vérifiée par l'API : à décider avec l'équipe qui valide les extensions.
 
 ## Protocole page ↔ extension
 
-Messages `window.postMessage` sur la même fenêtre et la même origine, relayés par le script de contenu de l'extension (injecté sur les seules origines de Studio). L'envoi du journal part du service worker de l'extension (origine de Studio dans `host_permissions`), jamais du script de contenu, soumis au CORS de la page.
+Messages `window.postMessage` sur la même fenêtre et la même origine, relayés par le script de contenu de l'extension (injecté sur les seules origines de Studio). L'envoi du journal part de la fenêtre de contrôle de l'extension (page d'extension, origine de Studio dans `host_permissions`), jamais du script de contenu, soumis au CORS de la page.
 
 - Studio → extension : `{ source: 'teamspark-studio', type: 'ping' }`, `{ …, type: 'start', id, token, url }`, `{ …, type: 'cancel' }`.
 - Extension → Studio : `{ source: 'teamspark-ext', type: 'pong', version }` (en réponse à `ping`, et aussi spontanément au chargement du script de contenu : la page écoute `pong` en permanence), `'started'`, `'state'` (`recording`, `events`, `shots`), `'uploaded'`, `'error'` (`message`). L'extension doit répondre `'error'` si elle refuse un `start` (permission ou origine refusée), sinon la page attend jusqu'à l'expiration du jeton.
