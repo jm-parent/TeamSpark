@@ -3,7 +3,7 @@ import { addEvent, addShot, createJournal, finalize, isFull, normalizeEvent } fr
 
 // Une visite en cours : transforme les événements du script d'enregistrement en journal et en captures.
 export class RecordingSession {
-  constructor({ target, grabFrame, notify = () => {}, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout }) {
+  constructor({ target, grabFrame, notify = (_state) => {}, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout }) {
     this.grabFrame = grabFrame;
     this.notify = notify;
     this.now = now;
