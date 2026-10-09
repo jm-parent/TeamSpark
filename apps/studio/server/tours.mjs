@@ -1,7 +1,7 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { rmSync } from 'node:fs';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { httpUrl } from './tour.mjs';
+import { buildVisit, httpUrl } from './tour.mjs';
 
 export const TOUR_TTL = { tokenMs: 60 * 60_000, sessionMs: 24 * 3600_000, maxPerOwner: 3 };
 
@@ -22,7 +22,19 @@ export function createTourStore({ root, now = Date.now }) {
     sessions.delete(id);
     rmSync(join(root, id), { recursive: true, force: true });
   };
-  const view = (s) => ({ id: s.id, status: 'waiting', target: s.target, expiresAt: s.createdAt + TOUR_TTL.sessionMs });
+  const view = (s) => ({
+    id: s.id,
+    status: s.tour ? 'received' : 'waiting',
+    target: s.target,
+    expiresAt: s.createdAt + TOUR_TTL.sessionMs,
+    ...(s.tour && { tour: s.tour, markdown: s.markdown }),
+  });
+  // Jeton absent après usage ; le temps constant porte sur les empreintes, de même longueur.
+  const authorized = (id, token) => {
+    const s = sessions.get(id);
+    const ok = s && s.tokenHash && typeof token === 'string' && live(s) && now() - s.createdAt < TOUR_TTL.tokenMs && timingSafeEqual(s.tokenHash, sha(token));
+    return ok ? s : undefined;
+  };
 
   return {
     create(owner, url) {
@@ -33,6 +45,27 @@ export function createTourStore({ root, now = Date.now }) {
       const s = { id: randomUUID(), owner, target, createdAt: now(), tokenHash: sha(token) };
       sessions.set(s.id, s);
       return { id: s.id, token, target, tokenExpiresAt: s.createdAt + TOUR_TTL.tokenMs };
+    },
+
+    canReceive: (id, token) => Boolean(authorized(id, token)),
+
+    receive(id, token, journal, files) {
+      const s = authorized(id, token);
+      if (!s) throw new TourSessionError('Session de visite invalide ou expirée.', 401);
+      const { tour, markdown } = buildVisit(journal, files); // TourError : le jeton reste utilisable
+      const dir = join(root, id);
+      mkdirSync(dir, { recursive: true });
+      // ponytail: écritures synchrones (100 Mo au plus) ; passer à fs/promises si l'envoi bloque la boucle d'événements
+      s.tour = { ...tour, shots: tour.shots.map(({ buf, ...meta }) => (writeFileSync(join(dir, `${meta.id}.${meta.ext}`), buf), meta)) };
+      s.markdown = markdown;
+      delete s.tokenHash;
+      return view(s);
+    },
+
+    shotFile(id, owner, shotId) {
+      const s = sessions.get(id);
+      const shot = s && s.owner === owner && live(s) ? s.tour?.shots.find((x) => x.id === shotId) : undefined;
+      return shot && { path: join(root, id, `${shot.id}.${shot.ext}`), ext: shot.ext };
     },
 
     get(id, owner) {

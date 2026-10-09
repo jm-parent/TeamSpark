@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fakeTour } from './tour-fixture.mjs';
 import { TourError } from './tour.mjs';
 import { TOUR_TTL, TourSessionError, createTourStore } from './tours.mjs';
 
@@ -49,4 +50,73 @@ test('sweep : retire les sessions expirées et garde les autres', () => {
   store.sweep();
   assert.equal(store.get(old.id, 'u1'), undefined);
   assert.equal(store.get(fresh.id, 'u1')?.id, fresh.id);
+});
+
+const unauthorized = (e) => e instanceof TourSessionError && e.status === 401;
+
+test('receive : visite validée et masquée, captures écrites, jeton consommé', () => {
+  const { store, root } = setup();
+  const { id, token } = store.create('u1', URL_OK);
+  const { journal, files } = fakeTour();
+  journal.events[1].value = 'ada@acme-corp.fr';
+
+  const view = store.receive(id, token, journal, files);
+  assert.equal(view.status, 'received');
+  assert.ok(existsSync(join(root, id, 's04.png')));
+  assert.ok(existsSync(join(root, id, 's09.png')));
+
+  const got = store.get(id, 'u1');
+  assert.equal(got.status, 'received');
+  assert.match(got.markdown, /^# Visite : /);
+  assert.ok(!got.markdown.includes('acme-corp'));
+  assert.deepEqual(got.tour.shots.map((s) => [s.id, s.ext, 'buf' in s]), [['s04', 'png', false], ['s09', 'png', false]]);
+
+  assert.throws(() => store.receive(id, token, journal, files), unauthorized);
+  assert.equal(store.canReceive(id, token), false);
+});
+
+test('receive : mauvais jeton, jeton d\'une autre session, session inconnue ou jeton expiré → 401', () => {
+  const { store, clock } = setup();
+  const a = store.create('u1', URL_OK);
+  const b = store.create('u1', URL_OK);
+  const { journal, files } = fakeTour();
+  assert.throws(() => store.receive(a.id, 'x'.repeat(43), journal, files), unauthorized);
+  assert.throws(() => store.receive(a.id, b.token, journal, files), unauthorized);
+  assert.throws(() => store.receive('inconnue', a.token, journal, files), unauthorized);
+  assert.equal(store.canReceive(a.id, undefined), false);
+  assert.equal(store.canReceive(a.id, a.token), true);
+  clock.t += TOUR_TTL.tokenMs;
+  assert.equal(store.canReceive(a.id, a.token), false);
+  assert.throws(() => store.receive(a.id, a.token, journal, files), unauthorized);
+});
+
+test('receive : journal invalide → TourError et jeton non consommé', () => {
+  const { store } = setup();
+  const { id, token } = store.create('u1', URL_OK);
+  const { journal, files } = fakeTour();
+  assert.throws(() => store.receive(id, token, { ...journal, version: 2 }, files), TourError);
+  assert.equal(store.get(id, 'u1').status, 'waiting');
+  assert.equal(store.receive(id, token, journal, files).status, 'received');
+});
+
+test('shotFile : seulement pour le propriétaire et une capture connue ; sweep et discard suppriment le dossier', () => {
+  const { store, root, clock } = setup();
+  const { id, token } = store.create('u1', URL_OK);
+  const { journal, files } = fakeTour();
+  assert.equal(store.shotFile(id, 'u1', 's04'), undefined);
+  store.receive(id, token, journal, files);
+  const f = store.shotFile(id, 'u1', 's04');
+  assert.deepEqual([f.ext, existsSync(f.path)], ['png', true]);
+  assert.equal(store.shotFile(id, 'u2', 's04'), undefined);
+  assert.equal(store.shotFile(id, 'u1', 'zzz'), undefined);
+  assert.equal(store.shotFile(id, 'u1', '../s04'), undefined);
+
+  clock.t += TOUR_TTL.sessionMs;
+  store.sweep();
+  assert.equal(existsSync(join(root, id)), false);
+
+  const again = store.create('u1', URL_OK);
+  store.receive(again.id, again.token, ...Object.values(fakeTour()));
+  store.discard(again.id, 'u1');
+  assert.equal(existsSync(join(root, again.id)), false);
 });
