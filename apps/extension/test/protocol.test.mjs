@@ -34,6 +34,8 @@ test('parseStudioMessage : tout le reste est refusé', () => {
     studio({ ...ok, id: 'a b' }),
     studio({ ...ok, id: 'x'.repeat(65) }),
     studio({ ...ok, url: 'ftp://x/y' }),
+    studio({ ...ok, url: ' https://app.example.com/' }),
+    studio({ ...ok, url: 'https://app.example.com/\n' }),
     studio({ ...ok, url: `https://a.example.com/${'x'.repeat(2000)}` }),
   ]) {
     assert.equal(parseStudioMessage(bad), undefined);

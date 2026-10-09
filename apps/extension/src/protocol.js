@@ -21,7 +21,7 @@ export function parseStudioMessage(data) {
       const { id, token, url } = data;
       if (typeof id !== 'string' || !/^[\w-]{1,64}$/.test(id)) return undefined;
       if (typeof token !== 'string' || !/^[\w-]{43}$/.test(token)) return undefined;
-      if (typeof url !== 'string' || url.length > MAX_URL || !isHttpUrl(url)) return undefined;
+      if (typeof url !== 'string' || url.length > MAX_URL || url.trim() !== url || !isHttpUrl(url)) return undefined;
       return { type: 'start', id, token, url };
     }
     default:

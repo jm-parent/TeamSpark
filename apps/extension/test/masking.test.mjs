@@ -13,12 +13,17 @@ test('champs sensibles : type, autocomplete, nom ou libellé', () => {
     { type: 'text', label: 'Code PIN' },
     { type: 'text', id: 'apiKey' },
     { type: 'text', name: 'iban' },
+    ...['Numéro de carte', 'Code de vérification', 'Clé API', 'Jeton', 'Cryptogramme', 'Mdp', 'Clé secrète', 'Jeton d’accès', 'Code confidentiel', 'RIB', 'Numéro de sécurité sociale', 'Code à usage unique', 'Contraseña'].map((label) => ({ type: 'text', label })),
+    ...['pin_code', 'pincode', 'PIN1', 'csc', 'cc-csc', 'securityCode', 'ccnum', 'cle_api', 'api.key', 'private_key', 'privateKey', 'auth_code', 'swift'].map((name) => ({ type: 'text', name })),
+    { type: 'text', label: 'Code', hint: 'Votre code de vérification' },
   ]) {
     assert.equal(isSensitiveField(field), true, JSON.stringify(field));
   }
-  for (const field of [{ type: 'text', name: 'email', label: 'Email' }, { type: 'text', label: 'Nom du rapport' }, { type: 'search', name: 'q' }, {}]) {
+  for (const field of [{ type: 'text', name: 'email', label: 'Email' }, { type: 'text', label: 'Nom du rapport' }, { type: 'text', label: 'Description' }, { type: 'text', label: 'Rechercher' }, { type: 'search', name: 'q' }, {}]) {
     assert.equal(isSensitiveField(field), false, JSON.stringify(field));
   }
+  assert.equal(isSensitiveField(null), false);
+  assert.equal(isSensitiveField(undefined), false);
 });
 
 test('recordedInput : valeur tronquée, jamais celle d\'un champ sensible', () => {

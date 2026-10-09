@@ -60,7 +60,7 @@ Spec : [docs/superpowers/specs/2026-10-09-guided-tour-design.md](../specs/2026-1
   - `pageMessage(m): object | undefined` : construit `{ source: 'teamspark-ext', type, … }` pour `pong` (`version` 20 caractères au plus), `started`, `state` (`recording`, `events`, `shots` entiers de 0 à 1 000 000, sinon 0), `uploaded`, `error` (`message` 300 caractères au plus) ; `undefined` pour tout autre type.
   - `originPattern(url): string` : `https://app.example.com/*` pour toute URL de cette origine ; lève si l'URL est invalide.
 - Produces (`masking.js`) :
-  - `isSensitiveField({ type, autocomplete, name, id, label }): boolean`.
+  - `isSensitiveField({ type, autocomplete, name, id, label, hint }): boolean`.
   - `recordedInput(field, value, max = 500): { masked: true } | { value: string }`.
 
 - [ ] **Step 1 : créer l'espace de travail**
@@ -1190,7 +1190,8 @@ function roleOf(el) {
 
 const nameOf = (el) => clean(el.getAttribute('aria-label') || el.innerText || el.value || el.getAttribute('title') || el.querySelector?.('img[alt]')?.getAttribute('alt') || '', 80);
 const labelOf = (el) => clean(el.labels?.[0]?.innerText || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.name || el.id || '', 200);
-const fieldInfo = (el) => ({ type: el.type ?? '', autocomplete: el.autocomplete ?? '', name: el.name ?? '', id: el.id ?? '', label: labelOf(el) });
+const hintOf = (el) => clean([...(el.labels ?? [])].map((l) => l.innerText).concat(el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.getAttribute('title')).join(' '), 400);
+const fieldInfo = (el) => ({ type: el.type ?? '', autocomplete: el.autocomplete ?? '', name: el.name ?? '', id: el.id ?? '', label: labelOf(el), hint: hintOf(el) });
 
 function valueOf(el) {
   if (el.type === 'checkbox' || el.type === 'radio') return el.checked ? 'coché' : 'décoché';
