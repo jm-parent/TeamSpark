@@ -41,6 +41,13 @@ test('vidéo locale : chemin résolu, extension et fichier validés', () => {
   assert.throws(() => loadProjects(bad), /\.mp4 ou \.webm/);
 });
 
+test('statut facultatif : lu, nettoyé, refusé si vide ou trop long', () => {
+  assert.equal(loadProjects(fixture({ 'a/project.md': '---\ntitle: A\n---\n' }))[0].status, undefined);
+  assert.equal(loadProjects(fixture({ 'a/project.md': '---\ntitle: A\nstatus: "  Recherche de dev "\n---\n' }))[0].status, 'Recherche de dev');
+  assert.throws(() => loadProjects(fixture({ 'a/project.md': `---\ntitle: A\nstatus: ${'x'.repeat(41)}\n---\n` })), /status/);
+  assert.throws(() => loadProjects(fixture({ 'a/project.md': '---\ntitle: A\nstatus: ""\n---\n' })), /status/);
+});
+
 test('la version change quand un média change', () => {
   const root = fixture({ 'a/project.md': '---\ntitle: A\nlogo: l.svg\n---\n', 'a/l.svg': '1' });
   const pub = mkdtempSync(join(tmpdir(), 'pub-'));

@@ -30,6 +30,13 @@ test('récap, champs omis et zip au format TeamSpark', () => {
   assert.deepEqual(Object.keys(zip).sort(), ['extras/share-copy.txt', 'mon-outil/logo.svg', 'mon-outil/project.md']);
 });
 
+test('le statut du formulaire est écrit dans project.md', () => {
+  const job = fixture('title: Mon outil');
+  const r = buildResult(job, 20, 'Recherche "dev"');
+  assert.match(r.projectMd, /^---\nstatus: "Recherche \\"dev\\""\ntitle: Mon outil/);
+  assert.doesNotMatch(buildResult(fixture('title: X'), 20).projectMd, /status/);
+});
+
 test('refuse un project.md qui cite un fichier absent ou un dossier manquant', () => {
   assert.throws(() => buildResult(fixture('title: X\nlogo: absent.svg'), 20), /introuvable/);
   assert.throws(() => buildResult(mkdtempSync(join(tmpdir(), 'studio-empty-')), 20), /_spotlight/);

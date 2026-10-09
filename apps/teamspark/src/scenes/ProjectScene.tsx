@@ -55,6 +55,7 @@ export default function ProjectScene({ project: p }: { project: Project }) {
     tl.from('.word', { yPercent: 115, duration: 0.9, stagger: 0.08, ease: 'power4.out' }, 0.6)
       .from('.frame, .frame-ring', { x: 140, opacity: 0, duration: 1, ease: 'power3.out' }, 0.5);
     if (p.logo) tl.from('.logo', { scale: 0.6, opacity: 0, duration: 0.7, ease: 'back.out(1.7)' }, 0.5);
+    if (p.status) tl.from('.status', { x: -80, opacity: 0, duration: 0.7, ease: 'power3.out' }, 0.3);
     if (p.description) tl.from('.desc', { y: 30, opacity: 0, duration: 0.8, ease: 'power2.out' }, 1.1);
     if (p.team.length) tl.from('.pill', { y: 20, opacity: 0, duration: 0.5, stagger: 0.1, ease: 'power2.out' }, 1.4);
     if (p.link) tl.from('.qr', { scale: 0.8, opacity: 0, duration: 0.6, ease: 'back.out(1.7)' }, 1.8);
@@ -73,6 +74,7 @@ export default function ProjectScene({ project: p }: { project: Project }) {
 
   return (
     <div className="scene project" ref={root}>
+      {p.status && <div className="status">{p.status}</div>}
       <div className="text">
         {p.logo && <img className="logo" src={p.logo} alt="" />}
         <h2 className="title" style={{ fontSize: titleSize(p.title) }}>

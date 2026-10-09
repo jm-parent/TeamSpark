@@ -6,7 +6,7 @@ export type LogoMode = 'ai' | 'upload' | 'none';
 export type Draft = {
   kind?: Kind;
   reached: string[];
-  fields: Record<'title' | 'description' | 'useCase' | 'audience' | 'features' | 'team' | 'link', string>;
+  fields: Record<'title' | 'description' | 'useCase' | 'audience' | 'features' | 'team' | 'link' | 'status', string>;
   logoMode: LogoMode;
   duration: number;
   toneChoice: string;
@@ -26,7 +26,7 @@ export type Draft = {
 
 export const EMPTY: Draft = {
   reached: [],
-  fields: { title: '', description: '', useCase: '', audience: '', features: '', team: '', link: '' },
+  fields: { title: '', description: '', useCase: '', audience: '', features: '', team: '', link: '', status: '' },
   logoMode: 'ai',
   duration: 20,
   toneChoice: '',

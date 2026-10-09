@@ -8,6 +8,7 @@ export type Project = {
   video?: string;
   youtube?: string;
   link?: string;
+  status?: string;
   duration: number;
 };
 

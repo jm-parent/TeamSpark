@@ -28,6 +28,12 @@ test('contenu souhaité facultatif, nettoyé et limité à 1000 caractères', ()
   assert.equal(parseBrief({ ...base, focus: 'x'.repeat(2001) }, [], undefined).brief.focus.length, 2000);
 });
 
+test('statut facultatif, nettoyé et limité à 40 caractères', () => {
+  assert.equal(parseBrief(base, [], undefined).brief.status, '');
+  assert.equal(parseBrief({ ...base, status: '  Recherche de dev ' }, [], undefined).brief.status, 'Recherche de dev');
+  assert.equal(parseBrief({ ...base, status: 'x'.repeat(41) }, [], undefined).brief.status.length, 40);
+});
+
 test('fichiers : le contenu prime sur le type déclaré', () => {
   assert.throws(() => parseBrief(base, [{ buf: Buffer.from('<html>') }], undefined), /Capture 1/);
   assert.throws(() => parseBrief({ ...base, logoMode: 'upload' }, [], undefined), /Logo|logo/);

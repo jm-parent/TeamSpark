@@ -221,7 +221,7 @@ function start(job) {
       if (job.kind === 'analyze') job.analysis = readAnalysis(jobDir(job.id));
       else {
         setStep(job, 'package');
-        job.result = buildResult(jobDir(job.id), job.brief.duration);
+        job.result = buildResult(jobDir(job.id), job.brief.duration, job.brief.status);
       }
       job.steps.forEach((s) => (s.state = 'done'));
       job.status = 'done';

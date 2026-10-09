@@ -63,6 +63,7 @@ export function parseBrief(fields, screens, logo) {
       features: text(fields.features, 3000),
       team,
       link,
+      status: text(fields.status, 40),
       duration,
       logoMode,
       tone: text(fields.tone, 500),

@@ -28,7 +28,7 @@ const parseHash = () => {
 let nextId = 0;
 
 type SavedInput = {
-  brief: Omit<Draft['fields'], 'team'> & { team: string[]; duration: number; logoMode: LogoMode; tone: string; focus?: string; model?: string };
+  brief: Omit<Draft['fields'], 'team' | 'status'> & { team: string[]; status?: string; duration: number; logoMode: LogoMode; tone: string; focus?: string; model?: string };
   shots: { file: string; caption: string }[];
   logo?: string;
   repoContext: string;
@@ -82,7 +82,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
         ...EMPTY,
         kind,
         reached: stepsFor(kind).map((s) => s.id),
-        fields: { title: b.title, description: b.description, useCase: b.useCase, audience: b.audience, features: b.features, team: b.team.join(', '), link: b.link },
+        fields: { title: b.title, description: b.description, useCase: b.useCase, audience: b.audience, features: b.features, team: b.team.join(', '), link: b.link, status: b.status ?? '' },
         logoMode: b.logoMode,
         duration: b.duration,
         toneChoice: preset ? b.tone : b.tone ? 'custom' : '',
@@ -216,6 +216,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
     ['Fonctionnalités', draft.fields.features],
     ['Équipe', draft.fields.team],
     ['Lien', draft.fields.link],
+    ['Statut', draft.fields.status],
   ] as const;
 
   async function improve() {
@@ -375,6 +376,15 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
               <input {...field('link')} type="url" placeholder="https://…" />
             </label>
           </div>
+          <label>
+            <span>Bandeau de statut <small>(affiché sur l’écran TeamSpark, 40 caractères max)</small></span>
+            <input {...field('status')} list="status-suggestions" maxLength={40} placeholder="Ex: Recherche de dev, Projet en cours" />
+            <datalist id="status-suggestions">
+              <option value="Projet en cours" />
+              <option value="Recherche de dev" />
+              <option value="Projet terminé" />
+            </datalist>
+          </label>
         </fieldset>
         </>
       )}

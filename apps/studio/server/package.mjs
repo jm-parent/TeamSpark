@@ -18,12 +18,18 @@ const kindOf = (name) =>
   name === 'project.md' ? 'md' : /^logo\./.test(name) ? 'logo' : /\.(mp4|webm)$/i.test(name) ? 'video' : 'image';
 
 // Contrôle le dossier produit par spark-gen (comme le fera TeamSpark) et prépare le récap + le zip.
-export function buildResult(jobDir, requestedDuration) {
+export function buildResult(jobDir, requestedDuration, status = '') {
   const root = join(jobDir, '_spotlight');
   const slugs = existsSync(root) ? readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory()) : [];
   if (slugs.length !== 1) throw new Error("spark-gen n'a pas produit de dossier _spotlight/<slug>/.");
   const slug = slugs[0].name;
   const dir = join(root, slug);
+
+  // Le statut vient du formulaire, pas du modèle : on l'écrit nous-mêmes dans le front matter.
+  if (status) {
+    const md = join(dir, 'project.md');
+    writeFileSync(md, readFileSync(md, 'utf8').replace(/^---\r?\n/, (open) => `${open}status: ${JSON.stringify(status)}\n`));
+  }
 
   const [project] = loadProjects(root); // lève si project.md est invalide ou cite un fichier absent
 

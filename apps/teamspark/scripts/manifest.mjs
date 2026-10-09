@@ -6,6 +6,7 @@ import matter from 'gray-matter';
 
 const YOUTUBE_ID = /^[\w-]{11}$/;
 const DEFAULT_DURATION = 15;
+export const STATUS_MAX = 40;
 
 function parseProject(dir, slug) {
   const errors = [];
@@ -33,6 +34,8 @@ function parseProject(dir, slug) {
   if (d.video != null && !/\.(mp4|webm)$/i.test(String(d.video))) errors.push('video doit être un fichier .mp4 ou .webm');
   if (d.youtube != null && !YOUTUBE_ID.test(String(d.youtube))) errors.push('youtube doit être un ID de 11 caractères, pas une URL');
   if (d.link != null && !/^https?:\/\//.test(String(d.link))) errors.push('link doit commencer par http(s)://');
+  if (d.status != null && (typeof d.status !== 'string' || !d.status.trim() || d.status.length > STATUS_MAX))
+    errors.push(`status doit être un texte de ${STATUS_MAX} caractères max`);
 
   const project = {
     slug,
@@ -44,6 +47,7 @@ function parseProject(dir, slug) {
     video: media(d.video),
     youtube: d.youtube ? String(d.youtube) : undefined,
     link: d.link ? String(d.link) : undefined,
+    status: typeof d.status === 'string' ? d.status.trim() || undefined : undefined,
     duration,
   };
   if (errors.length) throw new Error(`${slug}: ${errors.join(' ; ')}`);
