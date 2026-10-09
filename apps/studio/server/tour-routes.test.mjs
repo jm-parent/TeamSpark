@@ -63,6 +63,11 @@ test('création : URL invalide refusée avec un message français', async () => 
   assert.match((await res.json()).error, /http\(s\)/);
 });
 
+test('création : un corps JSON null est refusé avec 400', async () => {
+  const res = await makeApp().request('/api/tours', json(null));
+  assert.equal(res.status, 400);
+});
+
 test('envoi : sans jeton, mauvais jeton ou session inconnue → 401, jeton non consommé', async () => {
   const app = makeApp();
   const { id, token } = await create(app);

@@ -17,7 +17,9 @@ const sha = (s) => createHash('sha256').update(s).digest();
 // Sessions en mémoire, comme les jobs du runner : un redémarrage du serveur les perd.
 export function createTourStore({ root, now = Date.now }) {
   const sessions = new Map();
-  const live = (s) => now() - s.createdAt < TOUR_TTL.sessionMs;
+  // Les sessions sont perdues au redémarrage ; leurs dossiers deviennent orphelins.
+  rmSync(root, { recursive: true, force: true });
+  const live = (s) => now() - s.createdAt < (s.tour ? TOUR_TTL.sessionMs : TOUR_TTL.tokenMs);
   const drop = (id) => {
     sessions.delete(id);
     rmSync(join(root, id), { recursive: true, force: true });
@@ -26,7 +28,7 @@ export function createTourStore({ root, now = Date.now }) {
     id: s.id,
     status: s.tour ? 'received' : 'waiting',
     target: s.target,
-    expiresAt: s.createdAt + TOUR_TTL.sessionMs,
+    expiresAt: s.createdAt + (s.tour ? TOUR_TTL.sessionMs : TOUR_TTL.tokenMs),
     ...(s.tour && { tour: s.tour, markdown: s.markdown }),
   });
   // Jeton absent après usage ; le temps constant porte sur les empreintes, de même longueur.

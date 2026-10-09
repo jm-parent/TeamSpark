@@ -17,7 +17,7 @@ const fail = (c, e) => {
 export function mountTourRoutes(app, store) {
   // Compte connecté : la garde /api/* de mountAuth fournit c.get('user').
   app.post('/api/tours', limit(4_000), async (c) => {
-    const { url } = await c.req.json().catch(() => ({}));
+    const { url } = (await c.req.json().catch(() => null)) ?? {};
     try {
       return c.json(store.create(c.get('user').id, url), 201);
     } catch (e) {
@@ -49,6 +49,7 @@ export function mountTourRoutes(app, store) {
     // Le jeton est vérifié avant de lire un corps qui peut peser 100 Mo.
     if (!token || !store.canReceive(id, token)) return c.json({ error: 'Session de visite invalide ou expirée.' }, 401);
 
+    // ponytail: canReceive ne verrouille pas le jeton ; N envois simultanés coûtent N × ~100 Mo (titulaire du jeton seulement), ajouter un indicateur « en cours » si besoin.
     const form = await c.req.parseBody({ all: true }).catch(() => undefined);
     const raw = form?.journal;
     if (typeof raw !== 'string' || raw.length > JOURNAL_MAX) return c.json({ error: 'Journal manquant ou trop volumineux (2 Mo maximum).' }, 400);

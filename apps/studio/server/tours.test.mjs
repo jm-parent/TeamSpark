@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -15,6 +15,17 @@ const setup = () => {
 };
 const URL_OK = 'https://app.example.com';
 
+test('createTourStore : supprime les captures orphelines au démarrage', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tours-'));
+  const orphan = join(root, 'orpheline');
+  mkdirSync(orphan);
+  writeFileSync(join(orphan, 'capture.png'), 'capture');
+
+  createTourStore({ root });
+
+  assert.equal(existsSync(orphan), false);
+});
+
 test('create : session liée au compte, jeton opaque, URL réduite et http(s) obligatoire', () => {
   const { store } = setup();
   const t = store.create('u1', 'https://app.example.com/x?y=1');
@@ -22,7 +33,7 @@ test('create : session liée au compte, jeton opaque, URL réduite et http(s) ob
   assert.equal(t.target, 'https://app.example.com/x');
   assert.equal(t.tokenExpiresAt, START + TOUR_TTL.tokenMs);
   assert.throws(() => store.create('u1', 'ftp://x'), TourError);
-  assert.deepEqual(store.get(t.id, 'u1'), { id: t.id, status: 'waiting', target: 'https://app.example.com/x', expiresAt: START + TOUR_TTL.sessionMs });
+  assert.deepEqual(store.get(t.id, 'u1'), { id: t.id, status: 'waiting', target: 'https://app.example.com/x', expiresAt: START + TOUR_TTL.tokenMs });
   assert.equal(store.get(t.id, 'u2'), undefined);
   assert.equal(store.get('inconnue', 'u1'), undefined);
 });
@@ -39,6 +50,17 @@ test('create : 3 sessions vivantes par compte au plus, libérées par discard ou
   clock.t += TOUR_TTL.sessionMs;
   assert.equal(store.get(ids[1], 'u1'), undefined);
   store.create('u1', URL_OK);
+});
+
+test('create : les sessions en attente expirées ne bloquent plus le compte', () => {
+  const { store, clock } = setup();
+  const ids = [1, 2, 3].map(() => store.create('u1', URL_OK).id);
+  clock.t += TOUR_TTL.tokenMs;
+
+  const next = store.create('u1', URL_OK);
+
+  assert.equal(store.get(ids[0], 'u1'), undefined);
+  assert.equal(store.get(next.id, 'u1')?.id, next.id);
 });
 
 test('sweep : retire les sessions expirées et garde les autres', () => {
@@ -73,6 +95,20 @@ test('receive : visite validée et masquée, captures écrites, jeton consommé'
 
   assert.throws(() => store.receive(id, token, journal, files), unauthorized);
   assert.equal(store.canReceive(id, token), false);
+});
+
+test('receive : une visite reçue reste disponible jusqu’à expiration de la session', () => {
+  const { store, clock } = setup();
+  const { id, token } = store.create('u1', URL_OK);
+  const { journal, files } = fakeTour();
+  store.receive(id, token, journal, files);
+
+  clock.t += TOUR_TTL.tokenMs;
+  assert.equal(store.get(id, 'u1')?.status, 'received');
+  clock.t = START + TOUR_TTL.sessionMs - 1;
+  assert.equal(store.get(id, 'u1')?.status, 'received');
+  clock.t += 1;
+  assert.equal(store.get(id, 'u1'), undefined);
 });
 
 test('receive : mauvais jeton, jeton d\'une autre session, session inconnue ou jeton expiré → 401', () => {
