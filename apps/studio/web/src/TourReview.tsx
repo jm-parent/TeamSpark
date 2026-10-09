@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import BlurPicker from './BlurPicker';
 import { blurImage } from './blurImage';
 import type { Draft } from './draft';
@@ -39,6 +39,15 @@ export default function TourReview({ draft, update, analysis, onShots }: Props) 
   const [preview, setPreview] = useState('');
   const [error, setError] = useState('');
   const [validating, setValidating] = useState(false);
+  const version = useRef(0);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!draft.tourId) {
@@ -66,7 +75,7 @@ export default function TourReview({ draft, update, analysis, onShots }: Props) 
     const timer = setTimeout(() => {
       fetchTourMarkdown(view.id, reviewRequest(edits, meta)).then(
         (md) => live && setPreview(md),
-        () => {},
+        () => live && setPreview(''),
       );
     }, 400);
     return () => {
@@ -77,6 +86,7 @@ export default function TourReview({ draft, update, analysis, onShots }: Props) 
 
   // Toute modification après une validation oblige à valider de nouveau.
   const touch = () => {
+    version.current++;
     if (draft.tourReviewed) update({ tourReviewed: false });
   };
   const editSteps = (fn: (e: Edits) => Edits) => (touch(), setEdits((e) => e && fn(e)));
@@ -85,6 +95,7 @@ export default function TourReview({ draft, update, analysis, onShots }: Props) 
 
   async function validate() {
     if (!view || !edits || !shots) return;
+    const v = version.current;
     setValidating(true);
     setError('');
     try {
@@ -92,12 +103,17 @@ export default function TourReview({ draft, update, analysis, onShots }: Props) 
       const files = await Promise.all(
         selected(shots).map(async (s) => ({ file: await blurImage(await fetchTourShot(view.id, s.id), s.blurs), caption: s.caption })),
       );
+      if (!mounted.current) return;
+      if (version.current !== v) {
+        setError('Des modifications ont été faites pendant la validation : validez de nouveau.');
+        return;
+      }
       update({ repoContext: markdown, tourReviewed: true });
       onShots(files);
     } catch (err) {
-      setError((err as Error).message);
+      if (mounted.current) setError((err as Error).message);
     } finally {
-      setValidating(false);
+      if (mounted.current) setValidating(false);
     }
   }
 
