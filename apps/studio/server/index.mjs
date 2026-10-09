@@ -10,6 +10,7 @@ import { streamSSE } from 'hono/streaming';
 import { mountAuth } from './auth.mjs';
 import { LIMITS, parseBrief, writeWorkspace } from './brief.mjs';
 import { DECK_LIMITS, DECK_STEPS, DeckError, extractDeck, prepareDeck } from './deck.mjs';
+import { buildExtensionZip } from './extension.mjs';
 import { RepoError, describeRepo, downloadRepo, fetchRepo } from './repo.mjs';
 import { improveFocus } from './improve.mjs';
 import { listModels } from './models.mjs';
@@ -35,6 +36,14 @@ const app = new Hono();
 mountAuth(app);
 
 app.get('/api/me', (c) => c.json({ login: c.get('user').login }));
+app.get('/api/extension.zip', (c) => {
+  try {
+    const origin = new URL(process.env.PUBLIC_URL || c.req.url).origin;
+    return c.body(buildExtensionZip(origin), 200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="teamspark-extension.zip"' });
+  } catch (e) {
+    return c.json({ error: e.message }, 503);
+  }
+});
 const tours = createTourStore({ root: jobDir('tours') });
 mountTourRoutes(app, tours, {
   // Même mécanique que /api/analyze-deck : un job « analyze » dont prepare() écrit visite.md et copie les captures.

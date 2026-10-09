@@ -175,6 +175,17 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots,
             ? `Extension TeamSpark détectée (version ${version}).`
             : 'Extension TeamSpark introuvable : installez-la, puis rechargez cette page.'}
       </p>
+      {version === undefined && (
+        <div className="hint">
+          <a className="btn ghost" href="/api/extension.zip" download>Télécharger l’extension</a>
+          <ol>
+            <li>Dézippez le fichier téléchargé.</li>
+            <li>Ouvrez <code>chrome://extensions</code> (ou <code>edge://extensions</code>) et activez le mode développeur.</li>
+            <li>Cliquez sur « Charger l’extension non empaquetée » et choisissez le dossier <code>teamspark-extension</code>.</li>
+            <li>Rechargez cette page.</li>
+          </ol>
+        </div>
+      )}
       <p className="hint">
         Vous vous connectez et naviguez vous-même. Le parcours (pages, clics, saisies hors champs sensibles) et des captures d’écran sont envoyés à Studio puis aux modèles GitHub Copilot pour l’analyse : utilisez des données de démonstration.
       </p>

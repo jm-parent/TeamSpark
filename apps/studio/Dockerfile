@@ -23,8 +23,9 @@ RUN npm ci
 
 COPY apps/teamspark/scripts apps/teamspark/scripts
 COPY apps/studio apps/studio
+COPY apps/extension apps/extension
 ARG GIT_SHA=dev
-RUN npm run studio:build
+RUN npm run studio:build && npm run extension:build
 
 # Les jobs tournent sous un utilisateur sans droits ; HOME porte les skills et le cache Chrome.
 RUN useradd --create-home --uid 10001 studio && mkdir -p /data/jobs && chown -R studio /data

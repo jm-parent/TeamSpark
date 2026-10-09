@@ -31,6 +31,8 @@ Sous PowerShell : `$env:STUDIO_ORIGINS='https://studio.exemple.com'` puis `npm r
 
 Pour la charger : Chrome ou Edge → `chrome://extensions` → mode développeur → « Charger l’extension non empaquetée » → dossier `apps/extension/dist`. Après une modification, reconstruire puis recharger l’extension.
 
+À l’étape « Visite guidée », quand l’extension est introuvable, Studio propose un bouton « Télécharger l’extension » (`GET /api/extension.zip`). Le zip contient le dernier build et un manifeste réécrit pour l’origine de ce Studio (`PUBLIC_URL`, sinon l’origine de la requête) ; l’image Docker construit l’extension, et en local il faut d’abord lancer `npm run extension:build`.
+
 ## Applications
 
 - `apps/teamspark` — portail d’affichage React/Vite. Son manifeste est généré à partir de `apps/teamspark/projects/`.
