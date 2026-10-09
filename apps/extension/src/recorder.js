@@ -28,7 +28,14 @@ function roleOf(el) {
   }
 }
 
-const nameOf = (el) => clean(el.getAttribute('aria-label') || el.innerText || el.value || el.getAttribute('title') || el.querySelector?.('img[alt]')?.getAttribute('alt') || '', 80);
+// Hors éléments cliquables on n'utilise que aria-label/title ; un champ n'expose jamais sa valeur (sauf bouton de formulaire).
+function nameOf(el, clickable) {
+  const label = el.getAttribute('aria-label') || el.getAttribute('title') || '';
+  if (!clickable) return clean(label, 80);
+  const isInput = el.tagName === 'INPUT';
+  const own = isInput ? (['submit', 'button', 'reset'].includes(el.type) ? el.value : '') : el.innerText;
+  return clean(el.getAttribute('aria-label') || own || el.getAttribute('title') || el.querySelector?.('img[alt]')?.getAttribute('alt') || '', 80);
+}
 const labelOf = (el) => clean(el.labels?.[0]?.innerText || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.name || el.id || '', 200);
 const hintOf = (el) => clean([...(el.labels ?? [])].map((l) => l.innerText).concat(el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.getAttribute('title')).join(' '), 400);
 const fieldInfo = (el) => ({ type: el.type ?? '', autocomplete: el.autocomplete ?? '', name: el.name ?? '', id: el.id ?? '', label: labelOf(el), hint: hintOf(el) });
@@ -41,23 +48,26 @@ function valueOf(el) {
 
 const CLICKABLE = 'a,button,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=switch],input[type=submit],input[type=button],input[type=checkbox],input[type=radio],label';
 const TYPING = 'input:not([type=submit]):not([type=button]):not([type=checkbox]):not([type=radio]):not([type=reset]),textarea,select';
+const EDITABLE = '[contenteditable=""],[contenteditable=true],[role=textbox],[role=searchbox],[role=combobox]';
 
 function onClick(e) {
-  if (!active || !(e.target instanceof Element) || e.target.matches(TYPING)) return;
-  const el = e.target.closest(CLICKABLE) ?? e.target;
-  send({ type: 'click', target: { role: roleOf(el), text: nameOf(el) }, url: location.href });
+  if (!e.isTrusted || !active || !(e.target instanceof Element) || e.target.matches(TYPING)) return;
+  const clickable = e.target.closest(CLICKABLE);
+  const el = clickable ?? e.target;
+  const editable = e.target.isContentEditable || !!e.target.closest(EDITABLE);
+  send({ type: 'click', target: { role: roleOf(el), text: editable ? '' : nameOf(el, !!clickable) }, url: location.href });
 }
 
 // La valeur finale d'un champ est enregistrée à `change` (sortie du champ), pas à chaque frappe ; les champs sensibles n'envoient jamais leur valeur.
 function onChange(e) {
   const el = e.target;
-  if (!active || !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) return;
+  if (!e.isTrusted || !active || !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) return;
   const field = fieldInfo(el);
   send({ type: 'input', field: { label: field.label, kind: field.type || el.tagName.toLowerCase() }, ...recordedInput(field, valueOf(el)) });
 }
 
-function onSubmit() {
-  if (active) send({ type: 'submit' });
+function onSubmit(e) {
+  if (e.isTrusted && active) send({ type: 'submit' });
 }
 
 function onScroll() {
@@ -73,6 +83,7 @@ function reportNavigation() {
 }
 
 function begin() {
+  if (active) return;
   active = true;
   reportNavigation();
 }
@@ -88,6 +99,7 @@ setInterval(() => {
 
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg?.type === 'rec:start') begin();
+  else if (msg?.type === 'rec:stop') active = false;
 });
 
 chrome.runtime

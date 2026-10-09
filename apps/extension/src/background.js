@@ -45,7 +45,10 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
 
 chrome.windows.onRemoved.addListener(async (windowId) => {
   const { controllerWindowId } = await chrome.storage.session.get('controllerWindowId');
-  if (windowId === controllerWindowId) await cleanup();
+  if (windowId !== controllerWindowId) return;
+  const pending = /** @type {{ studioTabId: number } | undefined} */ ((await chrome.storage.session.get('pending')).pending);
+  if (pending) await toStudio(pending.studioTabId, { type: 'error', message: 'La fenêtre TeamSpark a été fermée : la visite est annulée.' });
+  await cleanup();
 });
 
 chrome.runtime.onStartup.addListener(cleanup);

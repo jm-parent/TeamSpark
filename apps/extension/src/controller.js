@@ -21,6 +21,9 @@ let lastReport = 0;
 
 const toStudio = (message) => (pending ? chrome.tabs.sendMessage(pending.studioTabId, { type: 'to-page', message }).catch(() => {}) : undefined);
 const unregister = () => chrome.scripting.unregisterContentScripts({ ids: [RECORDER_ID] }).catch(() => {});
+const stopRecorder = () => {
+  if (targetTabId !== undefined) chrome.tabs.sendMessage(targetTabId, { type: 'rec:stop' }).catch(() => {});
+};
 
 function show(status, buttons = [], error = '') {
   $('status').textContent = status;
@@ -31,15 +34,24 @@ function show(status, buttons = [], error = '') {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = label;
-      b.addEventListener('click', () => void handler());
+      b.addEventListener('click', () => {
+        b.disabled = true;
+        Promise.resolve(handler())
+          .finally(() => {
+            if (b.isConnected) b.disabled = false;
+          })
+          .catch(() => {});
+      });
       return b;
     }),
   );
 }
 
-function fail(message) {
+const messageOf = (err, fallback) => (err instanceof Error && err.message ? err.message : fallback);
+
+function fail(message, retry) {
   void toStudio({ type: 'error', message });
-  show('La visite ne peut pas continuer.', [['Fermer', () => window.close()]], message);
+  show('La visite ne peut pas continuer.', [...(retry ? [['Réessayer', retry]] : []), ['Fermer', () => window.close()]], message);
 }
 
 async function boot() {
@@ -53,12 +65,16 @@ async function boot() {
 }
 
 async function authorize() {
-  const pattern = originPattern(pending.url);
-  if (!(await chrome.permissions.request({ origins: [pattern] }))) return fail('Accès au site refusé : la visite ne peut pas être enregistrée.');
-  await unregister();
-  await chrome.scripting.registerContentScripts([{ id: RECORDER_ID, matches: [pattern], js: ['recorder.js'], runAt: 'document_start', persistAcrossSessions: false }]);
-  const win = await chrome.windows.create({ url: pending.url, type: 'normal', focused: true });
-  targetTabId = win?.tabs?.[0]?.id ?? (await chrome.tabs.query({ windowId: win?.id }))[0]?.id;
+  try {
+    const pattern = originPattern(pending.url);
+    if (!(await chrome.permissions.request({ origins: [pattern] }))) return fail('Accès au site refusé : la visite ne peut pas être enregistrée.');
+    await unregister();
+    await chrome.scripting.registerContentScripts([{ id: RECORDER_ID, matches: [pattern], js: ['recorder.js'], runAt: 'document_start', persistAcrossSessions: false }]);
+    const win = await chrome.windows.create({ url: pending.url, type: 'normal', focused: true });
+    targetTabId = win?.tabs?.[0]?.id ?? (await chrome.tabs.query({ windowId: win?.id }))[0]?.id;
+  } catch (err) {
+    return fail(messageOf(err, 'Impossible d’ouvrir le site à enregistrer.'));
+  }
   show('Étape 2 sur 2 : revenez ici, cliquez sur « Partager l’onglet » puis choisissez l’onglet du site dans la liste « Onglet Chrome ». L’enregistrement démarre aussitôt ; gardez cette fenêtre ouverte.', [
     ['Partager l’onglet', share],
     ['Annuler', cancel],
@@ -98,16 +114,32 @@ function report(m) {
 }
 
 async function share() {
+  let s;
   try {
     const options = /** @type {any} */ ({ video: { displaySurface: 'browser' }, audio: false, selfBrowserSurface: 'exclude', surfaceSwitching: 'exclude' });
-    stream = await navigator.mediaDevices.getDisplayMedia(options);
+    s = await navigator.mediaDevices.getDisplayMedia(options);
   } catch {
-    return fail('Partage de l’onglet refusé : la visite ne peut pas être enregistrée.');
+    return fail('Partage de l’onglet refusé : la visite ne peut pas être enregistrée.', share);
   }
-  stream.getVideoTracks()[0].addEventListener('ended', () => void finish());
-  video.srcObject = stream;
-  await video.play();
-  session = new RecordingSession({ target: pending.url, grabFrame, notify: report });
+  const stop = () => s.getTracks().forEach((t) => t.stop());
+  const track = s.getVideoTracks()[0];
+  const surface = /** @type {any} */ (track.getSettings()).displaySurface;
+  if (surface && surface !== 'browser') {
+    stop();
+    return fail('Partagez un onglet du navigateur, pas une fenêtre ou l’écran entier.', share);
+  }
+  try {
+    stream = s;
+    video.srcObject = s;
+    await video.play();
+    session = new RecordingSession({ target: pending.url, grabFrame, notify: report });
+  } catch (err) {
+    stop();
+    stream = undefined;
+    session = undefined;
+    return fail(messageOf(err, 'Impossible de démarrer l’enregistrement.'), share);
+  }
+  track.addEventListener('ended', () => void finish());
   stopTimer = setTimeout(() => void finish(), LIMITS.durationMs - 30_000);
   void toStudio({ type: 'started' });
   if (targetTabId !== undefined) chrome.tabs.sendMessage(targetTabId, { type: 'rec:start' }).catch(() => {});
@@ -123,6 +155,7 @@ async function finish() {
   finished = true;
   clearTimeout(stopTimer);
   stream?.getTracks().forEach((t) => t.stop());
+  stopRecorder();
   await unregister();
   result = session.stop();
   if (!result.journal.events.length) return fail('Aucune action n’a été enregistrée : recommencez la visite.');
@@ -134,9 +167,11 @@ async function send() {
   try {
     await uploadVisit(pending.studioOrigin, pending.id, pending.token, result.journal, result.files);
   } catch (err) {
-    void toStudio({ type: 'error', message: err.message });
-    return show('L’envoi a échoué.', [['Réessayer l’envoi', send], ['Annuler', cancel]], err.message);
+    const message = err instanceof TypeError ? 'Envoi impossible : vérifiez votre connexion puis réessayez.' : err.message;
+    void toStudio({ type: 'error', message });
+    return show('L’envoi a échoué.', [['Réessayer l’envoi', send], ['Annuler', cancel]], message);
   }
+  void toStudio({ type: 'state', recording: false, events: result.journal.events.length, shots: result.journal.shots.length });
   void toStudio({ type: 'uploaded' });
   await chrome.storage.session.remove('pending');
   show('Visite envoyée à Studio. Cette fenêtre va se fermer.');
@@ -148,15 +183,17 @@ async function cancel() {
   clearTimeout(stopTimer);
   session?.stop();
   stream?.getTracks().forEach((t) => t.stop());
+  stopRecorder();
   await unregister();
   void toStudio({ type: 'error', message: 'Visite annulée depuis l’extension.' });
   window.close();
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (msg?.type === 'controller:cancel') void cancel();
-  else if (msg?.type === 'rec:hello') sendResponse({ record: !!session?.recording && sender.tab?.id === targetTabId });
-  else if (msg?.type === 'rec:event' && session && sender.tab?.id === targetTabId) session.onEvent(msg.event);
+  if (msg?.type === 'controller:cancel') {
+    if (!sender.tab && sender.id === chrome.runtime.id) void cancel();
+  } else if (msg?.type === 'rec:hello') sendResponse({ record: !!session?.recording && sender.tab?.id === targetTabId });
+  else if (msg?.type === 'rec:event' && session && sender.tab?.id === targetTabId && sender.frameId === 0) session.onEvent(msg.event);
 });
 
 void boot();
