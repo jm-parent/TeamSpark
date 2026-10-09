@@ -7,7 +7,7 @@ const icon = (paths: ReactNode) => (
   </svg>
 );
 
-export const FLOW_NAMES: Record<Kind, string> = { tech: 'TechFlow', general: 'GenFlow', deck: 'PPTFlow' };
+export const FLOW_NAMES: Record<Kind, string> = { tech: 'TechFlow', general: 'GenFlow', deck: 'PPTFlow', tour: 'ShowFlow' };
 
 const CARDS: { kind: Kind; logo: ReactNode; text: string; points: string[] }[] = [
   {
@@ -45,6 +45,17 @@ const CARDS: { kind: Kind; logo: ReactNode; text: string; points: string[] }[] =
     ),
     text: 'Vous avez déjà un support de présentation.',
     points: ['Import d’un fichier .pptx', 'Texte, notes et slides analysés par l’IA', 'Slides proposées pour la vidéo, ajustables'],
+  },
+  {
+    kind: 'tour',
+    logo: icon(
+      <>
+        <path d="M5 3l14 7-6 2-2 6z" />
+        <path d="m13 13 5 5" />
+      </>,
+    ),
+    text: 'Vous préférez montrer le produit en action.',
+    points: ['Vous vous connectez et naviguez normalement', 'Parcours et captures enregistrés par l’extension', 'Mots de passe et champs sensibles masqués'],
   },
 ];
 

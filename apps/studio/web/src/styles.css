@@ -793,7 +793,7 @@ pre {
 /* Parcours de saisie : choix du type, fil d'Ariane, navigation */
 .kind-cards {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 1rem;
 }
 .deck-recap {

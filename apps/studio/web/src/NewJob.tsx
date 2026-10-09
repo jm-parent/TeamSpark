@@ -7,6 +7,8 @@ import { examples, loadExampleImage, tonePresets } from './examples';
 import { CostEstimate, ModelPicker, minDurationFor, modelId, useModels } from './ModelPicker';
 import RepoStep from './RepoStep';
 import Stepper, { type StepDef } from './Stepper';
+import TourStep from './TourStep';
+import { discardTour } from './tourApi';
 
 type Shot = { id: number; file: File; caption: string; url: string };
 
@@ -18,10 +20,12 @@ const ALL_STEPS: StepDef[] = [
   { id: 'recap', label: 'Récapitulatif' },
 ];
 const DECK_STEP: StepDef = { id: 'deck', label: 'Présentation' };
-const stepsFor = (kind: Kind) => (kind === 'tech' ? ALL_STEPS : kind === 'deck' ? [DECK_STEP, ...ALL_STEPS.slice(1)] : ALL_STEPS.slice(1));
+const TOUR_STEP: StepDef = { id: 'tour', label: 'Visite' };
+const stepsFor = (kind: Kind) =>
+  kind === 'tech' ? ALL_STEPS : kind === 'deck' ? [DECK_STEP, ...ALL_STEPS.slice(1)] : kind === 'tour' ? [TOUR_STEP, ...ALL_STEPS.slice(1)] : ALL_STEPS.slice(1);
 const hashFor = (kind: Kind, i: number) => `#/new/${kind}/${i + 1}`;
 const parseHash = () => {
-  const m = location.hash.match(/^#\/new\/(tech|general|deck)\/(\d+)$/);
+  const m = location.hash.match(/^#\/new\/(tech|general|deck|tour)\/(\d+)$/);
   return m ? { kind: m[1] as Kind, n: Number(m[2]) } : undefined;
 };
 
@@ -128,6 +132,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
 
   const choose = (k: Kind) => {
     if (draft.kind && draft.kind !== k) {
+      if (draft.tourId) void discardTour(draft.tourId);
       clear();
       shots.forEach((s) => URL.revokeObjectURL(s.url));
       setShots([]);
@@ -174,6 +179,10 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
     });
 
   const applyShots = (next: Shot[]) => (setShots(next), update({ shotCount: next.length }));
+  const replaceShots = (items: { file: File; caption: string }[]) => {
+    shots.forEach((s) => URL.revokeObjectURL(s.url));
+    applyShots(items.map(({ file, caption }) => ({ id: nextId++, file, caption, url: URL.createObjectURL(file) })));
+  };
 
   async function applyExample(example: (typeof examples)[number]) {
     setLoadingExample(example.label);
@@ -204,6 +213,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   const problem = (id: string) => {
     if (id === 'repo' && (!draft.repoDone || repoBusy)) return repoBusy ? 'Import en cours…' : 'Importez d’abord le dépôt.';
     if (id === 'deck' && (!draft.deckDone || repoBusy)) return repoBusy ? 'Analyse en cours…' : 'Analysez d’abord la présentation.';
+    if (id === 'tour' && (!draft.tourDone || repoBusy)) return repoBusy ? 'Visite en cours…' : 'Faites d’abord une visite guidée.';
     if (id === 'essential' && ['title', 'description', 'useCase'].some((k) => !draft.fields[k as keyof Draft['fields']].trim())) return 'Titre, description et cas d’usage sont obligatoires.';
     if (id === 'media' && draft.logoMode === 'upload' && !logoFile) return 'Importez votre logo (ou choisissez un autre mode).';
   };
@@ -264,6 +274,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
       const r = await fetch('/api/jobs', { method: 'POST', body: data });
       const body = await r.json();
       if (!r.ok) throw new Error(body.error ?? 'Échec de l’envoi.');
+      if (draft.tourId) void discardTour(draft.tourId);
       clear();
       onStarted(body.id);
     } catch (err) {
@@ -317,10 +328,18 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
           fill={fill}
           hidden={step.id !== 'deck'}
           onBusy={setRepoBusy}
-          onSlides={(items) => {
-            shots.forEach((s) => URL.revokeObjectURL(s.url));
-            applyShots(items.map(({ file, caption }) => ({ id: nextId++, file, caption, url: URL.createObjectURL(file) })));
-          }}
+          onSlides={replaceShots}
+        />
+      )}
+
+      {kind === 'tour' && (
+        <TourStep
+          draft={draft}
+          update={update}
+          fill={fill}
+          hidden={step.id !== 'tour'}
+          onBusy={setRepoBusy}
+          onShots={replaceShots}
         />
       )}
 
@@ -532,6 +551,12 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
               <p className="recap-text">{draft.deckSlideCount} slides analysées</p>
             </RecapCard>
           )}
+          {kind === 'tour' && (
+            <RecapCard title="Visite" onEdit={() => go(stepIndex('tour'))}>
+              <p className="recap-text">{draft.tourTarget || '—'}</p>
+              <p className="hint">{draft.tourStepCount} étapes observées ; le parcours est transmis comme contexte de la génération.</p>
+            </RecapCard>
+          )}
           <RecapCard title="Initiative" onEdit={() => go(stepIndex('essential'))}>
             <p className="recap-name">{draft.fields.title || '—'}</p>
             <p className="recap-text">{draft.fields.description || '—'}</p>
@@ -565,7 +590,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
       {error && <p className="error" role="alert">{error}</p>}
       <div className="wizard-nav">
         <button type="button" className="btn ghost" disabled={idx === 0 || busy} onClick={() => go(idx - 1)}>Précédent</button>
-        <button className="btn" disabled={busy || ((step.id === 'repo' || step.id === 'deck') && repoBusy)}>{last ? (busy ? 'Envoi…' : 'Lancer la génération') : 'Suivant'}</button>
+        <button className="btn" disabled={busy || ((step.id === 'repo' || step.id === 'deck' || step.id === 'tour') && repoBusy)}>{last ? (busy ? 'Envoi…' : 'Lancer la génération') : 'Suivant'}</button>
       </div>
       {last && <p className="hint center">Génération motorisée par votre accès GitHub Copilot</p>}
     </form>

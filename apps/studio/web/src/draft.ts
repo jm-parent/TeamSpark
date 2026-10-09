@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export type Kind = 'tech' | 'general' | 'deck';
+export type Kind = 'tech' | 'general' | 'deck' | 'tour';
 export type LogoMode = 'ai' | 'upload' | 'none';
 
 export type Draft = {
