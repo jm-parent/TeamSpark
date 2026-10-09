@@ -15,6 +15,8 @@ import { improveFocus } from './improve.mjs';
 import { listModels } from './models.mjs';
 import { DEFAULT_TIER, ESTIMATE, tierFor } from './pricing.mjs';
 import { createJob, getJob, hasActiveJob, jobDir, newJobDir, publicView } from './runner.mjs';
+import { mountTourRoutes } from './tour-routes.mjs';
+import { createTourStore } from './tours.mjs';
 
 const WEB_DIST = fileURLToPath(new URL('../web/dist', import.meta.url));
 const MIME = {
@@ -32,6 +34,9 @@ const app = new Hono();
 mountAuth(app);
 
 app.get('/api/me', (c) => c.json({ login: c.get('user').login }));
+const tours = createTourStore({ root: jobDir('tours') });
+mountTourRoutes(app, tours);
+setInterval(() => tours.sweep(), 10 * 60_000).unref();
 
 app.get('/api/models', async (c) => {
   const user = c.get('user');

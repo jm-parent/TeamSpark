@@ -8,7 +8,7 @@ const EVENT_TYPES = ['navigate', 'click', 'input', 'submit', 'scroll', 'mark'];
 const clip = (v, max) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').trim().slice(0, max);
 
 // Origine + chemin seulement : paramètres, fragments et identifiants d'URL portent souvent des jetons.
-function httpUrl(v, at) {
+export function httpUrl(v, at) {
   let u;
   try {
     u = new URL(String(v));
