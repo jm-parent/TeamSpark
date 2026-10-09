@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildManifest, parseOrigins } from '../src/manifest.js';
 
@@ -14,7 +14,7 @@ mkdirSync(`${root}dist`, { recursive: true });
 // Scripts classiques (les scripts de contenu et le service worker n'acceptent pas les modules ES).
 await build({
   absWorkingDir: root,
-  entryPoints: ['src/relay.js', 'src/background.js'],
+  entryPoints: ['src/relay.js', 'src/background.js', 'src/recorder.js', 'src/controller.js'],
   outdir: 'dist',
   bundle: true,
   format: 'iife',
@@ -22,5 +22,6 @@ await build({
   logLevel: 'info',
 });
 
+copyFileSync(`${root}src/controller.html`, `${root}dist/controller.html`);
 writeFileSync(`${root}dist/manifest.json`, JSON.stringify(manifest, null, 2));
 console.log(`Extension construite dans apps/extension/dist (Studio : ${origins.join(', ')})`);

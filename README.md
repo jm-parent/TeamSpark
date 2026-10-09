@@ -16,6 +16,19 @@ Studio permet d’importer un dépôt GitHub ou Azure DevOps, ou de saisir un pr
 
 Un troisième parcours part d’une présentation PowerPoint : Studio convertit le `.pptx` en images (LibreOffice et poppler), l’IA lit le texte, les notes et les slides, préremplit la fiche et propose les slides à montrer ; la vidéo Brag est ensuite générée comme pour les autres parcours. Ce parcours exige `libreoffice-impress` et `poppler-utils` (présents dans l’image Docker ; à installer pour un test local). Pour le test d’intégration de la conversion : `STUDIO_TEST_PPTX=chemin/deck.pptx npm test -w apps/studio`.
 
+## Extension « Je vous montre »
+
+`apps/extension` est une extension Chrome/Edge (Manifest V3) qui enregistre une visite guidée d’un site et l’envoie à Studio. Les mots de passe et les champs sensibles ne sont jamais enregistrés ; les captures passent par le partage d’onglet de Chrome.
+
+```sh
+STUDIO_ORIGINS=https://studio.exemple.com npm run extension:build
+npm run extension:test
+```
+
+Sous PowerShell : `$env:STUDIO_ORIGINS='https://studio.exemple.com'` puis `npm run extension:build`. Par défaut (développement), `STUDIO_ORIGINS` vaut `http://localhost:5173,http://localhost:3001`.
+
+Pour la charger : Chrome ou Edge → `chrome://extensions` → mode développeur → « Charger l’extension non empaquetée » → dossier `apps/extension/dist`. Après une modification, reconstruire puis recharger l’extension.
+
 ## Applications
 
 - `apps/teamspark` — portail d’affichage React/Vite. Son manifeste est généré à partir de `apps/teamspark/projects/`.

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>TeamSpark — visite guidée</title>
+    <style>
+      body { margin: 16px; font: 14px system-ui, sans-serif; color: #000038; }
+      h1 { margin: 0 0 8px; font-size: 16px; }
+      button { margin: 4px 6px 4px 0; padding: 8px 12px; cursor: pointer; }
+      #counts { font-weight: 600; }
+      #error { color: #b00020; }
+      #video { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <h1>Visite guidée TeamSpark</h1>
+    <p id="site"></p>
+    <p id="status" role="status"></p>
+    <p id="counts"></p>
+    <div id="actions"></div>
+    <p id="error" role="alert"></p>
+    <video id="video" muted playsinline></video>
+    <script src="controller.js"></script>
+  </body>
+</html>
