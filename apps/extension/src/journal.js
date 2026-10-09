@@ -1,0 +1,62 @@
+import { isHttpUrl } from './protocol.js';
+
+export const LIMITS = { durationMs: 30 * 60_000, events: 5000, shots: 60 };
+
+const TYPES = new Set(['navigate', 'click', 'input', 'submit', 'scroll', 'mark']);
+const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+
+// Ce que le script d'enregistrement envoie est borné ici ; le serveur valide de nouveau, mais un seul événement refusé ferait refuser tout le journal.
+export function normalizeEvent(raw) {
+  if (!raw || typeof raw !== 'object' || !TYPES.has(raw.type)) return undefined;
+  const e = { type: raw.type };
+  if (raw.type === 'navigate') {
+    if (!isHttpUrl(raw.url)) return undefined;
+    e.url = text(raw.url, 2000);
+    e.title = text(raw.title, 200);
+  } else if (raw.type === 'click') {
+    e.target = { role: text(raw.target?.role, 40), text: text(raw.target?.text, 200) };
+    if (isHttpUrl(raw.url)) e.url = text(raw.url, 2000);
+  } else if (raw.type === 'input') {
+    e.field = { label: text(raw.field?.label, 200), kind: text(raw.field?.kind, 40) };
+    if (raw.masked === true) e.masked = true;
+    else e.value = text(raw.value, 500);
+  } else if (raw.type === 'mark') {
+    e.note = text(raw.note, 500);
+  }
+  return e;
+}
+
+export const createJournal = (target, now) => ({ target, startedAt: now, events: [], shots: [] });
+export const elapsed = (j, now) => Math.max(0, now - j.startedAt);
+export const isFull = (j, now) => j.events.length >= LIMITS.events || elapsed(j, now) >= LIMITS.durationMs;
+
+export function addEvent(j, event, now) {
+  if (isFull(j, now)) return undefined;
+  const e = { ...event, t: Math.max(j.events.at(-1)?.t ?? 0, elapsed(j, now)) };
+  j.events.push(e);
+  return e;
+}
+
+export function addShot(j, { url, ext, data }, now) {
+  if (j.shots.length >= LIMITS.shots || elapsed(j, now) > LIMITS.durationMs) return undefined;
+  const id = `s${String(j.shots.length + 1).padStart(2, '0')}`;
+  j.shots.push({ id, t: elapsed(j, now), url, file: `${id}.${ext}`, data });
+  const last = j.events.at(-1);
+  if (last && !last.shot) last.shot = id;
+  return id;
+}
+
+export function finalize(j, now) {
+  const end = Math.min(now, j.startedAt + LIMITS.durationMs);
+  return {
+    journal: {
+      version: 1,
+      startedAt: new Date(j.startedAt).toISOString(),
+      endedAt: new Date(end).toISOString(),
+      target: j.target,
+      events: j.events,
+      shots: j.shots.map(({ id, t, url, file }) => ({ id, t, url, file })),
+    },
+    files: j.shots.map((s) => ({ name: s.file, data: s.data })),
+  };
+}
