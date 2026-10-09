@@ -83,7 +83,7 @@ La partie factuelle est générée de façon déterministe à partir du journal 
 - **Carte de choix** : « Je vous montre » dans `ChoiceScreen`, nom de flow dans `FLOW_NAMES`.
 - **Étape `Visite`**, quatre états : préparation (URL et détection de l'extension, instructions d'installation sinon), enregistrement (durée et nombre de captures), réception et analyse (progression comme pour le PPT), revue.
 - **Revue** : liste d'étapes éditable (renommer, supprimer, réordonner) ; chaque valeur conservée visible et masquable ; miniatures cochables avec légende ; floutage de zones appliqué avant l'envoi du job ; aperçu modifiable de `visite.md`.
-- **Brouillon** : `Draft` gagne `tourId`, `tourDone`, `tourShotCount`. Ni jeton ni valeurs saisies n'y figurent.
+- **Brouillon** : `Draft` gagne `tourUrl`, `tourId`, `tourTarget`, `tourStepCount` et `tourDone`. Ni jeton ni journal brut n'y figurent. Le contexte `visite.md` (valeurs sensibles déjà masquées par le serveur) est conservé dans `repoContext` avec le reste du brouillon : il est effacé à la déconnexion et à l'envoi, et l'interface demande des données de démonstration.
 - **Annulation** : « Abandonner » supprime la session côté serveur ; l'extension efface ses données locales.
 
 ## Extension
@@ -100,7 +100,7 @@ La partie factuelle est générée de façon déterministe à partir du journal 
 Messages `window.postMessage` sur la même fenêtre et la même origine, relayés par le script de contenu de l'extension (injecté sur les seules origines de Studio). L'envoi du journal part du service worker de l'extension (origine de Studio dans `host_permissions`), jamais du script de contenu, soumis au CORS de la page.
 
 - Studio → extension : `{ source: 'teamspark-studio', type: 'ping' }`, `{ …, type: 'start', id, token, url }`, `{ …, type: 'cancel' }`.
-- Extension → Studio : `{ source: 'teamspark-ext', type: 'pong', version }`, `'started'`, `'state'` (`recording`, `events`, `shots`), `'uploaded'`, `'error'` (`message`).
+- Extension → Studio : `{ source: 'teamspark-ext', type: 'pong', version }` (en réponse à `ping`, et aussi spontanément au chargement du script de contenu : la page écoute `pong` en permanence), `'started'`, `'state'` (`recording`, `events`, `shots`), `'uploaded'`, `'error'` (`message`). L'extension doit répondre `'error'` si elle refuse un `start` (permission ou origine refusée), sinon la page attend jusqu'à l'expiration du jeton.
 - Les messages de l'extension sont toujours traités comme non fiables : type, taille et valeurs sont bornés avant usage.
 
 ## Sécurité
