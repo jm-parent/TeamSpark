@@ -205,6 +205,11 @@ pre {
   opacity: 0.6;
   cursor: wait;
 }
+.btn.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
 .link {
   background: none;
   border: 0;
