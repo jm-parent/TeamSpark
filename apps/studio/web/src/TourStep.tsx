@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Draft } from './draft';
 import Journal from './Journal';
-import { analyzeTour, createTour, discardTour, fetchTourMarkdown, fetchTourShot, waitForTour, type TourSession } from './tourApi';
+import { analyzeTour, createTour, discardTour, fetchTourMarkdown, fetchTourShot, waitForTour, type TourSession, type TourView } from './tourApi';
 import { bridge, detectExtension, isHttpUrl, listen } from './tourBridge';
 import { formValues, hostOf, markdownRequest, pickShots, storyboard, type TourAnalysis } from './tourFlow';
 import { simulateTour } from './tourSimulator';
@@ -29,6 +29,8 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots 
   const [result, setResult] = useState<TourAnalysis>();
   const abort = useRef<AbortController | undefined>(undefined);
   const busy = phase !== 'idle';
+  const busyRef = useRef(false);
+  busyRef.current = busy;
   const url = draft.tourUrl;
   const canStart = isHttpUrl(url.trim()) && (!!version || import.meta.env.DEV);
 
@@ -38,6 +40,7 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots 
   useEffect(() => {
     detectExtension().then(setVersion);
   }, []);
+  useEffect(() => listen((m) => { if (m.type === 'pong') setVersion(m.version || 'inconnue'); }), []);
   useEffect(
     () =>
       listen((m) => {
@@ -47,7 +50,13 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots 
       }),
     [busy],
   );
-  useEffect(() => () => abort.current?.abort(), []);
+  useEffect(
+    () => () => {
+      if (busyRef.current) bridge.cancel();
+      abort.current?.abort();
+    },
+    [],
+  );
 
   async function start() {
     abort.current?.abort();
@@ -61,29 +70,32 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots 
     update({ tourDone: false, tourId: '' });
     setPhase('recording');
     setStatus('Création de la session…');
+    let created: TourSession | undefined;
+    let view: TourView | undefined;
     try {
-      const created = await createTour(url.trim());
+      const made = await createTour(url.trim());
+      created = made;
       if (ctl.signal.aborted) {
-        void discardTour(created.id);
+        void discardTour(made.id);
         return;
       }
-      setSession(created);
-      update({ tourId: created.id, tourTarget: created.target });
-      bridge.start({ id: created.id, token: created.token, url: created.target });
+      setSession(made);
+      update({ tourId: made.id, tourTarget: made.target });
+      bridge.start({ id: made.id, token: made.token, url: made.target });
       setStatus('Enregistrement en cours : naviguez dans l’onglet ouvert par l’extension, puis arrêtez l’enregistrement depuis l’extension.');
-      const view = await waitForTour(created.id, ctl.signal);
+      view = await waitForTour(made.id, ctl.signal);
       ctl.signal.throwIfAborted();
       setPhase('analysing');
       setStatus('Analyse de la visite…');
-      const title = hostOf(created.target);
+      const title = hostOf(made.target).slice(0, 80);
       // Le job serveur continue après un abandon : une visite relancée peut recevoir un 429 jusqu'à sa fin.
-      const { analysis } = await analyzeTour(created.id, title, (line) => { if (!ctl.signal.aborted) setStatus(line); }, ctl.signal);
+      const { analysis } = await analyzeTour(made.id, title, (line) => { if (!ctl.signal.aborted) setStatus(line); }, ctl.signal);
       ctl.signal.throwIfAborted();
       setStatus('Chargement des captures…');
       const picked = pickShots(analysis, (view.tour?.shots ?? []).map((s) => s.id));
-      const files = await Promise.all(picked.map(async (p) => ({ file: await fetchTourShot(created.id, p.id, ctl.signal), caption: p.caption })));
+      const files = await Promise.all(picked.map(async (p) => ({ file: await fetchTourShot(made.id, p.id, ctl.signal), caption: p.caption })));
       ctl.signal.throwIfAborted();
-      const markdown = await fetchTourMarkdown(created.id, markdownRequest(analysis, title));
+      const markdown = await fetchTourMarkdown(made.id, markdownRequest(analysis, title));
       ctl.signal.throwIfAborted();
       fill(formValues(analysis, title));
       const board = storyboard(analysis.sequences);
@@ -92,7 +104,22 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots 
       setResult(analysis);
     } catch (err) {
       if (ctl.signal.aborted) return;
-      setError((err as Error).message);
+      const message = (err as Error).message;
+      let text = message;
+      // Visite reçue mais analyse en échec : on garde les captures et on laisse le formulaire vide.
+      if (created && view?.tour) {
+        const id = created.id;
+        try {
+          const files = await Promise.all(view.tour.shots.slice(0, 8).map(async (s) => ({ file: await fetchTourShot(id, s.id, ctl.signal), caption: '' })));
+          if (ctl.signal.aborted) return;
+          update({ repoContext: view.markdown ?? '', tourDone: true, tourStepCount: view.steps?.length ?? 0 });
+          onShots(files);
+          text = `Analyse impossible : ${message}. Le parcours et les captures sont conservés : complétez le formulaire à la main, ou refaites une visite.`;
+        } catch {
+          if (ctl.signal.aborted) return;
+        }
+      }
+      setError(text);
       setErrorLog((err as { log?: string[] }).log ?? []);
     } finally {
       if (!ctl.signal.aborted) {
@@ -159,7 +186,11 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots 
       {busy && <p className="hint" role="status">{status}{progress && ` · ${progress}`}</p>}
       {!busy && draft.tourDone && (
         <>
-          <p className="hint" role="status">Visite analysée ({draft.tourStepCount} étapes). Relisez et complétez les champs aux étapes suivantes.</p>
+          <p className="hint" role="status">
+            {result
+              ? `Visite analysée (${draft.tourStepCount} étapes). Relisez et complétez les champs aux étapes suivantes.`
+              : `Visite enregistrée (${draft.tourStepCount} étapes), sans analyse IA. Complétez les champs aux étapes suivantes.`}
+          </p>
           {result && (
             <div className="deck-recap">
               {result.description && <p><b>Ce que l’IA a compris :</b> {result.description}</p>}

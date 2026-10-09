@@ -68,7 +68,7 @@ export const fetchTourMarkdown = (id: string, body: object) =>
 
 export async function fetchTourShot(id: string, shotId: string, signal?: AbortSignal): Promise<File> {
   const r = await fetch(`/api/tours/${id}/shots/${shotId}`, { signal });
-  if (!r.ok) throw new Error('Cette visite a expiré : recommencez.');
+  if (!r.ok) throw new Error('Capture indisponible : la visite a peut-être expiré, recommencez.');
   const blob = await r.blob();
   return new File([blob], `${shotId}.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`, { type: blob.type });
 }
