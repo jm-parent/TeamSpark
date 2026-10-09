@@ -9,7 +9,7 @@ Ajouter un 4ᵉ parcours (`tour`) à Studio : l'utilisateur navigue lui-même su
 - **Sites cibles** : tous, y compris outils internes derrière VPN, SSO ou MFA. Un navigateur côté serveur est donc exclu : l'enregistreur tourne sur le poste de l'utilisateur.
 - **Enregistreur** : extension Chrome/Edge (Manifest V3), distribuée hors store public ou par politique d'entreprise.
 - **Fidélité** : journal exact des actions (URL, clics, saisies), pas une simple analyse de vidéo.
-- **Données saisies** : valeurs conservées, sauf champs sensibles masqués. Revue obligatoire avant tout envoi.
+- **Données saisies** : valeurs conservées, sauf champs sensibles masqués. Revue obligatoire avant la génération. L'analyse IA (étape 6) lit la visite avant la revue : seul ce que la revue masque ou floute est exclu de la génération, et l'interface prévient que le parcours et les captures sont envoyés aux modèles dès l'analyse.
 - **Captures** : automatiques à chaque navigation ou action significative, triées à la revue (8 retenues au plus).
 - **Appairage** : jeton de session de visite à usage unique. L'extension ne voit jamais le jeton GitHub ni le cookie Studio.
 - **Approche** : parcours qui préremplit le formulaire existant, comme `deck` (pas de pipeline ni de worker dédié).
