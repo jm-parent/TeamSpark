@@ -27,8 +27,8 @@ export class CaptureScheduler {
     this.capture = capture;
     this.minGapMs = minGapMs;
     this.now = now;
-    this.setTimer = setTimer;
-    this.clearTimer = clearTimer;
+    this.setTimer = (fn, ms) => setTimer(fn, ms);
+    this.clearTimer = (id) => clearTimer(id);
     this.timer = undefined;
     this.last = -Infinity;
     this.stopped = false;

@@ -178,11 +178,16 @@ async function finish() {
   if (finished || !session) return;
   finished = true;
   clearTimeout(stopTimer);
-  stream?.getTracks().forEach((t) => t.stop());
-  stopRecorder();
-  await unregister();
-  await release();
-  result = session.stop();
+  show('Arrêt de l’enregistrement…');
+  try {
+    stream?.getTracks().forEach((t) => t.stop());
+    stopRecorder();
+    await unregister();
+    await release();
+    result = session.stop();
+  } catch (err) {
+    return fail(messageOf(err, 'Impossible d’arrêter l’enregistrement.'));
+  }
   if (!result.journal.events.length) return fail('Aucune action n’a été enregistrée : recommencez la visite.');
   await send();
 }
@@ -192,7 +197,7 @@ async function send() {
   try {
     await uploadVisit(pending.studioOrigin, pending.id, pending.token, result.journal, result.files);
   } catch (err) {
-    const message = err instanceof TypeError ? 'Envoi impossible : vérifiez votre connexion puis réessayez.' : err.message;
+    const message = err instanceof TypeError || err?.name === 'TimeoutError' ? 'Envoi impossible : vérifiez votre connexion puis réessayez.' : err.message;
     void toStudio({ type: 'error', message });
     return show('L’envoi a échoué.', [['Réessayer l’envoi', send], ['Annuler', cancel]], message);
   }
