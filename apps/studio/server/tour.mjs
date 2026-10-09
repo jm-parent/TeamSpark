@@ -142,22 +142,44 @@ function describe(e) {
 
 export function groupSteps(events, target) {
   const steps = [];
-  for (const e of events) {
-    if (e.type === 'navigate') steps.push({ title: oneLine(e.title || e.url), url: e.url, actions: [], shots: [] });
-    else if (!steps.length) steps.push({ title: 'Page de départ', url: target, actions: [], shots: [] });
+  events.forEach((e, i) => {
+    if (e.type === 'navigate') steps.push({ title: oneLine(e.title || e.url), url: e.url, actions: [], actionEvents: [], shots: [], events: [] });
+    else if (!steps.length) steps.push({ title: 'Page de départ', url: target, actions: [], actionEvents: [], shots: [], events: [] });
     const step = steps.at(-1);
+    step.events.push(i);
     const action = describe(e);
-    if (action) step.actions.push(action);
+    if (action) {
+      step.actions.push(action);
+      step.actionEvents.push(i);
+    }
     if (e.shot) step.shots.push(e.shot);
-  }
+  });
   return steps;
 }
 
+const list = (v) => (Array.isArray(v) ? v : []);
+
+// Masquer une valeur = la même forme que le masquage de l'extension : masked: true, plus de value.
+function maskValues(events, indices) {
+  const wanted = new Set(list(indices));
+  return events.map((e, i) => {
+    if (!wanted.has(i) || e.type !== 'input' || e.masked) return e;
+    const { value, ...rest } = e;
+    return { ...rest, masked: true };
+  });
+}
+
 // Les faits viennent uniquement du journal ; l'IA n'ajoute que la section « Interprétations ».
-export function tourMarkdown(tour, { title = '', context = '', interpretation = '' } = {}) {
-  const steps = groupSteps(tour.events, tour.target);
+// Les corrections de revue (libellés, étapes retirées, valeurs masquées) ne modifient jamais le journal stocké.
+export function tourMarkdown(tour, { title = '', context = '', interpretation = '', labels, removedSteps, maskedEvents } = {}) {
+  const events = maskValues(tour.events, maskedEvents);
+  const renamed = list(labels);
+  const removed = new Set(list(removedSteps));
+  const steps = groupSteps(events, tour.target)
+    .map((s, i) => ({ ...s, title: (typeof renamed[i] === 'string' && oneLine(renamed[i]).slice(0, 200)) || s.title }))
+    .filter((_, i) => !removed.has(i));
   const seconds = Math.round((Date.parse(tour.endedAt) - Date.parse(tour.startedAt)) / 1000);
-  const actions = tour.events.filter((e) => ['click', 'input', 'submit'].includes(e.type)).length;
+  const actions = steps.flatMap((s) => s.events).filter((i) => ['click', 'input', 'submit'].includes(events[i].type)).length;
   const lines = [
     `# Visite : ${oneLine(title) || tour.target}`,
     '',

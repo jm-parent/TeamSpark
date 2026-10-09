@@ -192,3 +192,32 @@ test('Fix 2: maskTour masque aussi target', () => {
   assert.ok(masked.target.includes('[masqué]'), 'target doit être masqué');
   assert.ok(!masked.target.includes('0123456789abcdef'), 'target ne doit pas contenir le jeton');
 });
+
+test('groupSteps : indices des événements de chaque étape et de chaque action', () => {
+  const { journal, files } = fakeTour();
+  const tour = parseTour(journal, files);
+  const steps = groupSteps(tour.events, tour.target);
+  assert.deepEqual(steps.map((s) => s.events), [[0, 1, 2, 3], [4, 5, 6, 7, 8]]);
+  assert.deepEqual(steps.map((s) => s.actionEvents), [[1, 2, 3], [5, 6, 7, 8]]);
+  assert.ok(steps.every((s) => s.actions.length === s.actionEvents.length));
+});
+
+test('tourMarkdown : libellés, étapes retirées et valeurs masquées', () => {
+  const { journal, files } = fakeTour();
+  const tour = parseTour(journal, files);
+
+  const edited = tourMarkdown(tour, { labels: ['Se connecter'], maskedEvents: [1] });
+  assert.match(edited, /1\. Se connecter — https:\/\/app\.example\.com\/login/);
+  assert.match(edited, /saisie dans « Email » \(valeur masquée\)/);
+  assert.ok(!edited.includes('demo@example.com'));
+  assert.match(edited, /2\. Tableau de bord — /);
+
+  const removed = tourMarkdown(tour, { removedSteps: [0] });
+  assert.match(removed, /1\. Tableau de bord — /);
+  assert.ok(!removed.includes('Connexion'));
+  assert.match(removed, /- Étapes : 1\n- Actions : 3/);
+
+  assert.equal(tourMarkdown(tour, { maskedEvents: [0, 2, 99] }), tourMarkdown(tour));
+  assert.doesNotThrow(() => tourMarkdown(tour, { labels: 'x', removedSteps: null, maskedEvents: { 0: 1 } }));
+  assert.ok(!tourMarkdown(tour, { labels: ['x'.repeat(500)] }).includes('x'.repeat(201)));
+});
