@@ -148,6 +148,8 @@ async function share() {
     ['Arrêter et envoyer', finish],
     ['Annuler', cancel],
   ]);
+  // Le partage peut déjà s'être terminé pendant video.play() : l'événement « ended » a alors été manqué.
+  if (track.readyState === 'ended') void finish();
 }
 
 async function finish() {
