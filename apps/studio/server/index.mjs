@@ -16,7 +16,8 @@ import { listModels } from './models.mjs';
 import { DEFAULT_TIER, ESTIMATE, tierFor } from './pricing.mjs';
 import { createJob, getJob, hasActiveJob, jobDir, newJobDir, publicView } from './runner.mjs';
 import { mountTourRoutes } from './tour-routes.mjs';
-import { createTourStore } from './tours.mjs';
+import { TOUR_STEPS, prepareTourAnalysis } from './tour-analysis.mjs';
+import { TourSessionError, createTourStore } from './tours.mjs';
 
 const WEB_DIST = fileURLToPath(new URL('../web/dist', import.meta.url));
 const MIME = {
@@ -35,7 +36,22 @@ mountAuth(app);
 
 app.get('/api/me', (c) => c.json({ login: c.get('user').login }));
 const tours = createTourStore({ root: jobDir('tours') });
-mountTourRoutes(app, tours);
+mountTourRoutes(app, tours, {
+  // Même mécanique que /api/analyze-deck : un job « analyze » dont prepare() écrit visite.md et copie les captures.
+  async startTourAnalysis(user, input) {
+    if (hasActiveJob(user.id)) throw new TourSessionError('Une génération est déjà en cours pour ce compte.', 429);
+    const id = randomUUID();
+    try {
+      const model = (await listModels(user.id, user.token)).some((m) => m.id === ANALYSIS_MODEL) ? ANALYSIS_MODEL : '';
+      newJobDir(id);
+      createJob({ id, owner: user.id, token: user.token, brief: { title: input.title, model }, kind: 'analyze', steps: TOUR_STEPS, prepare: () => prepareTourAnalysis(jobDir(id), input) });
+      return id;
+    } catch (e) {
+      rmSync(jobDir(id), { recursive: true, force: true });
+      throw e;
+    }
+  },
+});
 setInterval(() => tours.sweep(), 10 * 60_000).unref();
 
 app.get('/api/models', async (c) => {

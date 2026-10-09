@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { bodyLimit } from 'hono/body-limit';
-import { TOUR_LIMITS, TourError } from './tour.mjs';
+import { TOUR_LIMITS, TourError, tourMarkdown } from './tour.mjs';
 import { TourSessionError } from './tours.mjs';
 
 const JOURNAL_MAX = 2_000_000;
@@ -14,7 +14,7 @@ const fail = (c, e) => {
   throw e;
 };
 
-export function mountTourRoutes(app, store) {
+export function mountTourRoutes(app, store, { startTourAnalysis }) {
   // Compte connecté : la garde /api/* de mountAuth fournit c.get('user').
   app.post('/api/tours', limit(4_000), async (c) => {
     const { url } = (await c.req.json().catch(() => null)) ?? {};
@@ -39,6 +39,44 @@ export function mountTourRoutes(app, store) {
       'Content-Type': IMAGE[file.ext],
       'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': "sandbox; default-src 'none'", // une capture ne doit jamais exécuter de script
+    });
+  });
+
+  // Une visite pas encore reçue n'a ni analyse ni document : 409, distinct de « introuvable ».
+  const received = (c) => {
+    const view = store.get(c.req.param('id'), c.get('user').id);
+    return { view, error: !view ? notFound(c) : !view.tour ? c.json({ error: "La visite n'a pas encore été reçue." }, 409) : undefined };
+  };
+
+  app.post('/api/tours/:id/analyze', limit(4_000), async (c) => {
+    const { view, error } = received(c);
+    if (error) return error;
+    const user = c.get('user');
+    const input = store.analysisInput(view.id, user.id);
+    const body = (await c.req.json().catch(() => null)) ?? {};
+    const title = (typeof body.title === 'string' ? body.title.trim().slice(0, 80) : '') || new URL(view.target).hostname;
+    try {
+      return c.json({ id: await startTourAnalysis(user, { ...input, title }) }, 201);
+    } catch (e) {
+      return fail(c, e);
+    }
+  });
+
+  // Les corrections de revue ne sont jamais stockées : le document est recalculé à chaque appel depuis la visite reçue.
+  app.post('/api/tours/:id/markdown', limit(64_000), async (c) => {
+    const { view, error } = received(c);
+    if (error) return error;
+    const b = (await c.req.json().catch(() => null)) ?? {};
+    const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+    return c.json({
+      markdown: tourMarkdown(view.tour, {
+        title: text(b.title, 200),
+        context: text(b.context, 2000),
+        interpretation: text(b.interpretation, 4000),
+        labels: b.labels,
+        removedSteps: b.removedSteps,
+        maskedEvents: b.maskedEvents,
+      }),
     });
   });
 

@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildVisit, httpUrl } from './tour.mjs';
+import { buildVisit, groupSteps, httpUrl } from './tour.mjs';
 
 export const TOUR_TTL = { tokenMs: 60 * 60_000, sessionMs: 24 * 3600_000, maxPerOwner: 3 };
 
@@ -29,7 +29,7 @@ export function createTourStore({ root, now = Date.now }) {
     status: s.tour ? 'received' : 'waiting',
     target: s.target,
     expiresAt: s.createdAt + (s.tour ? TOUR_TTL.sessionMs : TOUR_TTL.tokenMs),
-    ...(s.tour && { tour: s.tour, markdown: s.markdown }),
+    ...(s.tour && { tour: s.tour, steps: groupSteps(s.tour.events, s.tour.target), markdown: s.markdown }),
   });
   // Jeton absent après usage ; le temps constant porte sur les empreintes, de même longueur.
   const authorized = (id, token) => {
@@ -68,6 +68,12 @@ export function createTourStore({ root, now = Date.now }) {
       const s = sessions.get(id);
       const shot = s && s.owner === owner && live(s) ? s.tour?.shots.find((x) => x.id === shotId) : undefined;
       return shot && { path: join(root, id, `${shot.id}.${shot.ext}`), ext: shot.ext };
+    },
+
+    analysisInput(id, owner) {
+      const s = sessions.get(id);
+      if (!s?.tour || s.owner !== owner || !live(s)) return undefined;
+      return { markdown: s.markdown, shots: s.tour.shots.map((x) => ({ id: x.id, ext: x.ext, path: join(root, id, `${x.id}.${x.ext}`) })) };
     },
 
     get(id, owner) {

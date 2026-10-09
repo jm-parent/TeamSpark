@@ -156,3 +156,19 @@ test('shotFile : seulement pour le propriétaire et une capture connue ; sweep e
   store.discard(again.id, 'u1');
   assert.equal(existsSync(join(root, again.id)), false);
 });
+
+test('get : une visite reçue expose ses étapes ; analysisInput seulement pour son propriétaire', () => {
+  const { store } = setup();
+  const { id, token } = store.create('u1', URL_OK);
+  assert.equal(store.analysisInput(id, 'u1'), undefined);
+  assert.equal(store.get(id, 'u1').steps, undefined);
+
+  const { journal, files } = fakeTour();
+  store.receive(id, token, journal, files);
+  const view = store.get(id, 'u1');
+  assert.deepEqual(view.steps.map((s) => s.events), [[0, 1, 2, 3], [4, 5, 6, 7, 8]]);
+  assert.equal(store.analysisInput(id, 'u2'), undefined);
+  const input = store.analysisInput(id, 'u1');
+  assert.equal(input.markdown, view.markdown);
+  assert.deepEqual(input.shots.map((s) => [s.id, s.ext, existsSync(s.path)]), [['s04', 'png', true], ['s09', 'png', true]]);
+});
