@@ -176,3 +176,9 @@ export function tourMarkdown(tour, { title = '', context = '', interpretation = 
   if (interpretation) lines.push('', "## Interprétations (rédigées par l'IA, non vérifiées)", '', interpretation);
   return lines.join('\n') + '\n';
 }
+
+// Entrée unique pour la réception et la revue : valider, masquer, puis rendre.
+export function buildVisit(journal, files, opts) {
+  const tour = maskTour(parseTour(journal, files));
+  return { tour, markdown: tourMarkdown(tour, opts) };
+}

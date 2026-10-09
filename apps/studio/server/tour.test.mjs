@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fakeTour } from './tour-fixture.mjs';
-import { TOUR_LIMITS, TourError, groupSteps, maskText, maskTour, parseTour, tourMarkdown } from './tour.mjs';
+import { TOUR_LIMITS, TourError, buildVisit, groupSteps, maskText, maskTour, parseTour, tourMarkdown } from './tour.mjs';
 
 const rejects = (mutate, pattern) => {
   const { journal, files } = fakeTour();
@@ -97,6 +97,19 @@ test('groupSteps : une étape par navigation, résultat = page suivante', () => 
   ]);
   assert.deepEqual(steps[1].shots, ['s04', 's09']);
   assert.equal(groupSteps([{ t: 0, type: 'submit' }], 'https://a.example.com/')[0].title, 'Page de départ');
+});
+
+test('buildVisit : aucune donnée sensible dans visite.md', () => {
+  const { journal, files } = fakeTour();
+  journal.events[1].value = 'ada@acme-corp.fr';
+  journal.events[6].value = 'carte 4111 1111 1111 1111';
+  journal.events[8].note = 'Jeton eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijk copié';
+  const { tour, markdown } = buildVisit(journal, files, { title: 'Gestion de rapports' });
+  assert.equal(tour.shots.length, 2);
+  for (const secret of ['acme-corp', '4111', 'eyJhbGci']) assert.ok(!markdown.includes(secret), secret);
+  assert.match(markdown, /saisie dans « Email » : \[masqué\]/);
+  assert.match(markdown, /repère : Jeton \[masqué\] copié/);
+  assert.throws(() => buildVisit({ ...journal, version: 2 }, files), TourError);
 });
 
 test('tourMarkdown : parcours factuel, faits chiffrés, interprétation optionnelle', () => {
