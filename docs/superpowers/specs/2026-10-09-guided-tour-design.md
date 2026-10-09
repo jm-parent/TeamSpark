@@ -29,7 +29,7 @@ Chacun a son cycle plan → implémentation :
 2. **`POST /api/tours`** crée une session rattachée au compte et renvoie un identifiant et un jeton à usage unique (valide 60 minutes, soit la durée maximale d'enregistrement plus une marge pour la revue côté extension).
 3. **Ouverture.** Studio transmet l'identifiant, le jeton et l'URL à l'extension. Celle-ci n'accepte cet appel que depuis l'origine de Studio.
 4. **Enregistrement.** L'extension ouvre l'onglet cible. L'utilisateur se connecte et navigue normalement ; un bandeau indique l'enregistrement et permet d'arrêter ou de poser un repère.
-5. **Envoi.** À l'arrêt, l'extension envoie en un bloc le journal et les captures à `PUT /api/tours/:id` avec le jeton, puis efface ses données locales.
+5. **Envoi.** À l'arrêt, l'extension envoie en un bloc le journal et les captures (`multipart/form-data` : un champ texte `journal` de 2 Mo au plus et un champ fichier par capture) à `PUT /ext/tours/:id` avec le jeton en `Authorization: Bearer`, puis efface ses données locales. Cette route est hors de `/api` : elle n'utilise aucun cookie et la garde par cookie ne s'y applique pas.
 6. **Analyse.** Un job d'analyse produit `visite.md` et un préremplissage du formulaire.
 7. **Revue obligatoire.** L'utilisateur corrige les étapes, masque des valeurs, choisit et floute les captures, relit `visite.md`.
 8. **Génération.** `POST /api/jobs` existant : les captures retenues deviennent `docs/screenshots/` et le contenu de `visite.md` est transmis dans le champ `repoContext` existant (limite de 60 000 caractères), que le worker expose déjà à l'agent via `docs/repo-context.md`.
