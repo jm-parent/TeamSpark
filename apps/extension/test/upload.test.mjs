@@ -40,6 +40,8 @@ test('uploadVisit : requête attendue et message d\'erreur du serveur', async ()
 
   const refused = async () => new Response('{"error":"Journal illisible."}', { status: 400 });
   await assert.rejects(uploadVisit('https://s.example.com', 'a', 'b', journal, files, refused), /Journal illisible\./);
+  const malformed = async () => new Response('{"error":{"x":1}}', { status: 400 });
+  await assert.rejects(uploadVisit('https://s.example.com', 'a', 'b', journal, files, malformed), /400/);
   const html = async () => new Response('<html>', { status: 502 });
   await assert.rejects(uploadVisit('https://s.example.com', 'a', 'b', journal, files, html), /502/);
 });

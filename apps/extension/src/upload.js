@@ -10,5 +10,5 @@ export async function uploadVisit(studioOrigin, id, token, journal, files, fetch
   const r = await fetchImpl(`${studioOrigin}/ext/tours/${id}`, { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: buildForm(journal, files) });
   if (r.ok) return;
   const body = await r.json().catch(() => null);
-  throw new Error(body?.error ?? `Envoi refusé (${r.status}).`);
+  throw new Error(typeof body?.error === 'string' ? body.error : `Envoi refusé (${r.status}).`);
 }

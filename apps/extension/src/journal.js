@@ -10,15 +10,15 @@ export function normalizeEvent(raw) {
   if (!raw || typeof raw !== 'object' || !TYPES.has(raw.type)) return undefined;
   const e = { type: raw.type };
   if (raw.type === 'navigate') {
-    if (!isHttpUrl(raw.url)) return undefined;
+    if (typeof raw.url !== 'string' || !isHttpUrl(raw.url)) return undefined;
     e.url = text(raw.url, 2000);
     e.title = text(raw.title, 200);
   } else if (raw.type === 'click') {
     e.target = { role: text(raw.target?.role, 40), text: text(raw.target?.text, 200) };
-    if (isHttpUrl(raw.url)) e.url = text(raw.url, 2000);
+    if (typeof raw.url === 'string' && isHttpUrl(raw.url)) e.url = text(raw.url, 2000);
   } else if (raw.type === 'input') {
     e.field = { label: text(raw.field?.label, 200), kind: text(raw.field?.kind, 40) };
-    if (raw.masked === true) e.masked = true;
+    if (raw.masked === true || text(raw.field?.kind, 40).toLowerCase() === 'password') e.masked = true;
     else e.value = text(raw.value, 500);
   } else if (raw.type === 'mark') {
     e.note = text(raw.note, 500);
@@ -27,18 +27,18 @@ export function normalizeEvent(raw) {
 }
 
 export const createJournal = (target, now) => ({ target, startedAt: now, events: [], shots: [] });
-export const elapsed = (j, now) => Math.max(0, now - j.startedAt);
+export const elapsed = (j, now) => Math.max(0, Math.floor(now - j.startedAt));
 export const isFull = (j, now) => j.events.length >= LIMITS.events || elapsed(j, now) >= LIMITS.durationMs;
 
 export function addEvent(j, event, now) {
-  if (isFull(j, now)) return undefined;
+  if (!event || !TYPES.has(event.type) || isFull(j, now)) return undefined;
   const e = { ...event, t: Math.max(j.events.at(-1)?.t ?? 0, elapsed(j, now)) };
   j.events.push(e);
   return e;
 }
 
 export function addShot(j, { url, ext, data }, now) {
-  if (j.shots.length >= LIMITS.shots || elapsed(j, now) > LIMITS.durationMs) return undefined;
+  if (!isHttpUrl(url) || j.shots.length >= LIMITS.shots || elapsed(j, now) > LIMITS.durationMs) return undefined;
   const id = `s${String(j.shots.length + 1).padStart(2, '0')}`;
   j.shots.push({ id, t: elapsed(j, now), url, file: `${id}.${ext}`, data });
   const last = j.events.at(-1);
@@ -47,11 +47,12 @@ export function addShot(j, { url, ext, data }, now) {
 }
 
 export function finalize(j, now) {
-  const end = Math.min(now, j.startedAt + LIMITS.durationMs);
+  const start = Math.floor(j.startedAt);
+  const end = Math.max(start, Math.min(Math.floor(now), start + LIMITS.durationMs));
   return {
     journal: {
       version: 1,
-      startedAt: new Date(j.startedAt).toISOString(),
+      startedAt: new Date(start).toISOString(),
       endedAt: new Date(end).toISOString(),
       target: j.target,
       events: j.events,
