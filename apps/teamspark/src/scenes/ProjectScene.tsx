@@ -43,8 +43,11 @@ function CanvasVideo({ src }: { src: string }) {
   return <canvas className="vid" ref={ref} />;
 }
 
+const isHiring = (p: Project) => p.status?.trim().toLowerCase() === 'recherche de dev';
+
 export default function ProjectScene({ project: p }: { project: Project }) {
   const [qr, setQr] = useState<string>();
+  const msg = `RECHERCHE DE DÉVELOPPEUR(S) : ${p.title} renforce son équipe technique`;
 
   useEffect(() => {
     if (!p.link) return;
@@ -74,6 +77,29 @@ export default function ProjectScene({ project: p }: { project: Project }) {
 
   return (
     <div className="scene project" ref={root}>
+      {isHiring(p) && (
+        <div className="ticker">
+          <div className="ticker-flash">
+            <i /> Flash recrutement
+          </div>
+          <div className="ticker-view">
+            <div className="ticker-track">
+              {[0, 1].map((k) => (
+                <span className="ticker-seq" key={k} aria-hidden={k ? true : undefined}>
+                  {[0, 1].map((j) => (
+                    <span key={j}>
+                      <b>⚡ {msg}</b>
+                      <em>•</em>
+                      <b>Scannez le QR Code en bas de page pour postuler !</b>
+                      <em>•</em>
+                    </span>
+                  ))}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       {p.status && <div className="status">{p.status}</div>}
       <div className="text">
         {p.logo && <img className="logo" src={p.logo} alt="" />}

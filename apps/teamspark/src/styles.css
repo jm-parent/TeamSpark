@@ -221,6 +221,79 @@ h2 {
   background: var(--safran);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
 }
+/* Bandeau "Breaking News" : défilement par transform uniquement */
+.ticker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 60px;
+  display: flex;
+  align-items: stretch;
+  z-index: 5;
+  background: rgba(0, 0, 40, 0.92);
+  border-bottom: 1px solid rgba(185, 180, 255, 0.22);
+}
+.ticker-flash {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 36px;
+  font-family: var(--font-title);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--nuit);
+  background: var(--safran);
+}
+.ticker-flash i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #e5262f;
+  animation: ticker-blink 1s steps(2, start) infinite;
+}
+@keyframes ticker-blink {
+  50% {
+    opacity: 0.15;
+  }
+}
+.ticker-view {
+  flex: 1;
+  overflow: hidden;
+}
+.ticker-track {
+  display: flex;
+  width: max-content;
+  height: 100%;
+  align-items: center;
+  white-space: nowrap;
+  will-change: transform;
+  animation: ticker-scroll 40s linear infinite;
+}
+.ticker-seq,
+.ticker-seq > span {
+  display: flex;
+  align-items: center;
+}
+.ticker-seq b {
+  font-size: 28px;
+  font-weight: 600;
+  color: #fff;
+}
+.ticker-seq em {
+  margin: 0 36px;
+  font-style: normal;
+  font-size: 28px;
+  color: var(--safran);
+}
+@keyframes ticker-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
 .logo {
   width: 96px;
   height: 96px;
