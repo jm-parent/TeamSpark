@@ -25,13 +25,14 @@ export default function BlurPicker({ src, blurs, onAdd, onRemove }: Props) {
       ref={box}
       className="blur-picker"
       onPointerDown={(e) => {
+        if (e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         const p = point(e);
         setDrag({ from: p, to: p });
       }}
       onPointerMove={(e) => drag && setDrag({ from: drag.from, to: point(e) })}
-      onPointerUp={() => {
-        const r = drag && dragToRect(drag.from, drag.to, size());
+      onPointerUp={(e) => {
+        const r = drag && dragToRect(drag.from, point(e), size());
         setDrag(undefined);
         if (r) onAdd(r);
       }}

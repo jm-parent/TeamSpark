@@ -60,5 +60,5 @@ export function dragToRect(from: { x: number; y: number }, to: { x: number; y: n
   const y1 = unit(Math.min(from.y, to.y) / box.height);
   const y2 = unit(Math.max(from.y, to.y) / box.height);
   const rect = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
-  return rect.w < MIN_BLUR || rect.h < MIN_BLUR ? undefined : rect;
+  return rect.w >= MIN_BLUR && rect.h >= MIN_BLUR ? rect : undefined;
 }

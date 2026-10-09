@@ -2,11 +2,12 @@ import type { Rect } from './tourReview';
 
 const BLOCK = 24;
 
-// Pixellisation : irréversible, et indépendante de ctx.filter (absent de Safari).
+// Pixellisation : irréversible, indépendante de ctx.filter (absent de Safari), bloc proportionnel à la largeur de l'image.
 export async function blurImage(file: File, rects: Rect[]): Promise<File> {
   if (!rects.length) return file;
   const bitmap = await createImageBitmap(file);
   try {
+    const block = Math.max(BLOCK, Math.round(bitmap.width / 50));
     const canvas = document.createElement('canvas');
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;
@@ -20,8 +21,8 @@ export async function blurImage(file: File, rects: Rect[]): Promise<File> {
       const w = Math.max(1, Math.ceil(r.w * bitmap.width));
       const h = Math.max(1, Math.ceil(r.h * bitmap.height));
       const small = document.createElement('canvas');
-      small.width = Math.max(1, Math.round(w / BLOCK));
-      small.height = Math.max(1, Math.round(h / BLOCK));
+      small.width = Math.max(1, Math.round(w / block));
+      small.height = Math.max(1, Math.round(h / block));
       small.getContext('2d')!.drawImage(bitmap, x, y, w, h, 0, 0, small.width, small.height);
       g.drawImage(small, 0, 0, small.width, small.height, x, y, w, h);
     }

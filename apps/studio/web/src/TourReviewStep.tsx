@@ -30,6 +30,10 @@ type Props = {
   onShots: (items: { file: File; caption: string }[]) => void;
 };
 
+// Les zones de flou visent les images non floutées : l’état validé reste donc en mémoire, jamais dans le brouillon.
+type Saved = { edits: Edits; meta: ReviewMeta; shots: ShotEdit[] };
+const saved = new Map<string, Saved>();
+
 // Monté seulement pendant l'étape : les modifications non validées sont perdues en la quittant ; la validation applique tout d'un coup.
 export default function TourReview({ draft, update, analysis, onShots }: Props) {
   const [view, setView] = useState<TourView>();
@@ -59,6 +63,13 @@ export default function TourReview({ draft, update, analysis, onShots }: Props) 
       .then((v) => {
         if (!v.steps || !v.tour) throw new Error('La visite n’a pas encore été reçue.');
         setView(v);
+        const keep = saved.get(v.id);
+        if (keep && keep.edits.labels.length === v.steps.length && keep.shots.every((k) => v.tour!.shots.some((s) => s.id === k.id))) {
+          setEdits(keep.edits);
+          setMeta(keep.meta);
+          setShots(keep.shots);
+          return;
+        }
         setEdits(defaultEdits(v.steps, analysis));
         setMeta({ title: draft.fields.title || hostOf(v.target), context: analysis?.description ?? '', interpretation: analysis?.interpretation ?? '' });
         setShots(initialShots(v.tour.shots.map((s) => s.id), analysis));
@@ -110,6 +121,7 @@ export default function TourReview({ draft, update, analysis, onShots }: Props) 
       }
       update({ repoContext: markdown, tourReviewed: true });
       onShots(files);
+      saved.set(view.id, { edits, meta, shots });
     } catch (err) {
       if (mounted.current) setError((err as Error).message);
     } finally {
@@ -149,6 +161,7 @@ export default function TourReview({ draft, update, analysis, onShots }: Props) 
         Interprétation <small>(rédigée par l’IA, modifiable)</small>
         <textarea rows={3} value={meta.interpretation} maxLength={4000} onChange={(e) => editMeta({ interpretation: e.target.value })} />
       </label>
+      <p className="hint">Vérifiez aussi les libellés et l’interprétation : ils peuvent reprendre des valeurs saisies.</p>
 
       <h3>Étapes observées</h3>
       <ol className="review-steps">

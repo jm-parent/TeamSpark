@@ -1604,6 +1604,7 @@ pre {
 /* Revue de la visite guidée */
 .blur-picker {
   position: relative;
+  justify-self: start;
   display: inline-block;
   max-width: 100%;
   touch-action: none;

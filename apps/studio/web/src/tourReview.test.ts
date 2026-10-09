@@ -113,4 +113,5 @@ test('dragToRect : normalise, borne à l\'image et ignore les zones trop petites
   assert.equal(dragToRect({ x: 10, y: 10 }, { x: 12, y: 80 }, box), undefined);
   assert.equal(dragToRect({ x: 10, y: 10 }, { x: 80, y: 11 }, box), undefined);
   assert.equal(dragToRect({ x: 0, y: 0 }, { x: 10, y: 10 }, { width: 0, height: 0 }), undefined);
+  assert.equal(dragToRect({ x: NaN, y: 0 }, { x: 100, y: 50 }, box), undefined);
 });
