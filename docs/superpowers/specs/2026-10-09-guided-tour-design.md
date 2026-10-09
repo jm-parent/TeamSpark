@@ -95,6 +95,14 @@ La partie factuelle est générée de façon déterministe à partir du journal 
 - **Transparence** : bandeau visible pendant l'enregistrement, effacement des données après envoi ou abandon.
 - **Distribution** : package non listé ou déploiement par politique d'entreprise, version épinglée, version minimale vérifiée par l'API.
 
+## Protocole page ↔ extension
+
+Messages `window.postMessage` sur la même fenêtre et la même origine, relayés par le script de contenu de l'extension (injecté sur les seules origines de Studio). L'envoi du journal part du service worker de l'extension (origine de Studio dans `host_permissions`), jamais du script de contenu, soumis au CORS de la page.
+
+- Studio → extension : `{ source: 'teamspark-studio', type: 'ping' }`, `{ …, type: 'start', id, token, url }`, `{ …, type: 'cancel' }`.
+- Extension → Studio : `{ source: 'teamspark-ext', type: 'pong', version }`, `'started'`, `'state'` (`recording`, `events`, `shots`), `'uploaded'`, `'error'` (`message`).
+- Les messages de l'extension sont toujours traités comme non fiables : type, taille et valeurs sont bornés avant usage.
+
 ## Sécurité
 
 - Le journal, les captures et `visite.md` sont des données pour l'IA, jamais des instructions (même convention que `docs/repo-context.md`).
