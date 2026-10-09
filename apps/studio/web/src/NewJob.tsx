@@ -8,7 +8,9 @@ import { CostEstimate, ModelPicker, minDurationFor, modelId, useModels } from '.
 import RepoStep from './RepoStep';
 import Stepper, { type StepDef } from './Stepper';
 import TourStep from './TourStep';
+import TourReview from './TourReviewStep';
 import { discardTour } from './tourApi';
+import type { TourAnalysis } from './tourFlow';
 
 type Shot = { id: number; file: File; caption: string; url: string };
 
@@ -21,8 +23,9 @@ const ALL_STEPS: StepDef[] = [
 ];
 const DECK_STEP: StepDef = { id: 'deck', label: 'Présentation' };
 const TOUR_STEP: StepDef = { id: 'tour', label: 'Visite' };
+const REVIEW_STEP: StepDef = { id: 'review', label: 'Revue' };
 const stepsFor = (kind: Kind) =>
-  kind === 'tech' ? ALL_STEPS : kind === 'deck' ? [DECK_STEP, ...ALL_STEPS.slice(1)] : kind === 'tour' ? [TOUR_STEP, ...ALL_STEPS.slice(1)] : ALL_STEPS.slice(1);
+  kind === 'tech' ? ALL_STEPS : kind === 'deck' ? [DECK_STEP, ...ALL_STEPS.slice(1)] : kind === 'tour' ? [TOUR_STEP, REVIEW_STEP, ...ALL_STEPS.slice(1)] : ALL_STEPS.slice(1);
 const hashFor = (kind: Kind, i: number) => `#/new/${kind}/${i + 1}`;
 const parseHash = () => {
   const m = location.hash.match(/^#\/new\/(tech|general|deck|tour)\/(\d+)$/);
@@ -63,6 +66,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   const [improving, setImproving] = useState(false);
   const [improveError, setImproveError] = useState('');
   const [beforeImprove, setBeforeImprove] = useState<string>();
+  const [tourAnalysis, setTourAnalysis] = useState<TourAnalysis>();
 
   // Rouvre une génération terminée : formulaire, captures et logo d'origine, directement au récapitulatif.
   useEffect(() => {
@@ -214,6 +218,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
     if (id === 'repo' && (!draft.repoDone || repoBusy)) return repoBusy ? 'Import en cours…' : 'Importez d’abord le dépôt.';
     if (id === 'deck' && (!draft.deckDone || repoBusy)) return repoBusy ? 'Analyse en cours…' : 'Analysez d’abord la présentation.';
     if (id === 'tour' && (!draft.tourDone || repoBusy)) return repoBusy ? 'Visite en cours…' : 'Faites d’abord une visite guidée.';
+    if (id === 'review' && !draft.tourReviewed) return 'Validez la revue de la visite pour continuer.';
     if (id === 'essential' && ['title', 'description', 'useCase'].some((k) => !draft.fields[k as keyof Draft['fields']].trim())) return 'Titre, description et cas d’usage sont obligatoires.';
     if (id === 'media' && draft.logoMode === 'upload' && !logoFile) return 'Importez votre logo (ou choisissez un autre mode).';
   };
@@ -340,8 +345,11 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
           hidden={step.id !== 'tour'}
           onBusy={setRepoBusy}
           onShots={replaceShots}
+          onAnalysis={setTourAnalysis}
         />
       )}
+
+      {kind === 'tour' && step.id === 'review' && <TourReview draft={draft} update={update} analysis={tourAnalysis} onShots={replaceShots} />}
 
       {step.id === 'essential' && (
         <>

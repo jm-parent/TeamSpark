@@ -13,12 +13,13 @@ type Props = {
   hidden: boolean;
   onBusy: (busy: boolean) => void;
   onShots: (items: { file: File; caption: string }[]) => void;
+  onAnalysis: (analysis: TourAnalysis | undefined) => void;
 };
 
 type Phase = 'idle' | 'recording' | 'analysing';
 
 // Reste monté (masqué) hors de son étape : une visite ou une analyse en cours survit à la navigation.
-export default function TourStep({ draft, update, fill, hidden, onBusy, onShots }: Props) {
+export default function TourStep({ draft, update, fill, hidden, onBusy, onShots, onAnalysis }: Props) {
   const [version, setVersion] = useState<string | undefined | null>(null); // null : détection en cours
   const [phase, setPhase] = useState<Phase>('idle');
   const [status, setStatus] = useState('');
@@ -67,7 +68,8 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots 
     setProgress('');
     setResult(undefined);
     if (draft.tourId) void discardTour(draft.tourId);
-    update({ tourDone: false, tourId: '' });
+    update({ tourDone: false, tourReviewed: false, tourId: '' });
+    onAnalysis(undefined);
     setPhase('recording');
     setStatus('Création de la session…');
     let created: TourSession | undefined;
@@ -99,9 +101,10 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots 
       ctl.signal.throwIfAborted();
       fill(formValues(analysis, title));
       const board = storyboard(analysis.sequences);
-      update({ repoContext: markdown, tourDone: true, tourStepCount: view.steps?.length ?? 0, ...(board && { focus: board }) });
+      update({ repoContext: markdown, tourDone: true, tourReviewed: false, tourStepCount: view.steps?.length ?? 0, ...(board && { focus: board }) });
       onShots(files);
       setResult(analysis);
+      onAnalysis(analysis);
     } catch (err) {
       if (ctl.signal.aborted) return;
       const message = (err as Error).message;
@@ -112,7 +115,7 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots 
         try {
           const files = await Promise.all(view.tour.shots.slice(0, 8).map(async (s) => ({ file: await fetchTourShot(id, s.id, ctl.signal), caption: '' })));
           if (ctl.signal.aborted) return;
-          update({ repoContext: view.markdown ?? '', tourDone: true, tourStepCount: view.steps?.length ?? 0 });
+          update({ repoContext: view.markdown ?? '', tourDone: true, tourReviewed: false, tourStepCount: view.steps?.length ?? 0 });
           onShots(files);
           text = `Analyse impossible : ${message}. Le parcours et les captures sont conservés : complétez le formulaire à la main, ou refaites une visite.`;
         } catch {
@@ -134,7 +137,8 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots 
     bridge.cancel();
     if (session) void discardTour(session.id);
     setSession(undefined);
-    update({ tourId: '', tourDone: false });
+    update({ tourId: '', tourDone: false, tourReviewed: false });
+    onAnalysis(undefined);
     setPhase('idle');
     setStatus('');
     setProgress('');
