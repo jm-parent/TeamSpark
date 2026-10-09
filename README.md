@@ -64,7 +64,7 @@ status: Recherche de dev
 ---
 ```
 
-Placer les médias référencés dans ce même dossier. `status` est facultatif (texte libre, 40 caractères max) : il s’affiche en bandeau sur la fiche. `npm run manifest` valide les fiches, copie leurs médias dans les assets publics et met à jour `manifest.json`.
+Placer les médias référencés dans ce même dossier. `link` (affiché en QR code) accepte `http(s)://` ou `mailto:…?subject=…&body=…` (valeurs encodées en URL). `status` est facultatif (texte libre, 40 caractères max) : il s’affiche en bandeau sur la fiche. `npm run manifest` valide les fiches, copie leurs médias dans les assets publics et met à jour `manifest.json`.
 
 ## Build et tests
 

@@ -41,6 +41,11 @@ test('vidéo locale : chemin résolu, extension et fichier validés', () => {
   assert.throws(() => loadProjects(bad), /\.mp4 ou \.webm/);
 });
 
+test('link accepte mailto: et refuse les autres schémas', () => {
+  assert.equal(loadProjects(fixture({ 'a/project.md': '---\ntitle: A\nlink: "mailto:x@y.eu?subject=Hi"\n---\n' }))[0].link, 'mailto:x@y.eu?subject=Hi');
+  assert.throws(() => loadProjects(fixture({ 'a/project.md': '---\ntitle: A\nlink: ftp://x\n---\n' })), /link/);
+});
+
 test('statut facultatif : lu, nettoyé, refusé si vide ou trop long', () => {
   assert.equal(loadProjects(fixture({ 'a/project.md': '---\ntitle: A\n---\n' }))[0].status, undefined);
   assert.equal(loadProjects(fixture({ 'a/project.md': '---\ntitle: A\nstatus: "  Recherche de dev "\n---\n' }))[0].status, 'Recherche de dev');
