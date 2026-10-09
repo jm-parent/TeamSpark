@@ -79,10 +79,10 @@ La partie factuelle est générée de façon déterministe à partir du journal 
 
 ## Flux côté Studio
 
-- **Étapes** : `Visite` (nouvelle), puis `Essentiel`, `Médias`, `Style & durée`, `Récapitulatif` (inchangées, préremplies).
+- **Étapes** : `Visite` (nouvelle), `Revue` (nouvelle), puis `Essentiel`, `Médias`, `Style & durée`, `Récapitulatif` (inchangées, préremplies).
 - **Carte de choix** : « Je vous montre » dans `ChoiceScreen`, nom de flow dans `FLOW_NAMES`.
 - **Étape `Visite`**, quatre états : préparation (URL et détection de l'extension, instructions d'installation sinon), enregistrement (durée et nombre de captures), réception et analyse (progression comme pour le PPT), revue.
-- **Revue** : liste d'étapes éditable (renommer, supprimer, réordonner) ; chaque valeur conservée visible et masquable ; miniatures cochables avec légende ; floutage de zones appliqué avant l'envoi du job ; aperçu modifiable de `visite.md`.
+- **Revue** : étape `Revue` obligatoire (« Suivant » reste bloqué tant qu'elle n'est pas validée, et toute modification après validation oblige à revalider). Elle relit la visite depuis le serveur et permet de renommer ou retirer des étapes (pas de réordonnancement : le journal est chronologique), de masquer chaque valeur saisie conservée, de cocher les captures (8 au plus) avec une légende et de flouter des zones. Le flou est une pixellisation faite dans le navigateur : l'image envoyée au job est déjà floutée. L'aperçu de `visite.md` est en lecture seule ; le titre, le contexte et l'interprétation sont éditables. Les corrections ne sont jamais stockées : elles sont envoyées en index à `POST /api/tours/:id/markdown` à chaque aperçu et à la validation.
 - **Brouillon** : `Draft` gagne `tourUrl`, `tourId`, `tourTarget`, `tourStepCount` et `tourDone`. Ni jeton ni journal brut n'y figurent. Le contexte `visite.md` (valeurs sensibles déjà masquées par le serveur) est conservé dans `repoContext` avec le reste du brouillon : il est effacé à la déconnexion et à l'envoi, et l'interface demande des données de démonstration.
 - **Annulation** : « Abandonner » supprime la session côté serveur ; l'extension efface ses données locales.
 
