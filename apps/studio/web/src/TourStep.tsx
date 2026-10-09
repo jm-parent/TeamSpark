@@ -32,17 +32,20 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots 
   const url = draft.tourUrl;
   const canStart = isHttpUrl(url.trim()) && (!!version || import.meta.env.DEV);
 
-  useEffect(() => onBusy(busy), [busy, onBusy]);
+  useEffect(() => {
+    onBusy(busy);
+  }, [busy, onBusy]);
   useEffect(() => {
     detectExtension().then(setVersion);
   }, []);
   useEffect(
     () =>
       listen((m) => {
+        if (!busy) return;
         if (m.type === 'state') setProgress(`${m.events} actions et ${m.shots} captures enregistrées`);
         else if (m.type === 'error') setError(m.message);
       }),
-    [],
+    [busy],
   );
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -60,21 +63,28 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots 
     setStatus('Création de la session…');
     try {
       const created = await createTour(url.trim());
+      if (ctl.signal.aborted) {
+        void discardTour(created.id);
+        return;
+      }
       setSession(created);
       update({ tourId: created.id, tourTarget: created.target });
       bridge.start({ id: created.id, token: created.token, url: created.target });
       setStatus('Enregistrement en cours : naviguez dans l’onglet ouvert par l’extension, puis arrêtez l’enregistrement depuis l’extension.');
       const view = await waitForTour(created.id, ctl.signal);
-
+      ctl.signal.throwIfAborted();
       setPhase('analysing');
       setStatus('Analyse de la visite…');
       const title = hostOf(created.target);
-      const { analysis } = await analyzeTour(created.id, title, setStatus);
+      // Le job serveur continue après un abandon : une visite relancée peut recevoir un 429 jusqu'à sa fin.
+      const { analysis } = await analyzeTour(created.id, title, (line) => { if (!ctl.signal.aborted) setStatus(line); }, ctl.signal);
+      ctl.signal.throwIfAborted();
       setStatus('Chargement des captures…');
       const picked = pickShots(analysis, (view.tour?.shots ?? []).map((s) => s.id));
-      const files = await Promise.all(picked.map(async (p) => ({ file: await fetchTourShot(created.id, p.id), caption: p.caption })));
+      const files = await Promise.all(picked.map(async (p) => ({ file: await fetchTourShot(created.id, p.id, ctl.signal), caption: p.caption })));
+      ctl.signal.throwIfAborted();
       const markdown = await fetchTourMarkdown(created.id, markdownRequest(analysis, title));
-      if (ctl.signal.aborted) return;
+      ctl.signal.throwIfAborted();
       fill(formValues(analysis, title));
       const board = storyboard(analysis.sequences);
       update({ repoContext: markdown, tourDone: true, tourStepCount: view.steps?.length ?? 0, ...(board && { focus: board }) });

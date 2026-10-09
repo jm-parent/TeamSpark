@@ -22,8 +22,9 @@ export async function startDeckAnalysis(file: File): Promise<string> {
   return body.id;
 }
 
-export async function waitForAnalysis<T = DeckAnalysis>(id: string, onLog: (line: string) => void): Promise<{ title: string; analysis: T }> {
+export async function waitForAnalysis<T = DeckAnalysis>(id: string, onLog: (line: string) => void, signal?: AbortSignal): Promise<{ title: string; analysis: T }> {
   for (;;) {
+    signal?.throwIfAborted();
     await sleep(3000);
     const r = await fetch(`/api/jobs/${id}`);
     const j = await r.json();
