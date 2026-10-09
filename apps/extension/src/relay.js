@@ -12,12 +12,16 @@ const toPage = (message) => {
 // Annonce spontanée : la page peut avoir fini de charger avant l'injection.
 toPage({ type: 'pong', version });
 
+const fail = () => toPage({ type: 'error', message: 'L’extension ne répond pas : rechargez-la puis réessayez.' });
+
 addEventListener('message', (e) => {
   if (e.source !== window || e.origin !== location.origin) return;
   const m = parseStudioMessage(e.data);
   if (!m) return;
   if (m.type === 'ping') toPage({ type: 'pong', version });
-  else chrome.runtime.sendMessage(m).catch(() => toPage({ type: 'error', message: 'L’extension ne répond pas : rechargez-la puis réessayez.' }));
+  else {
+    try { chrome.runtime.sendMessage(m).catch(fail); } catch { fail(); }
+  }
 });
 
 chrome.runtime.onMessage.addListener((msg) => {
