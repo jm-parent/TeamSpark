@@ -1600,3 +1600,81 @@ pre {
     display: none;
   }
 }
+
+/* Revue de la visite guidée */
+.blur-picker {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+}
+.blur-picker img {
+  display: block;
+  max-width: 100%;
+  border-radius: 4px;
+}
+.blur-box {
+  position: absolute;
+  background: rgb(0 0 56 / 0.6);
+  border: 2px solid #ffc33c;
+}
+.blur-box.live {
+  background: rgb(255 195 60 / 0.25);
+  border-style: dashed;
+  pointer-events: none;
+}
+.blur-box button {
+  position: absolute;
+  top: -11px;
+  right: -11px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  line-height: 1;
+  cursor: pointer;
+  color: #000038;
+  background: #ffc33c;
+  border: 0;
+  border-radius: 50%;
+}
+.review-steps,
+.review-shots {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.review-steps li,
+.review-shots li {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.75rem;
+  background: var(--tint);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.review-steps li.removed {
+  opacity: 0.55;
+}
+.review-step-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+.review-shots {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.review-shots li:not(.on) img {
+  max-width: 100%;
+  border-radius: 4px;
+  opacity: 0.6;
+}
+.review-preview {
+  max-height: 22rem;
+  overflow: auto;
+  white-space: pre-wrap;
+}
