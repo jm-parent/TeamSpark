@@ -97,3 +97,15 @@ test('une capture qui arrive après l\'arrêt est ignorée', async () => {
   assert.equal(journal.shots.length, 0);
   assert.equal(session.journal.shots.length, 0);
 });
+test('plus aucune capture une fois le plafond d’octets atteint', async () => {
+  const { c, session, grabs } = setup([{ thumb: flat(10), data: Buffer.alloc(LIMITS.shotBytes), ext: 'jpg' }, frame(200)]);
+  session.onEvent({ type: 'navigate', url: 'https://app.example.com/a', title: '' });
+  c.advance(900);
+  await tick();
+  assert.equal(session.journal.shots.length, 1);
+  session.onEvent({ type: 'click', target: { role: 'button', text: 'x' } });
+  c.advance(2000);
+  await tick();
+  assert.equal(grabs(), 1);
+  assert.equal(session.journal.shots.length, 1);
+});

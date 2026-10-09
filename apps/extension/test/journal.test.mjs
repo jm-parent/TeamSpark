@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildVisit, parseTour } from '../../studio/server/tour.mjs';
-import { LIMITS, addEvent, addShot, createJournal, finalize, normalizeEvent } from '../src/journal.js';
+import { LIMITS, addEvent, addShot, createJournal, finalize, normalizeEvent, shotsFull } from '../src/journal.js';
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0]);
 const T0 = 1_000_000;
@@ -69,6 +69,24 @@ test('addShot : refuse les URL qui ne sont pas HTTP(S)', () => {
     assert.equal(addShot(j, { url, ext: 'jpg', data: JPEG }, T0 + 900), undefined);
     assert.deepEqual(j.shots, []);
   }
+});
+
+test('addShot : cumul des octets plafonné', () => {
+  const j = createJournal('https://a.example.com/', T0);
+  const big = Buffer.alloc(LIMITS.shotBytes - 10);
+  assert.equal(addShot(j, { url: 'https://a.example.com/', ext: 'jpg', data: big }, T0 + 900), 's01');
+  assert.equal(addShot(j, { url: 'https://a.example.com/', ext: 'jpg', data: Buffer.alloc(11) }, T0 + 1500), undefined);
+  assert.equal(addShot(j, { url: 'https://a.example.com/', ext: 'jpg', data: Buffer.alloc(10) }, T0 + 1500), 's02');
+  assert.equal(shotsFull(j), true);
+});
+
+test('URL réduites à origine + chemin : événements, cible et captures', () => {
+  const j = createJournal('https://a.example.com/start?token=1#x', T0);
+  assert.equal(j.target, 'https://a.example.com/start');
+  assert.equal(normalizeEvent({ type: 'navigate', url: 'https://a.example.com/p?code=s3cr3t#frag', title: '' }).url, 'https://a.example.com/p');
+  assert.equal(normalizeEvent({ type: 'click', target: { role: 'link', text: 'x' }, url: 'https://a.example.com/p?code=s3cr3t' }).url, 'https://a.example.com/p');
+  addShot(j, { url: 'https://a.example.com/p?code=s3cr3t#frag', ext: 'jpg', data: JPEG }, T0 + 900);
+  assert.equal(j.shots[0].url, 'https://a.example.com/p');
 });
 
 test('finalize : le journal est accepté par la validation du serveur', () => {

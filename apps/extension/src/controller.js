@@ -18,9 +18,12 @@ let result;
 let finished = false;
 let stopTimer;
 let lastReport = 0;
+let granted;
 
 const toStudio = (message) => (pending ? chrome.tabs.sendMessage(pending.studioTabId, { type: 'to-page', message }).catch(() => {}) : undefined);
 const unregister = () => chrome.scripting.unregisterContentScripts({ ids: [RECORDER_ID] }).catch(() => {});
+// L'origine du site n'est rendue qu'après la désinscription du script ; l'échec (origine aussi dans host_permissions) est sans importance.
+const release = () => (granted ? chrome.permissions.remove({ origins: [granted] }).catch(() => {}) : undefined);
 const stopRecorder = () => {
   if (targetTabId !== undefined) chrome.tabs.sendMessage(targetTabId, { type: 'rec:stop' }).catch(() => {});
 };
@@ -68,11 +71,14 @@ async function authorize() {
   try {
     const pattern = originPattern(pending.url);
     if (!(await chrome.permissions.request({ origins: [pattern] }))) return fail('Accès au site refusé : la visite ne peut pas être enregistrée.');
+    granted = pattern;
     await unregister();
     await chrome.scripting.registerContentScripts([{ id: RECORDER_ID, matches: [pattern], js: ['recorder.js'], runAt: 'document_start', persistAcrossSessions: false }]);
     const win = await chrome.windows.create({ url: pending.url, type: 'normal', focused: true });
     targetTabId = win?.tabs?.[0]?.id ?? (await chrome.tabs.query({ windowId: win?.id }))[0]?.id;
   } catch (err) {
+    await unregister();
+    await release();
     return fail(messageOf(err, 'Impossible d’ouvrir le site à enregistrer.'));
   }
   show('Étape 2 sur 2 : revenez ici, cliquez sur « Partager l’onglet » puis choisissez l’onglet du site dans la liste « Onglet Chrome ». L’enregistrement démarre aussitôt ; gardez cette fenêtre ouverte.', [
@@ -81,28 +87,44 @@ async function authorize() {
   ]);
 }
 
+// ImageCapture lit la piste directement : la capture ne dépend pas de l'élément <video>, qu'un navigateur peut suspendre s'il est masqué.
 async function grabFrame() {
-  if (!video.videoWidth) return undefined;
-  const w = Math.min(video.videoWidth, 1600);
-  const h = Math.round((video.videoHeight * w) / video.videoWidth);
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  canvas.getContext('2d').drawImage(video, 0, 0, w, h);
-  const n = CAPTURE.thumb;
-  const small = document.createElement('canvas');
-  small.width = n;
-  small.height = n;
-  const sg = small.getContext('2d', { willReadFrequently: true });
-  sg.drawImage(canvas, 0, 0, n, n);
-  const px = sg.getImageData(0, 0, n, n).data;
-  const thumb = new Uint8Array(n * n);
-  for (let i = 0; i < thumb.length; i++) thumb[i] = Math.round(0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]);
-  for (const quality of [0.85, 0.6]) {
-    const data = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
-    if (data && data.size <= 1_900_000) return { thumb, data, ext: 'jpg' };
+  let bitmap;
+  try {
+    const track = stream?.getVideoTracks()[0];
+    const Capture = /** @type {any} */ (globalThis).ImageCapture;
+    if (track && Capture) bitmap = await new Capture(track).grabFrame();
+  } catch {
+    bitmap = undefined;
   }
-  return undefined;
+  try {
+    const source = bitmap ?? video;
+    const sw = bitmap ? bitmap.width : video.videoWidth;
+    const sh = bitmap ? bitmap.height : video.videoHeight;
+    if (!sw) return undefined;
+    const w = Math.min(sw, 1600);
+    const h = Math.round((sh * w) / sw);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext('2d').drawImage(source, 0, 0, w, h);
+    const n = CAPTURE.thumb;
+    const small = document.createElement('canvas');
+    small.width = n;
+    small.height = n;
+    const sg = small.getContext('2d', { willReadFrequently: true });
+    sg.drawImage(canvas, 0, 0, n, n);
+    const px = sg.getImageData(0, 0, n, n).data;
+    const thumb = new Uint8Array(n * n);
+    for (let i = 0; i < thumb.length; i++) thumb[i] = Math.round(0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]);
+    for (const quality of [0.85, 0.6]) {
+      const data = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+      if (data && data.size <= 1_900_000) return { thumb, data, ext: 'jpg' };
+    }
+    return undefined;
+  } finally {
+    bitmap?.close();
+  }
 }
 
 function report(m) {
@@ -159,6 +181,7 @@ async function finish() {
   stream?.getTracks().forEach((t) => t.stop());
   stopRecorder();
   await unregister();
+  await release();
   result = session.stop();
   if (!result.journal.events.length) return fail('Aucune action n’a été enregistrée : recommencez la visite.');
   await send();
@@ -187,7 +210,10 @@ async function cancel() {
   stream?.getTracks().forEach((t) => t.stop());
   stopRecorder();
   await unregister();
+  await release();
   void toStudio({ type: 'error', message: 'Visite annulée depuis l’extension.' });
+  // Sans « pending », le service worker ne signale pas une seconde fois la fermeture de la fenêtre.
+  await chrome.storage.session.remove('pending');
   window.close();
 }
 

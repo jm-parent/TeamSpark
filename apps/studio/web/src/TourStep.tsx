@@ -47,6 +47,7 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots,
       listen((m) => {
         if (!busy) return;
         if (m.type === 'state') setProgress(`${m.events} actions et ${m.shots} captures enregistrées`);
+        else if (m.type === 'started' || m.type === 'uploaded') setError('');
         else if (m.type === 'error') setError(m.message);
       }),
     [busy],

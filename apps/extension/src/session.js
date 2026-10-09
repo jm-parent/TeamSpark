@@ -1,5 +1,5 @@
 import { CaptureScheduler, captureDelay, isDuplicate } from './capture.js';
-import { addEvent, addShot, createJournal, finalize, isFull, normalizeEvent } from './journal.js';
+import { addEvent, addShot, createJournal, finalize, isFull, normalizeEvent, shotsFull } from './journal.js';
 
 // Une visite en cours : transforme les événements du script d'enregistrement en journal et en captures.
 export class RecordingSession {
@@ -9,7 +9,7 @@ export class RecordingSession {
     this.now = now;
     this.journal = createJournal(target, now());
     this.recording = true;
-    this.lastUrl = target;
+    this.lastUrl = this.journal.target;
     this.lastThumb = undefined;
     this.scheduler = new CaptureScheduler({ capture: () => this.capture(), now, setTimer, clearTimer });
   }
@@ -31,7 +31,7 @@ export class RecordingSession {
   }
 
   async capture() {
-    if (!this.recording) return;
+    if (!this.recording || shotsFull(this.journal)) return;
     const frame = await this.grabFrame();
     if (!frame || !this.recording || isDuplicate(this.lastThumb, frame.thumb)) return;
     if (!addShot(this.journal, { url: this.lastUrl, ext: frame.ext, data: frame.data }, this.now())) return;

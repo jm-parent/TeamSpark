@@ -18,7 +18,9 @@ Un troisième parcours part d’une présentation PowerPoint : Studio convertit 
 
 ## Extension « Je vous montre »
 
-`apps/extension` est une extension Chrome/Edge (Manifest V3) qui enregistre une visite guidée d’un site et l’envoie à Studio. Les mots de passe et les champs sensibles ne sont jamais enregistrés ; les captures passent par le partage d’onglet de Chrome.
+`apps/extension` est une extension Chrome/Edge (Manifest V3) qui enregistre une visite guidée d’un site et l’envoie à Studio. Les valeurs des champs mot de passe et des champs sensibles ne sont jamais enregistrées, mais **les captures ne sont pas masquées** : elles montrent tout ce qui est visible à l’écran (y compris un mot de passe affiché). Les valeurs saisies dans les autres champs et le texte des éléments cliqués sont envoyés tels quels (le serveur applique ensuite un second masquage par motifs), et le contenu est transmis aux modèles pendant l’analyse. Relisez donc la visite et floutez ce qui doit l’être dans Studio, et choisissez le bon onglet dans le sélecteur de partage de Chrome.
+
+Limites : un seul onglet est enregistré (iframes ignorées ; les nouveaux onglets et les redirections vers une autre origine ne sont pas suivis), pour 30 minutes, 60 captures et 5 000 événements au plus. L’origine de Studio doit correspondre exactement à `STUDIO_ORIGINS` (`localhost` n’est pas `127.0.0.1`). Ne réduisez aucune des deux fenêtres (site et contrôle) pendant l’enregistrement.
 
 ```sh
 STUDIO_ORIGINS=https://studio.exemple.com npm run extension:build
@@ -33,6 +35,7 @@ Pour la charger : Chrome ou Edge → `chrome://extensions` → mode développeur
 
 - `apps/teamspark` — portail d’affichage React/Vite. Son manifeste est généré à partir de `apps/teamspark/projects/`.
 - `apps/studio` — interface React/Vite et API Hono pour l’import, l’analyse et la génération.
+- `apps/extension` — extension Chrome/Edge qui enregistre une visite guidée d’un site pour Studio.
 - `docs/screenshots` — captures intégrées à cette présentation.
 
 ## Démarrage local

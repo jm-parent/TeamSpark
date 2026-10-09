@@ -1,6 +1,12 @@
 import { isHttpUrl } from './protocol.js';
 
-export const LIMITS = { durationMs: 30 * 60_000, events: 5000, shots: 60 };
+export const LIMITS = { durationMs: 30 * 60_000, events: 5000, shots: 60, shotBytes: 90_000_000 };
+
+// Origine + chemin seulement : requêtes et fragments d'URL portent souvent des jetons.
+export const bareUrl = (url) => {
+  const u = new URL(url);
+  return u.origin + u.pathname;
+};
 
 const TYPES = new Set(['navigate', 'click', 'input', 'submit', 'scroll', 'mark']);
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -11,11 +17,11 @@ export function normalizeEvent(raw) {
   const e = { type: raw.type };
   if (raw.type === 'navigate') {
     if (typeof raw.url !== 'string' || !isHttpUrl(raw.url)) return undefined;
-    e.url = text(raw.url, 2000);
+    e.url = text(bareUrl(raw.url), 2000);
     e.title = text(raw.title, 200);
   } else if (raw.type === 'click') {
     e.target = { role: text(raw.target?.role, 40), text: text(raw.target?.text, 200) };
-    if (typeof raw.url === 'string' && isHttpUrl(raw.url)) e.url = text(raw.url, 2000);
+    if (typeof raw.url === 'string' && isHttpUrl(raw.url)) e.url = text(bareUrl(raw.url), 2000);
   } else if (raw.type === 'input') {
     e.field = { label: text(raw.field?.label, 200), kind: text(raw.field?.kind, 40) };
     if (raw.masked === true || text(raw.field?.kind, 40).toLowerCase() === 'password') e.masked = true;
@@ -26,7 +32,7 @@ export function normalizeEvent(raw) {
   return e;
 }
 
-export const createJournal = (target, now) => ({ target, startedAt: now, events: [], shots: [] });
+export const createJournal = (target, now) => ({ target: bareUrl(target), startedAt: now, events: [], shots: [], bytes: 0 });
 export const elapsed = (j, now) => Math.max(0, Math.floor(now - j.startedAt));
 export const isFull = (j, now) => j.events.length >= LIMITS.events || elapsed(j, now) >= LIMITS.durationMs;
 
@@ -37,10 +43,14 @@ export function addEvent(j, event, now) {
   return e;
 }
 
+export const shotsFull = (j) => j.shots.length >= LIMITS.shots || j.bytes >= LIMITS.shotBytes;
+
 export function addShot(j, { url, ext, data }, now) {
-  if (!isHttpUrl(url) || j.shots.length >= LIMITS.shots || elapsed(j, now) > LIMITS.durationMs) return undefined;
+  const size = data.size ?? data.byteLength;
+  if (!isHttpUrl(url) || shotsFull(j) || j.bytes + size > LIMITS.shotBytes || elapsed(j, now) > LIMITS.durationMs) return undefined;
   const id = `s${String(j.shots.length + 1).padStart(2, '0')}`;
-  j.shots.push({ id, t: elapsed(j, now), url, file: `${id}.${ext}`, data });
+  j.bytes += size;
+  j.shots.push({ id, t: elapsed(j, now), url: bareUrl(url), file: `${id}.${ext}`, data });
   const last = j.events.at(-1);
   if (last && !last.shot) last.shot = id;
   return id;
