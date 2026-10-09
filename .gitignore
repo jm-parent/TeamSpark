@@ -3,3 +3,6 @@ dist
 .env
 apps/teamspark/public/manifest.json
 apps/teamspark/public/projects
+
+.worktrees
+.superpowers
