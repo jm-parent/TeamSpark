@@ -18,6 +18,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/teamspark/package.json apps/teamspark/
 COPY apps/studio/package.json apps/studio/
+COPY apps/extension/package.json apps/extension/
 RUN npm ci
 
 COPY apps/teamspark/scripts apps/teamspark/scripts
