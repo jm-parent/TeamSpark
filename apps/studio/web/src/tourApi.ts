@@ -1,5 +1,5 @@
 import { waitForAnalysis } from './deckApi';
-import type { TourAnalysis } from './tourFlow';
+import type { TourAnalysis, TourEvent, TourStepView } from './tourFlow';
 
 export type TourSession = { id: string; token: string; target: string; tokenExpiresAt: number };
 export type TourView = {
@@ -7,8 +7,8 @@ export type TourView = {
   status: 'waiting' | 'received';
   target: string;
   expiresAt: number;
-  tour?: { shots: { id: string; ext: 'png' | 'jpg' }[] };
-  steps?: { title: string }[];
+  tour?: { events: TourEvent[]; shots: { id: string; ext: 'png' | 'jpg' }[] };
+  steps?: TourStepView[];
   markdown?: string;
 };
 
@@ -72,3 +72,5 @@ export async function fetchTourShot(id: string, shotId: string, signal?: AbortSi
   const blob = await r.blob();
   return new File([blob], `${shotId}.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`, { type: blob.type });
 }
+
+export const shotUrl = (id: string, shotId: string) => `/api/tours/${id}/shots/${shotId}`;

@@ -1,0 +1,212 @@
+import { useEffect, useState } from 'react';
+import BlurPicker from './BlurPicker';
+import { blurImage } from './blurImage';
+import type { Draft } from './draft';
+import { fetchTourMarkdown, fetchTourShot, getTour, shotUrl, type TourView } from './tourApi';
+import { hostOf, type TourAnalysis } from './tourFlow';
+import {
+  MAX_SHOTS,
+  addBlur,
+  defaultEdits,
+  initialShots,
+  maskableInputs,
+  removeBlur,
+  reviewRequest,
+  selected,
+  setCaption,
+  setLabel,
+  toggleMasked,
+  toggleRemoved,
+  toggleShot,
+  type Edits,
+  type ReviewMeta,
+  type ShotEdit,
+} from './tourReview';
+
+type Props = {
+  draft: Draft;
+  update: (patch: Partial<Draft>) => void;
+  analysis?: TourAnalysis;
+  onShots: (items: { file: File; caption: string }[]) => void;
+};
+
+// Monté seulement pendant l'étape : les modifications non validées sont perdues en la quittant ; la validation applique tout d'un coup.
+export default function TourReview({ draft, update, analysis, onShots }: Props) {
+  const [view, setView] = useState<TourView>();
+  const [edits, setEdits] = useState<Edits>();
+  const [meta, setMeta] = useState<ReviewMeta>({ title: '', context: '', interpretation: '' });
+  const [shots, setShots] = useState<ShotEdit[]>();
+  const [preview, setPreview] = useState('');
+  const [error, setError] = useState('');
+  const [validating, setValidating] = useState(false);
+
+  useEffect(() => {
+    if (!draft.tourId) {
+      setError('Aucune visite à relire : revenez à l’étape précédente.');
+      return;
+    }
+    const ctl = new AbortController();
+    getTour(draft.tourId, ctl.signal)
+      .then((v) => {
+        if (!v.steps || !v.tour) throw new Error('La visite n’a pas encore été reçue.');
+        setView(v);
+        setEdits(defaultEdits(v.steps, analysis));
+        setMeta({ title: draft.fields.title || hostOf(v.target), context: analysis?.description ?? '', interpretation: analysis?.interpretation ?? '' });
+        setShots(initialShots(v.tour.shots.map((s) => s.id), analysis));
+      })
+      .catch((err: Error) => {
+        if (!ctl.signal.aborted) setError(err.message);
+      });
+    return () => ctl.abort();
+  }, [draft.tourId]);
+
+  useEffect(() => {
+    if (!view || !edits) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      fetchTourMarkdown(view.id, reviewRequest(edits, meta)).then(
+        (md) => live && setPreview(md),
+        () => {},
+      );
+    }, 400);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [view, edits, meta]);
+
+  // Toute modification après une validation oblige à valider de nouveau.
+  const touch = () => {
+    if (draft.tourReviewed) update({ tourReviewed: false });
+  };
+  const editSteps = (fn: (e: Edits) => Edits) => (touch(), setEdits((e) => e && fn(e)));
+  const editShots = (fn: (s: ShotEdit[]) => ShotEdit[]) => (touch(), setShots((s) => s && fn(s)));
+  const editMeta = (change: Partial<ReviewMeta>) => (touch(), setMeta((m) => ({ ...m, ...change })));
+
+  async function validate() {
+    if (!view || !edits || !shots) return;
+    setValidating(true);
+    setError('');
+    try {
+      const markdown = await fetchTourMarkdown(view.id, reviewRequest(edits, meta));
+      const files = await Promise.all(
+        selected(shots).map(async (s) => ({ file: await blurImage(await fetchTourShot(view.id, s.id), s.blurs), caption: s.caption })),
+      );
+      update({ repoContext: markdown, tourReviewed: true });
+      onShots(files);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setValidating(false);
+    }
+  }
+
+  if (!view || !edits || !shots) {
+    return (
+      <section className="panel">
+        <h2>Revue de la visite</h2>
+        {error ? <p className="error" role="alert">{error}</p> : <p className="hint" role="status">Chargement de la visite…</p>}
+      </section>
+    );
+  }
+
+  const steps = view.steps ?? [];
+  const events = view.tour?.events ?? [];
+  const count = selected(shots).length;
+
+  return (
+    <section className="panel">
+      <h2>Revue de la visite</h2>
+      <p className="hint">
+        Relisez ce qui sera transmis à la génération : renommez ou retirez des étapes, masquez des valeurs saisies, choisissez et floutez les captures.
+      </p>
+
+      <label>
+        Titre du document
+        <input value={meta.title} maxLength={200} onChange={(e) => editMeta({ title: e.target.value })} />
+      </label>
+      <label>
+        Contexte
+        <textarea rows={2} value={meta.context} maxLength={2000} onChange={(e) => editMeta({ context: e.target.value })} />
+      </label>
+      <label>
+        Interprétation <small>(rédigée par l’IA, modifiable)</small>
+        <textarea rows={3} value={meta.interpretation} maxLength={4000} onChange={(e) => editMeta({ interpretation: e.target.value })} />
+      </label>
+
+      <h3>Étapes observées</h3>
+      <ol className="review-steps">
+        {steps.map((s, i) => {
+          const removed = edits.removedSteps.includes(i);
+          return (
+            <li key={i} className={removed ? 'removed' : ''}>
+              <div className="review-step-head">
+                <input
+                  value={edits.labels[i] ?? ''}
+                  disabled={removed}
+                  maxLength={200}
+                  aria-label={`Libellé de l’étape ${i + 1}`}
+                  onChange={(e) => editSteps((x) => setLabel(x, i, e.target.value))}
+                />
+                <button type="button" className="link" onClick={() => editSteps((x) => toggleRemoved(x, i))}>
+                  {removed ? 'Rétablir' : 'Retirer'}
+                </button>
+              </div>
+              <small>{s.url}</small>
+              {!removed &&
+                maskableInputs(s, events).map((m) => (
+                  <label key={m.event} className="check">
+                    <input type="checkbox" checked={edits.maskedEvents.includes(m.event)} onChange={() => editSteps((x) => toggleMasked(x, m.event))} />
+                    Masquer « {m.label} » : {m.value}
+                  </label>
+                ))}
+            </li>
+          );
+        })}
+      </ol>
+
+      <h3>Captures ({count}/{MAX_SHOTS} retenues)</h3>
+      <ul className="review-shots">
+        {shots.map((s) => (
+          <li key={s.id} className={s.checked ? 'on' : ''}>
+            <label className="check">
+              <input type="checkbox" checked={s.checked} disabled={!s.checked && count >= MAX_SHOTS} onChange={() => editShots((x) => toggleShot(x, s.id))} />
+              Capture {s.id}
+            </label>
+            {s.checked ? (
+              <>
+                <BlurPicker
+                  src={shotUrl(view.id, s.id)}
+                  blurs={s.blurs}
+                  onAdd={(r) => editShots((x) => addBlur(x, s.id, r))}
+                  onRemove={(i) => editShots((x) => removeBlur(x, s.id, i))}
+                />
+                <small className="hint">Glissez sur l’image pour flouter une zone.</small>
+                <input
+                  value={s.caption}
+                  maxLength={200}
+                  placeholder="Légende (optionnelle)"
+                  aria-label={`Légende de la capture ${s.id}`}
+                  onChange={(e) => editShots((x) => setCaption(x, s.id, e.target.value))}
+                />
+              </>
+            ) : (
+              <img loading="lazy" src={shotUrl(view.id, s.id)} alt="" />
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <details>
+        <summary>Document transmis à la génération</summary>
+        <pre className="review-preview">{preview || 'Aperçu en cours de calcul…'}</pre>
+      </details>
+
+      <button type="button" className="btn" disabled={validating} onClick={validate}>
+        {validating ? 'Validation…' : draft.tourReviewed ? 'Revue validée : revalider' : 'Valider la revue'}
+      </button>
+      {draft.tourReviewed && !validating && <p className="hint" role="status">Revue validée : vous pouvez passer à l’étape suivante.</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
+  );
+}

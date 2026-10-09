@@ -27,6 +27,7 @@ export type Draft = {
   tourTarget: string;
   tourStepCount: number;
   tourDone: boolean;
+  tourReviewed: boolean;
 };
 
 export const EMPTY: Draft = {
@@ -52,6 +53,7 @@ export const EMPTY: Draft = {
   tourTarget: '',
   tourStepCount: 0,
   tourDone: false,
+  tourReviewed: false,
 };
 
 const keyOf = (login: string) => `teamspark-draft:${login}`;
