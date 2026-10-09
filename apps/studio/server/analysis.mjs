@@ -1,5 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readTourAnalysis } from './tour-analysis.mjs';
 
 const MAX_SLIDES = 8;
 const MAX_SEQUENCES = 8;
@@ -25,6 +26,7 @@ const readOptional = (path) => {
 
 // Lit analysis.json écrit par l'agent ; la sortie est bornée car elle vient d'un modèle qui a lu du code non fiable.
 export function readAnalysis(dir) {
+  if (existsSync(join(dir, 'visite.md'))) return readTourAnalysis(dir); // visite guidée : autre schéma
   let raw;
   try {
     raw = JSON.parse(readFileSync(join(dir, 'analysis.json'), 'utf8'));

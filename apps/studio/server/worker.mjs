@@ -7,6 +7,7 @@ import { createInterface } from 'node:readline';
 import { CopilotClient } from '@github/copilot-sdk';
 import { createGuard } from './guard.mjs';
 import { tierFor } from './pricing.mjs';
+import { tourPrompt } from './tour-analysis.mjs';
 
 const jobDir = resolve(process.env.STUDIO_JOB_DIR);
 const skillsDir = resolve(process.env.STUDIO_SKILLS_DIR || join(homedir(), '.agents', 'skills'));
@@ -153,7 +154,11 @@ async function main() {
 
   try {
     if (analyze) {
-      const prompt = existsSync(join(jobDir, 'deck.md')) ? deckPrompt() : analyzePrompt();
+      const prompt = existsSync(join(jobDir, 'visite.md'))
+        ? tourPrompt({ images: existsSync(join(jobDir, 'shots')) })
+        : existsSync(join(jobDir, 'deck.md'))
+          ? deckPrompt()
+          : analyzePrompt();
       await session.sendAndWait({ prompt }, 8 * 60_000);
       emit({ type: 'done' });
       return;
