@@ -59,7 +59,7 @@ Journal JSON versionné (`version: 1`) :
 - **Types d'événements** : `navigate`, `click`, `input`, `submit`, `scroll` (agrégé), `mark` (repère manuel facultatif). Les clics décrivent leur cible par rôle et texte visible, jamais par sélecteur CSS.
 - **Champs masqués** : `masked: true` et aucune `value`. Le masquage est appliqué dans l'extension avant tout envoi.
 - **Plafonds** : 30 minutes, 5 000 événements, 60 captures de 2 Mo au plus (PNG ou JPEG), valeurs tronquées à 500 caractères, envoi total de 100 Mo au plus.
-- **Validation serveur** : schéma strict, types et tailles bornés, `t` croissants, URL `http(s)` uniquement, captures vérifiées par signature de fichier (comme `brief.mjs`). Un second masquage serveur couvre les motifs reconnus (jetons, longues suites de chiffres, adresses e-mail hors domaine de démonstration).
+- **Validation serveur** : schéma strict, types et tailles bornés, `t` jamais décroissants, URL `http(s)` uniquement et réduites à origine + chemin (paramètres, fragments et identifiants retirés, car ils portent souvent des jetons), captures vérifiées par signature de fichier (comme `brief.mjs`). Un second masquage serveur couvre les motifs reconnus (jetons, longues suites de chiffres, adresses e-mail hors domaine de démonstration).
 - **Captures** : dédoublonnées par empreinte d'image, ordonnées par `t`.
 
 ### `visite.md`
