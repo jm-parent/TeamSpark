@@ -44,3 +44,7 @@ export const markdownRequest = (a: TourAnalysis, title: string) => ({
   interpretation: a.interpretation,
   labels: a.stepLabels,
 });
+
+// Formes renvoyées par GET /api/tours/:id (plans 2 et 3a).
+export type TourEvent = { type: string; value?: string; masked?: boolean; field?: { label: string; kind: string } };
+export type TourStepView = { title: string; url: string; actions: string[]; actionEvents: number[]; shots: string[]; events: number[] };
