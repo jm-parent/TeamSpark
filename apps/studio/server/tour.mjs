@@ -116,3 +116,63 @@ export function maskTour(tour) {
     })),
   };
 }
+
+const oneLine = (s) => String(s).replace(/\s+/g, ' ').trim();
+
+function describe(e) {
+  switch (e.type) {
+    case 'click':
+      return `clic sur « ${oneLine(e.target.text || e.target.role || 'élément')} »`;
+    case 'input':
+      return e.masked ? `saisie dans « ${oneLine(e.field.label)} » (valeur masquée)` : `saisie dans « ${oneLine(e.field.label)} » : ${oneLine(e.value)}`;
+    case 'submit':
+      return 'envoi du formulaire';
+    case 'scroll':
+      return 'défilement de la page';
+    case 'mark':
+      return `repère : ${oneLine(e.note)}`;
+  }
+}
+
+export function groupSteps(events, target) {
+  const steps = [];
+  for (const e of events) {
+    if (e.type === 'navigate') steps.push({ title: oneLine(e.title || e.url), url: e.url, actions: [], shots: [] });
+    else if (!steps.length) steps.push({ title: 'Page de départ', url: target, actions: [], shots: [] });
+    const step = steps.at(-1);
+    const action = describe(e);
+    if (action) step.actions.push(action);
+    if (e.shot) step.shots.push(e.shot);
+  }
+  return steps;
+}
+
+// Les faits viennent uniquement du journal ; l'IA n'ajoute que la section « Interprétations ».
+export function tourMarkdown(tour, { title = '', context = '', interpretation = '' } = {}) {
+  const steps = groupSteps(tour.events, tour.target);
+  const seconds = Math.round((Date.parse(tour.endedAt) - Date.parse(tour.startedAt)) / 1000);
+  const actions = tour.events.filter((e) => ['click', 'input', 'submit'].includes(e.type)).length;
+  const lines = [
+    `# Visite : ${oneLine(title) || tour.target}`,
+    '',
+    `Contexte : ${oneLine(context) || 'non précisé'}. Site de départ : ${tour.target}`,
+    '',
+    '## Parcours',
+    '',
+    ...steps.flatMap((s, i) => [
+      `${i + 1}. ${s.title} — ${s.url}`,
+      ...s.actions.map((a) => `   - action : ${a}`),
+      `   - résultat : ${i < steps.length - 1 ? `arrivée sur « ${steps[i + 1].title} »` : 'fin de la visite'}`,
+      ...(s.shots.length ? [`   - capture : ${s.shots.join(', ')}`] : []),
+    ]),
+    '',
+    '## Faits observés',
+    '',
+    `- Durée : ${seconds} s`,
+    `- Étapes : ${steps.length}`,
+    `- Actions : ${actions}`,
+    `- Captures : ${tour.shots.length}`,
+  ];
+  if (interpretation) lines.push('', "## Interprétations (rédigées par l'IA, non vérifiées)", '', interpretation);
+  return lines.join('\n') + '\n';
+}

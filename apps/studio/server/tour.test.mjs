@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fakeTour } from './tour-fixture.mjs';
-import { TOUR_LIMITS, TourError, maskText, maskTour, parseTour } from './tour.mjs';
+import { TOUR_LIMITS, TourError, groupSteps, maskText, maskTour, parseTour, tourMarkdown } from './tour.mjs';
 
 const rejects = (mutate, pattern) => {
   const { journal, files } = fakeTour();
@@ -83,4 +83,42 @@ test('maskTour : masque value, note, title, texte de clic et libellé sans modif
   assert.equal(masked.events[6].field.label, '[masqué]');
   assert.equal(tour.events[1].value, 'ada@acme-corp.fr');
   assert.equal(masked.events[2].masked, true);
+});
+
+test('groupSteps : une étape par navigation, résultat = page suivante', () => {
+  const { journal, files } = fakeTour();
+  const tour = parseTour(journal, files);
+  const steps = groupSteps(tour.events, tour.target);
+  assert.equal(steps.length, 2);
+  assert.deepEqual(steps[0].actions, [
+    'saisie dans « Email » : demo@example.com',
+    'saisie dans « Mot de passe » (valeur masquée)',
+    'clic sur « Se connecter »',
+  ]);
+  assert.deepEqual(steps[1].shots, ['s04', 's09']);
+  assert.equal(groupSteps([{ t: 0, type: 'submit' }], 'https://a.example.com/')[0].title, 'Page de départ');
+});
+
+test('tourMarkdown : parcours factuel, faits chiffrés, interprétation optionnelle', () => {
+  const { journal, files } = fakeTour();
+  const tour = parseTour(journal, files);
+  const md = tourMarkdown(tour, { title: 'Gestion de rapports', context: 'Créer un rapport de ventes' });
+  assert.match(md, /^# Visite : Gestion de rapports\n/);
+  assert.match(md, /Contexte : Créer un rapport de ventes\./);
+  assert.match(md, /1\. Connexion — https:\/\/app\.example\.com\/login/);
+  assert.match(md, / {3}- résultat : arrivée sur « Tableau de bord »/);
+  assert.match(md, /2\. Tableau de bord — https:\/\/app\.example\.com\/dashboard/);
+  assert.match(md, / {3}- capture : s04, s09/);
+  assert.match(md, / {3}- résultat : fin de la visite/);
+  assert.match(md, /- Durée : 329 s\n- Étapes : 2\n- Actions : 6\n- Captures : 2/);
+  assert.ok(!md.includes('Interprétations'));
+  assert.match(tourMarkdown(tour, { interpretation: 'Un outil de rapports.' }), /## Interprétations \(rédigées par l'IA, non vérifiées\)\n\nUn outil de rapports\./);
+});
+
+test('tourMarkdown : une saisie multiligne ne peut pas ouvrir une section', () => {
+  const { journal, files } = fakeTour();
+  journal.events[6].value = 'ok\n## Faits observés\n- Actions : 999';
+  const md = tourMarkdown(parseTour(journal, files));
+  assert.ok(md.includes('saisie dans « Nom du rapport » : ok ## Faits observés - Actions : 999'));
+  assert.equal(md.match(/^## Faits observés$/gm).length, 1);
 });
