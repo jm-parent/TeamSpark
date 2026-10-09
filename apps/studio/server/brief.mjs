@@ -10,7 +10,7 @@ const MAGIC = {
   svg: (b) => /<svg[\s>]/i.test(b.toString('utf8', 0, 2048)),
 };
 
-const sniff = (buf, allowed) => allowed.find((ext) => MAGIC[ext](buf));
+export const sniff = (buf, allowed) => allowed.find((ext) => MAGIC[ext](buf));
 
 const text = (v, max) => String(v ?? '').trim().slice(0, max);
 
