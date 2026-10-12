@@ -2,6 +2,45 @@ import { useRef } from 'react';
 import SparkyArt from './SparkyArt';
 import { COLORS, DEFAULT_PREFS, GLASSES, HATS, setPrefs, useSparky } from './sparkyStore';
 
+type AccessoryOption = { id: string; label: string };
+
+export function AccessoryPicker({ legend, name, items, value, icons, onChange }: {
+  legend: string;
+  name: string;
+  items: readonly AccessoryOption[];
+  value: string;
+  icons: Readonly<Record<string, string>>;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <fieldset className="sparky-accessory-picker">
+      <legend>{legend}</legend>
+      <div className="sparky-accessory-options">
+        {items.map((item) => (
+          <label key={item.id} className="sp-option">
+            <input type="radio" name={name} value={item.id} checked={value === item.id} onChange={() => onChange(item.id)} />
+            <span className="sp-option-icon" aria-hidden="true">{icons[item.id]}</span>
+            <span className="sp-option-label">{item.label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+const HAT_ICONS: Record<(typeof HATS)[number]['id'], string> = {
+  none: '⊘',
+  cap: '🧢',
+  wizard: '🧙',
+  crown: '👑',
+  party: '🎉',
+};
+const GLASSES_ICONS: Record<(typeof GLASSES)[number]['id'], string> = {
+  none: '⊘',
+  round: '👓',
+  sun: '🕶️',
+};
+
 export default function SparkySettings() {
   const { prefs } = useSparky();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -24,18 +63,8 @@ export default function SparkySettings() {
             </label>
           ))}
         </fieldset>
-        <label>
-          Chapeau
-          <select value={prefs.hat} onChange={(e) => setPrefs({ hat: e.target.value })}>
-            {HATS.map((h) => <option key={h.id} value={h.id}>{h.label}</option>)}
-          </select>
-        </label>
-        <label>
-          Lunettes
-          <select value={prefs.glasses} onChange={(e) => setPrefs({ glasses: e.target.value })}>
-            {GLASSES.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
-          </select>
-        </label>
+        <AccessoryPicker legend="Chapeau" name="sparky-hat" items={HATS} value={prefs.hat} icons={HAT_ICONS} onChange={(hat) => setPrefs({ hat })} />
+        <AccessoryPicker legend="Lunettes" name="sparky-glasses" items={GLASSES} value={prefs.glasses} icons={GLASSES_ICONS} onChange={(glasses) => setPrefs({ glasses })} />
         <label className="check">
           <input type="checkbox" checked={prefs.visible} onChange={(e) => setPrefs({ visible: e.target.checked })} /> Afficher Sparky (sinon, les messages restent dans la page)
         </label>

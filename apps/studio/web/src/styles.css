@@ -1880,6 +1880,77 @@ pre {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+.sparky-accessory-picker {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.sparky-accessory-picker legend {
+  margin-bottom: 0.4rem;
+  padding: 0;
+}
+.sparky-accessory-options {
+  display: flex;
+  gap: 0.55rem;
+  overflow-x: auto;
+  padding: 0.2rem 0.15rem 0.45rem;
+  scroll-snap-type: x proximity;
+}
+.sparky-dialog .sp-option {
+  position: relative;
+  display: grid;
+  flex: 0 0 88px;
+  min-height: 90px;
+  align-content: center;
+  justify-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+  cursor: pointer;
+  scroll-snap-align: start;
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+.sp-option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.sp-option:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.sp-option:has(input:checked)::after {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  content: '';
+}
+.sp-option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.sp-option-icon {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+.sp-option-label {
+  max-width: 100%;
+  line-height: 1.2;
+}
 .sparky-dialog-actions {
   display: flex;
   gap: 0.75rem;

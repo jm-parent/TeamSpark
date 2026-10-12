@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <title>TeamSpark Studio</title>
+  <rect width="96" height="96" rx="22" fill="#0e243b"/>
+  <path d="M14 77c1-11 6-18 15-18 6 0 10 3 13 9m40 9C81 66 75 59 67 59c-6 0-10 3-13 9" fill="none" stroke="#168be2" stroke-linecap="round" stroke-width="8"/>
+  <circle cx="29" cy="48" r="7" fill="#38a9e6"/>
+  <circle cx="67" cy="48" r="7" fill="#43c5c8"/>
+  <path d="M31 81c1-13 7-20 17-20s16 7 17 20" fill="none" stroke="#28bfd0" stroke-linecap="round" stroke-width="9"/>
+  <circle cx="48" cy="48" r="7" fill="#72e0e2"/>
+  <path d="m48 9 4 10 10 4-10 4-4 10-4-10-10-4 10-4 4-10Z" fill="#a4f1ff"/>
+</svg>
