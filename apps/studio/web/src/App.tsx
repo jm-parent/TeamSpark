@@ -4,6 +4,8 @@ import { clearDraft } from './draft';
 import JobScreen from './JobScreen';
 import Login from './Login';
 import NewJob from './NewJob';
+import Sparky from './Sparky';
+import SparkySettings from './SparkySettings';
 import ThemeSwitcher from './Theme';
 
 type Auth = 'loading' | 'out' | { login: string };
@@ -46,11 +48,12 @@ export default function App() {
     <div className="app">
       <header className="bar">
         <Brand />
-        <p className="who">
+        <div className="who">
           <ThemeSwitcher />
+          <SparkySettings />
           {auth.login}
           <button className="link" onClick={logout}>Se déconnecter</button>
-        </p>
+        </div>
       </header>
       <main className="app-main">
         {jobId ? (
@@ -60,6 +63,7 @@ export default function App() {
         )}
       </main>
       <div className="version">v{__APP_VERSION__}</div>
+      <Sparky />
     </div>
   );
 }

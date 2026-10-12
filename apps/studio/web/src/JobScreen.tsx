@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JobView } from './types';
+import Err from './Err';
 import Journal from './Journal';
 import Recap from './Recap';
+import { sparkyCheer, sparkySay, useSparkyBusy, useSparkyStep } from './sparkyStore';
 import Ticker from './Ticker';
 
 // Suit le bas du journal tant que l'utilisateur n'a pas remonté la page.
@@ -37,11 +39,18 @@ export default function JobScreen({ id, onReset }: { id: string; onReset: () => 
     return () => es.close();
   }, [id]);
 
+  const running = !!job && (job.status === 'queued' || job.status === 'running');
+  useSparkyStep('job', []);
+  useSparkyBusy(running);
+  useEffect(() => {
+    if (job?.status === 'done') (sparkySay('La vidéo est prête !', 'hint'), sparkyCheer());
+  }, [job?.status]);
+
   if (error)
     return (
       <section className="job">
         <h1>Introuvable</h1>
-        <p className="error">{error}</p>
+        <Err text={error} />
         <button className="btn" onClick={onReset}>Nouvelle génération</button>
       </section>
     );
@@ -52,7 +61,7 @@ export default function JobScreen({ id, onReset }: { id: string; onReset: () => 
     return (
       <section className="job">
         <h1>La génération a échoué</h1>
-        <p className="error">{job.error}</p>
+        <Err text={job.error} />
         <Journal log={job.log} open />
         <button className="btn" onClick={() => (location.hash = `#/edit/${job.id}`)}>Modifier et relancer</button>
         <button className="btn ghost" onClick={onReset}>Revenir au formulaire</button>

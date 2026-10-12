@@ -1,0 +1,53 @@
+# Sparky, la mascotte de Studio — design
+
+## Objectif
+
+Donner un visage aux retours de Studio : un petit personnage pixel-art, **Sparky**, accompagne l'utilisateur sur toutes les pages connectées. Il annonce les erreurs et les indications, réagit à la saisie, « réfléchit » pendant les appels à l'IA et suit la progression. Il est personnalisable (couleur, chapeau, lunettes).
+
+## Expérience
+
+- Sparky vit dans une bande en bas de la page et s'y promène seul. Son design reprend la créature bleue à antennes de la maquette fournie, redessinée en SVG pixel-art (aucun asset distant, aucune dépendance).
+- **Humeurs** (priorité décroissante) : déplacement > nourrissage > joie > parole > réflexion > saisie > repos.
+  - Saisie : un écouteur global `input` le fait taper sur un petit clavier.
+  - Réflexion : les états « occupé » existants (import, analyses, amélioration, job en cours) le font réfléchir.
+  - Parole : une bulle de dialogue ; les erreurs sont en `role="alert"` et restent jusqu'à fermeture, les indications se retirent seules.
+- **Erreurs** : dites par Sparky, plus affichées inline. Si Sparky est masqué dans les réglages, le message revient inline.
+- **Indications** : le texte reste dans la page ; Sparky ajoute une phrase fixe par étape (une fois par session) et réagit à la fin d'une génération.
+- **Clic** : menu avec « Nourrir » (animation pure, rien de persistant) et « Que dois-je faire ? ».
+- **Conseil IA** : une phrase de conseil, et éventuellement un élément à montrer. Sparky se rend à l'élément, le met en surbrillance et le désigne, puis revient en bas.
+  - Moyen de déplacement selon la distance : **échelle** (proche), **ailes** (moyen), **jetpack** (haut ou lointain) ; à pied si l'élément est au niveau du sol.
+- **Personnalisation** : bouton « Sparky » dans l'en-tête → dialogue avec aperçu (6 couleurs, 5 chapeaux, 3 paires de lunettes, afficher/masquer, réinitialiser). Enregistré dans `localStorage`, comme le thème.
+
+## Architecture
+
+Client (`apps/studio/web/src/`) :
+- `sparkyStore.ts` : catalogue et préférences validés, `pickMood`, `pickGear`, mini-store (`useSyncExternalStore`) et API (`sparkySay`, `sparkyDismiss`, `useSparkyBusy`, `sparkyContext`, …). Sans accès DOM à l'import, testable avec `node --test`.
+- `SparkyArt.tsx` : sprite en calques (corps, yeux, antennes, chapeaux, lunettes, clavier, ailes, jetpack).
+- `Sparky.tsx` : bande fixe, promenade, bulle, menu, nourrissage, trajet vers un élément.
+- `SparkySettings.tsx` : réglages dans l'en-tête.
+- `Err.tsx` : remplace les `<p className="error" role="alert">` ; envoie à Sparky ou rend l'ancien paragraphe.
+- Les éléments montrables portent `data-sparky="<id>"`.
+
+Serveur (`apps/studio/server/`) :
+- `sparky.mjs` calqué sur `improve.mjs` : session Copilot sans outil, prompt avec données entre balises, sortie JSON `{ text, target }`.
+- `POST /api/sparky-advice` : 4 Ko max, authentifié, une requête à la fois par compte (429), erreur → 502.
+
+## Confidentialité du conseil
+
+Le serveur ne reçoit que : l'étape (liste blanche), les identifiants des champs remplis (liste blanche), les identifiants des éléments montrables présents (liste blanche) et la dernière erreur affichée (tronquée à 200 caractères). Jamais le contenu saisi. La cible renvoyée par le modèle est revalidée côté serveur et côté client.
+
+## Accessibilité
+
+- Bulle `role="alert"` (erreur) ou `role="status"` ; Sparky est un bouton ; menu et dialogue navigables au clavier, focus rendu à la fermeture.
+- `prefers-reduced-motion` : pas de promenade ni de trajet ; surbrillance et bulle uniquement.
+- Le conseil nomme toujours l'élément montré ; le focus n'est jamais déplacé de force.
+
+## Hors périmètre
+
+Sauvegarde serveur des préférences, faim ou humeur persistante, sons, textes générés par l'IA hors conseil, question libre, envoi du contenu saisi, Sparky sur la page de connexion.
+
+## Validation
+
+- `npm test -w apps/studio` : `pickMood`, `pickGear`, validation des préférences, prompt et nettoyage du conseil.
+- `npm run build -w apps/studio`.
+- Vérification dans le navigateur : promenade, saisie, réflexion, erreur en bulle, nourrir, conseil avec trajet, réglages persistés, mouvement réduit, fenêtre étroite.

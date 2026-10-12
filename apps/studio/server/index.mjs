@@ -14,6 +14,7 @@ import { buildExtensionZip } from './extension.mjs';
 import { RepoError, describeRepo, downloadRepo, fetchRepo } from './repo.mjs';
 import { improveFocus } from './improve.mjs';
 import { listModels } from './models.mjs';
+import { adviseUser, cleanContext } from './sparky.mjs';
 import { DEFAULT_TIER, ESTIMATE, tierFor } from './pricing.mjs';
 import { createJob, getJob, hasActiveJob, jobDir, newJobDir, publicView } from './runner.mjs';
 import { mountTourRoutes } from './tour-routes.mjs';
@@ -157,6 +158,22 @@ app.post('/api/improve-focus', bodyLimit({ maxSize: 16_000, onError: (c) => c.js
     return c.json({ error: 'Amélioration impossible, réessayez.' }, 502);
   } finally {
     improving.delete(user.id);
+  }
+});
+
+// Conseil de Sparky : le client n'envoie que des identifiants (étape, champs remplis, éléments montrables) ; une requête en vol par compte.
+const advising = new Set();
+app.post('/api/sparky-advice', bodyLimit({ maxSize: 4_000, onError: (c) => c.json({ error: 'Requête trop volumineuse.' }, 413) }), async (c) => {
+  const user = c.get('user');
+  if (advising.has(user.id)) return c.json({ error: 'Un conseil est déjà en cours.' }, 429);
+  advising.add(user.id);
+  try {
+    const model = (await listModels(user.id, user.token)).some((m) => m.id === ANALYSIS_MODEL) ? ANALYSIS_MODEL : '';
+    return c.json(await adviseUser({ token: user.token, model, ...cleanContext(await c.req.json().catch(() => ({}))) }));
+  } catch {
+    return c.json({ error: 'Conseil indisponible, réessayez.' }, 502);
+  } finally {
+    advising.delete(user.id);
   }
 });
 

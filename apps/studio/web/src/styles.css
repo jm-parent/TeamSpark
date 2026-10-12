@@ -475,7 +475,7 @@ pre {
   width: 100%;
   max-width: 1100px;
   margin: 0 auto;
-  padding: 2rem 1rem 4rem;
+  padding: 2rem 1rem 6rem;
 }
 .app .card {
   background: var(--surface);
@@ -500,6 +500,7 @@ pre {
   border-color: var(--line-hi);
 }
 .who {
+  margin: 1em 0;
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -1683,4 +1684,427 @@ pre {
   max-height: 22rem;
   overflow: auto;
   white-space: pre-wrap;
+}
+
+/* Sparky, la mascotte */
+.sparky-ground {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  background: var(--raised);
+  border-top: 1px solid var(--hairline);
+  pointer-events: none;
+  z-index: 48;
+}
+.sparky {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  transition:
+    left var(--dx, 0s) linear,
+    bottom var(--dy, 0s) ease-in-out;
+}
+.sparky-btn {
+  pointer-events: auto;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+.sparky-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.sparky-bubble,
+.sparky-menu {
+  position: absolute;
+  pointer-events: auto;
+  background: var(--raised);
+  color: var(--text);
+  border: 1px solid var(--raised-hi);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+.sparky-bubble {
+  bottom: calc(100% + 6px);
+  width: max-content;
+  max-width: min(300px, calc(100vw - 24px));
+  max-height: 40vh;
+  overflow: auto;
+  padding: 0.55rem 0.7rem;
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+.sparky-bubble.error {
+  border-color: var(--danger);
+}
+.sparky-bubble.error span {
+  color: var(--danger);
+}
+.sparky-bubble button {
+  flex: none;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+  padding: 0 0.1rem;
+}
+.sparky.bl .sparky-bubble {
+  left: 0;
+}
+.sparky.bc .sparky-bubble {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.sparky.br .sparky-bubble {
+  right: 0;
+}
+.sparky.below .sparky-bubble {
+  bottom: auto;
+  top: calc(100% + 6px);
+}
+.sparky-menu {
+  bottom: 8px;
+  left: 100%;
+  display: grid;
+  overflow: hidden;
+}
+.sparky.menu-left .sparky-menu {
+  left: auto;
+  right: 100%;
+}
+.sparky-menu button {
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  padding: 0.5rem 0.8rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sparky-menu button:hover,
+.sparky-menu button:focus-visible {
+  background: var(--raised-hi);
+  outline: none;
+}
+.sparky-ladder {
+  position: fixed;
+  bottom: 6px;
+  width: 36px;
+  height: 0;
+  z-index: 49;
+  pointer-events: none;
+  transition: height 0.45s steps(9);
+  --wood: #c98a4b;
+  background:
+    repeating-linear-gradient(to top, transparent 0 10px, var(--wood) 10px 14px),
+    linear-gradient(90deg, var(--wood) 0 4px, transparent 4px calc(100% - 4px), var(--wood) calc(100% - 4px));
+}
+[data-sparky-on] {
+  outline: 3px solid var(--safran);
+  outline-offset: 3px;
+  animation: sparky-ring 1s ease-in-out infinite alternate;
+}
+@keyframes sparky-ring {
+  to {
+    outline-offset: 6px;
+  }
+}
+
+.sparky-dialog {
+  width: min(440px, calc(100vw - 2rem));
+  padding: 1.25rem;
+  color: var(--text);
+  background: var(--canvas);
+  border: 1px solid var(--raised-hi);
+  border-radius: 8px;
+}
+.sparky-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+.sparky-dialog[open] {
+  display: grid;
+  gap: 1rem;
+}
+.sparky-dialog h2 {
+  margin: 0;
+}
+.sparky-preview {
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: var(--raised);
+  border-radius: 8px;
+}
+.sparky-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.sparky-colors legend {
+  margin-bottom: 0.4rem;
+  padding: 0;
+}
+.app .sp-swatch {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  cursor: pointer;
+}
+.sp-swatch input {
+  position: absolute;
+  opacity: 0;
+}
+.sp-swatch span {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 2px solid transparent;
+}
+.sp-swatch input:checked + span {
+  border-color: var(--text);
+}
+.sp-swatch input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.sparky-dialog-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+}
+
+/* Pixel-art : poses */
+.sp {
+  display: block;
+  overflow: visible;
+}
+.sp .sp-eyes,
+.sp .sp-ant,
+.sp .sp-wing,
+.sp .sp-fire,
+.sp .sp-mouth,
+.sp .sp-heart {
+  transform-box: fill-box;
+}
+.sp-keys,
+.sp-dots,
+.sp-food,
+.sp-heart {
+  display: none;
+}
+.sp-bob {
+  animation: sp-bob 1.4s steps(1, end) infinite;
+}
+.sp-eyes {
+  transform-origin: center;
+  animation: sp-blink 4.5s infinite;
+}
+.sp-walk .sp-bob {
+  animation-duration: 0.35s;
+}
+.sp-typing .sp-bob {
+  animation-duration: 0.5s;
+}
+.sp-typing .sp-keys,
+.sp-thinking .sp-dots {
+  display: inline;
+}
+.sp-k1 {
+  animation: sp-flick 0.3s steps(1) infinite;
+}
+.sp-k2 {
+  animation: sp-flick 0.3s steps(1) infinite -0.15s;
+}
+.sp-thinking .sp-ant-l {
+  transform-origin: 100% 100%;
+  animation: sp-wobble 0.7s ease-in-out infinite alternate;
+}
+.sp-thinking .sp-ant-r {
+  transform-origin: 0 100%;
+  animation: sp-wobble 0.7s ease-in-out infinite alternate-reverse;
+}
+.sp-dots rect {
+  animation: sp-dot 1.2s steps(1) infinite;
+}
+.sp-dots rect:nth-child(2) {
+  animation-delay: 0.3s;
+}
+.sp-dots rect:nth-child(3) {
+  animation-delay: 0.6s;
+}
+.sp-talking .sp-mouth,
+.sp-point .sp-mouth {
+  transform-origin: center;
+  animation: sp-chomp 0.3s steps(1) infinite;
+}
+.sp-eating .sp-mouth {
+  transform-origin: center;
+  animation: sp-chomp 0.3s steps(1) infinite 0.7s;
+}
+.sp-eating .sp-food {
+  display: inline;
+  animation: sp-drop 0.7s linear forwards;
+}
+.sp-eating .sp-heart,
+.sp-cheer .sp-heart {
+  display: inline;
+  animation: sp-rise 1s ease-out 0.9s both;
+}
+.sp-cheer .sp-heart {
+  animation-delay: 0s;
+  animation-iteration-count: infinite;
+}
+.sp-eating .sp-heart-b {
+  animation-delay: 1.05s;
+}
+.sp-cheer .sp-heart-b {
+  animation-delay: 0.15s;
+}
+.sp-cheer .sp-bob {
+  animation: sp-hop 0.5s ease-out infinite;
+}
+.sp-point .sp-bob {
+  animation: sp-hop 1s ease-in-out infinite;
+}
+.sp-climb .sp-bob {
+  animation: sp-shake 0.4s steps(1) infinite;
+}
+.sp-fly .sp-bob,
+.sp-jet .sp-bob {
+  animation: sp-hover 0.7s ease-in-out infinite alternate;
+}
+.sp-wing-l {
+  transform-origin: 100% 100%;
+  animation: sp-flap-l 0.3s ease-in-out infinite alternate;
+}
+.sp-wing-r {
+  transform-origin: 0 100%;
+  animation: sp-flap-r 0.3s ease-in-out infinite alternate;
+}
+.sp-fire {
+  transform-origin: 50% 0;
+  animation: sp-fire 0.15s steps(1) infinite;
+}
+@keyframes sp-bob {
+  50% {
+    transform: translateY(-1px);
+  }
+}
+@keyframes sp-blink {
+  96% {
+    transform: scaleY(1);
+  }
+  98% {
+    transform: scaleY(0.1);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+@keyframes sp-flick {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes sp-wobble {
+  from {
+    transform: rotate(-12deg);
+  }
+  to {
+    transform: rotate(12deg);
+  }
+}
+@keyframes sp-dot {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes sp-chomp {
+  50% {
+    transform: scaleY(2);
+  }
+}
+@keyframes sp-drop {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(17px);
+    opacity: 0;
+  }
+}
+@keyframes sp-rise {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+}
+@keyframes sp-hop {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes sp-shake {
+  50% {
+    transform: translateX(1px);
+  }
+}
+@keyframes sp-hover {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-2px);
+  }
+}
+@keyframes sp-flap-l {
+  from {
+    transform: rotate(-20deg);
+  }
+  to {
+    transform: rotate(8deg);
+  }
+}
+@keyframes sp-flap-r {
+  from {
+    transform: rotate(20deg);
+  }
+  to {
+    transform: rotate(-8deg);
+  }
+}
+@keyframes sp-fire {
+  50% {
+    transform: scaleY(1.4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-food {
+    display: none !important;
+  }
 }

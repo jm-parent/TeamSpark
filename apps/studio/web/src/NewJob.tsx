@@ -3,9 +3,11 @@ import ChoiceScreen, { FLOW_NAMES } from './ChoiceScreen';
 import DeckStep from './DeckStep';
 import { fetchSlide, slideUrl } from './deckApi';
 import { EMPTY, useDraft, type Draft, type Kind, type LogoMode } from './draft';
+import Err from './Err';
 import { examples, loadExampleImage, tonePresets } from './examples';
 import { CostEstimate, ModelPicker, minDurationFor, modelId, useModels } from './ModelPicker';
 import RepoStep from './RepoStep';
+import { useSparkyBusy, useSparkyStep } from './sparkyStore';
 import Stepper, { type StepDef } from './Stepper';
 import TourStep from './TourStep';
 import TourReview from './TourReviewStep';
@@ -123,6 +125,15 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   const idx = route ? route.n - 1 : -1;
   const step = steps[idx];
 
+  const FILLABLE = ['title', 'description', 'useCase', 'audience', 'features', 'team', 'link', 'status'] as const;
+  const filled: string[] = [
+    ...FILLABLE.filter((k) => draft.fields[k].trim()),
+    ...(draft.shotCount > 0 ? ['shots'] : []),
+    ...(draft.focus.trim() ? ['focus'] : []),
+    ...(draft.toneChoice ? ['tone'] : []),
+  ];
+  useSparkyStep(step?.id ?? 'choice', filled);
+  useSparkyBusy(repoBusy || busy || improving || !!loadingExample);
   // Sens du dernier changement d'étape : fixe pendant qu'on reste sur la même étape, pour ne pas relancer l'animation.
   const nav = useRef({ idx, dir: 'to-next' });
   if (nav.current.idx !== idx) nav.current = { idx, dir: idx > nav.current.idx ? 'to-next' : 'to-prev' };
@@ -152,7 +163,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   if (editId)
     return (
       <section className="job">
-        <p className={editError ? 'error' : 'hint'}>{editError || 'Chargement de la génération…'}</p>
+        {editError ? <Err text={editError} /> : <p className="hint">Chargement de la génération…</p>}
         {editError && <button type="button" className="btn" onClick={() => (location.hash = '#/new')}>Nouveau formulaire</button>}
       </section>
     );
@@ -371,15 +382,15 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
           )}
           <label>
             Titre *
-            <input {...field('title')} required maxLength={80} placeholder="Ex: Refonte du portail client et agent conversationnel unifié" />
+            <input {...field('title')} data-sparky="title" required maxLength={80} placeholder="Ex: Refonte du portail client et agent conversationnel unifié" />
           </label>
           <label>
             Description *
-            <textarea {...field('description')} required rows={3} maxLength={2000} placeholder="Que fait l'initiative, en quelques phrases ?" />
+            <textarea {...field('description')} data-sparky="description" required rows={3} maxLength={2000} placeholder="Que fait l'initiative, en quelques phrases ?" />
           </label>
           <label>
             Cas d'usage normal *
-            <textarea {...field('useCase')} required rows={5} maxLength={4000} placeholder="Qui l'utilise, dans quel contexte, étape par étape, jusqu'au résultat." />
+            <textarea {...field('useCase')} data-sparky="useCase" required rows={5} maxLength={4000} placeholder="Qui l'utilise, dans quel contexte, étape par étape, jusqu'au résultat." />
           </label>
         </fieldset>
 
@@ -388,26 +399,26 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
           <div className="cols">
             <label>
               Public visé
-              <input {...field('audience')} maxLength={1000} placeholder="Ex: Équipes produit, développeurs, clients finaux" />
+              <input {...field('audience')} data-sparky="audience" maxLength={1000} placeholder="Ex: Équipes produit, développeurs, clients finaux" />
             </label>
             <label>
               Fonctionnalités clés
-              <textarea {...field('features')} rows={3} maxLength={3000} placeholder="Ex: Génération IA, export vidéo, scoring automatique" />
+              <textarea {...field('features')} data-sparky="features" rows={3} maxLength={3000} placeholder="Ex: Génération IA, export vidéo, scoring automatique" />
             </label>
           </div>
           <div className="cols">
             <label>
               <span>Équipe <small>(séparée par des virgules, 5 max)</small></span>
-              <input {...field('team')} placeholder="Prénom Nom, Prénom Nom" />
+              <input {...field('team')} data-sparky="team" placeholder="Prénom Nom, Prénom Nom" />
             </label>
             <label>
               <span>Lien public <small>(produit ou dépôt)</small></span>
-              <input {...field('link')} type="url" placeholder="https://…" />
+              <input {...field('link')} data-sparky="link" type="url" placeholder="https://…" />
             </label>
           </div>
           <label>
             <span>Bandeau de statut <small>(affiché sur l’écran TeamSpark, 40 caractères max)</small></span>
-            <input {...field('status')} list="status-suggestions" maxLength={40} placeholder="Ex: Recherche de dev, Projet en cours" />
+            <input {...field('status')} data-sparky="status" list="status-suggestions" maxLength={40} placeholder="Ex: Recherche de dev, Projet en cours" />
             <datalist id="status-suggestions">
               <option value="Projet en cours" />
               <option value="Recherche de dev" />
@@ -424,7 +435,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
           {draft.shotCount > 0 && shots.length === 0 && (
             <p className="note" role="status">Vos captures ne sont pas conservées au rechargement de la page : importez-les de nouveau.</p>
           )}
-          <label className="drop">
+          <label className="drop" data-sparky="shots">
             <b>Glissez vos captures ici, ou <u>parcourez vos fichiers</u></b>
             <span>8 max, dans l'ordre du parcours · PNG, JPG, WebP</span>
             <input
@@ -469,7 +480,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
             </>
           )}
 
-          <div className="choices" role="radiogroup" aria-label="Logo">
+          <div className="choices" role="radiogroup" aria-label="Logo" data-sparky="logo">
             {([['ai', 'Généré par l’IA', 'Recommandé'], ['upload', 'Mon logo', 'Import direct'], ['none', 'Sans logo', 'Neutre']] as const).map(([v, label, sub]) => (
               <label key={v} className="choice">
                 <input type="radio" name="logoMode" value={v} checked={draft.logoMode === v} onChange={() => update({ logoMode: v as LogoMode })} />
@@ -490,6 +501,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
           <label>
             Ce que je veux voir dans la vidéo <small>(facultatif)</small>
             <textarea
+              data-sparky="focus"
               rows={5}
               maxLength={2000}
               value={draft.focus}
@@ -498,7 +510,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
             />
           </label>
           <div className="focus-actions">
-            <button type="button" className="btn ghost" disabled={improving || !draft.focus.trim()} onClick={improve}>
+            <button type="button" className="btn ghost" data-sparky="improve" disabled={improving || !draft.focus.trim()} onClick={improve}>
               {improving ? 'Amélioration…' : 'Améliorer ✨'}
             </button>
             {beforeImprove !== undefined && !improving && (
@@ -506,10 +518,10 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
             )}
             <span className="hint">{draft.focus.length}/2000</span>
           </div>
-          {improveError && <p className="error" role="alert">{improveError}</p>}
+          <Err text={improveError} />
           <label>
             Ton de l’animation
-            <select value={draft.toneChoice} onChange={(e) => update({ toneChoice: e.target.value })}>
+            <select data-sparky="tone" value={draft.toneChoice} onChange={(e) => update({ toneChoice: e.target.value })}>
               <option value="">Aucun ton imposé</option>
               {tonePresets.map(({ label, value }) => <option key={value} value={value}>{label}</option>)}
               <option value="custom">Personnalisé</option>
@@ -552,7 +564,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
           <p className="note">0 = moins d’images · 100 = plus d’images. C’est une préférence de composition, pas un quota de scènes.</p>
           <label>
             Durée de la vidéo : {duration} s
-            <input type="range" min={minDuration} max={120} step={5} value={duration} onChange={(e) => update({ duration: Number(e.target.value) })} />
+            <input data-sparky="duration" type="range" min={minDuration} max={120} step={5} value={duration} onChange={(e) => update({ duration: Number(e.target.value) })} />
           </label>
           <ModelPicker info={info} failed={failed} value={draft.model} onChange={(model) => update({ model })} />
           <CostEstimate info={info} model={draft.model} duration={duration} logoAi={draft.logoMode === 'ai'} />
@@ -611,10 +623,10 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
         </fieldset>
       )}
 
-      {error && <p className="error" role="alert">{error}</p>}
+      <Err text={error} />
       <div className="wizard-nav">
         <button type="button" className="btn ghost" disabled={idx === 0 || busy} onClick={() => go(idx - 1)}>Précédent</button>
-        <button className="btn" disabled={busy || ((step.id === 'repo' || step.id === 'deck' || step.id === 'tour') && repoBusy)}>{last ? (busy ? 'Envoi…' : 'Lancer la génération') : 'Suivant'}</button>
+        <button className="btn" data-sparky="next" disabled={busy || ((step.id === 'repo' || step.id === 'deck' || step.id === 'tour') && repoBusy)}>{last ? (busy ? 'Envoi…' : 'Lancer la génération') : 'Suivant'}</button>
       </div>
       {last && <p className="hint center">Génération motorisée par votre accès GitHub Copilot</p>}
     </form>

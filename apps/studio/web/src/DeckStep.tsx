@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchSlide, startDeckAnalysis, waitForAnalysis, type DeckAnalysis } from './deckApi';
 import type { Draft } from './draft';
+import Err from './Err';
 import Journal from './Journal';
 
 type Props = {
@@ -50,13 +51,13 @@ export default function DeckStep({ draft, update, fill, hidden, onBusy, onSlides
   return (
     <section className="panel" hidden={hidden}>
       <h2>Importer une présentation PowerPoint</h2>
-      <label className="drop">
+      <label className="drop" data-sparky="deckFile">
         <b>{file ? file.name : <>Glissez votre présentation ici, ou <u>parcourez vos fichiers</u></>}</b>
         <span>.pptx · 30 Mo max · 40 slides rendues au plus</span>
         <input type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={(e) => setFile(e.currentTarget.files?.[0])} />
       </label>
       <p className="hint">Le contenu de la présentation (texte, notes et images des slides) est envoyé aux modèles GitHub Copilot pour l’analyse.</p>
-      <button type="button" className="btn ghost" disabled={busy || !file} onClick={analyze}>
+      <button type="button" className="btn ghost" data-sparky="deckAnalyze" disabled={busy || !file} onClick={analyze}>
         {busy ? 'Analyse…' : draft.deckDone ? 'Ré-analyser' : 'Analyser la présentation'}
       </button>
       {busy && <p className="hint" role="status">{status}</p>}
@@ -83,7 +84,7 @@ export default function DeckStep({ draft, update, fill, hidden, onBusy, onSlides
           )}
         </>
       )}
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Err text={hidden ? '' : error} />}
       {error && errorLog.length > 0 && <Journal log={errorLog} open />}
     </section>
   );

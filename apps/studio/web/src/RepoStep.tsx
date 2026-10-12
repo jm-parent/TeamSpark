@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Err from './Err';
 import type { Draft } from './draft';
 
 type RepoImport = { fields: Record<string, string>; context: string; repo: { source: string; isPublic: boolean; hasReadme: boolean } };
@@ -89,6 +90,7 @@ export default function RepoStep({ draft, update, fill, hidden, onBusy }: Props)
         <label>
           URL du dépôt GitHub ou Azure DevOps
           <input
+            data-sparky="repoUrl"
             type="text"
             inputMode="url"
             value={draft.repoUrl}
@@ -105,13 +107,13 @@ export default function RepoStep({ draft, update, fill, hidden, onBusy }: Props)
       <label className="check">
         <input type="checkbox" checked={draft.wantAnalysis} onChange={(e) => update({ wantAnalysis: e.target.checked })} /> Analyser le code avec l'IA (cas d'usage, navigation, écrans ; quelques minutes)
       </label>
-      <button type="button" className="btn ghost" disabled={importing || !!analyzing || !draft.repoUrl.trim()} onClick={importRepo}>
+      <button type="button" className="btn ghost" data-sparky="repoImport" disabled={importing || !!analyzing || !draft.repoUrl.trim()} onClick={importRepo}>
         {importing ? 'Import…' : draft.repoDone ? 'Ré-importer' : 'Importer'}
       </button>
       {analyzing && <p className="hint" role="status">Analyse du code en cours : {analyzing}</p>}
       {note && <p className="hint" role="status">{note}</p>}
       {!note && draft.repoDone && <p className="hint">Dépôt importé : vous pouvez passer à l'étape suivante.</p>}
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Err text={hidden ? '' : error} />}
       {draft.analysisText && (
         <details>
           <summary>Analyse du code transmise à la génération</summary>

@@ -42,7 +42,7 @@ export function ModelPicker({ info, failed, value, onChange }: { info?: ModelsIn
   return (
     <label>
       Coût de la génération
-      <select value={modelId(info, value)} onChange={(e) => onChange(e.target.value)}>
+      <select data-sparky="model" value={modelId(info, value)} onChange={(e) => onChange(e.target.value)}>
         {info.models.map((m) => (
           <option key={m.id} value={m.id}>
             {m.name}

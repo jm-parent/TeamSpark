@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import BlurPicker from './BlurPicker';
 import { blurImage } from './blurImage';
 import type { Draft } from './draft';
+import Err from './Err';
 import { fetchTourMarkdown, fetchTourShot, getTour, shotUrl, type TourView } from './tourApi';
 import { hostOf, type TourAnalysis } from './tourFlow';
 import {
@@ -133,7 +134,7 @@ export default function TourReview({ draft, update, analysis, onShots }: Props) 
     return (
       <section className="panel">
         <h2>Revue de la visite</h2>
-        {error ? <p className="error" role="alert">{error}</p> : <p className="hint" role="status">Chargement de la visite…</p>}
+        {error ? <Err text={error} /> : <p className="hint" role="status">Chargement de la visite…</p>}
       </section>
     );
   }
@@ -235,7 +236,7 @@ export default function TourReview({ draft, update, analysis, onShots }: Props) 
         {validating ? 'Validation…' : draft.tourReviewed ? 'Revue validée : revalider' : 'Valider la revue'}
       </button>
       {draft.tourReviewed && !validating && <p className="hint" role="status">Revue validée : vous pouvez passer à l’étape suivante.</p>}
-      {error && <p className="error" role="alert">{error}</p>}
+      <Err text={error} />
     </section>
   );
 }

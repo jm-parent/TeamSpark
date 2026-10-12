@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Draft } from './draft';
+import Err from './Err';
 import Journal from './Journal';
 import { analyzeTour, createTour, discardTour, fetchTourMarkdown, fetchTourShot, waitForTour, type TourSession, type TourView } from './tourApi';
 import { bridge, detectExtension, isHttpUrl, listen } from './tourBridge';
@@ -162,6 +163,7 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots,
         <input
           type="text"
           inputMode="url"
+          data-sparky="tourUrl"
           value={url}
           disabled={busy}
           onChange={(e) => update({ tourUrl: e.target.value })}
@@ -197,7 +199,7 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots,
       {busy ? (
         <button type="button" className="btn ghost" onClick={abandon}>Abandonner la visite</button>
       ) : (
-        <button type="button" className="btn ghost" disabled={!canStart} onClick={start}>
+        <button type="button" className="btn ghost" data-sparky="tourStart" disabled={!canStart} onClick={start}>
           {draft.tourDone ? 'Refaire une visite' : 'Démarrer la visite'}
         </button>
       )}
@@ -230,7 +232,7 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots,
           )}
         </>
       )}
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Err text={hidden ? '' : error} />}
       {error && errorLog.length > 0 && <Journal log={errorLog} open />}
     </section>
   );

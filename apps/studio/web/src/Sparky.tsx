@@ -1,0 +1,218 @@
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import SparkyArt from './SparkyArt';
+import { findTarget, getSparkyContext, pickGear, pickMood, sparkyDismiss, sparkyFeed, sparkySay, sparkyTyping, useSparky, useSparkyBusy, visibleTargets, type Gear } from './sparkyStore';
+
+const GROUND = 6;
+const W = 96;
+const H = 64;
+const noMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), Math.max(a, b));
+
+type View = { x: number; y: number; dx: number; dy: number; flip: boolean; pose?: string; gear?: Gear; ladder: number; walk: boolean };
+const HOME: View = { x: 24, y: 0, dx: 0, dy: 0, flip: false, ladder: 0, walk: false };
+
+// Attente interrompue par `signal` (Échap, clic sur Sparky, fermeture de la bulle).
+const wait = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((done) => {
+    const t = setTimeout(done, ms);
+    signal?.addEventListener('abort', () => (clearTimeout(t), done()), { once: true });
+  });
+
+export default function Sparky() {
+  const { prefs, bubble, thinking, typing, eating, cheer } = useSparky();
+  const [view, setViewState] = useState(HOME);
+  const [menu, setMenu] = useState(false);
+  const [advising, setAdvising] = useState(false);
+  const viewRef = useRef(view);
+  const trip = useRef<AbortController | undefined>(undefined);
+  const alive = useRef(true);
+  const btn = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const setView = (patch: Partial<View>) => setViewState((viewRef.current = { ...viewRef.current, ...patch }));
+
+  useSparkyBusy(advising);
+
+  useEffect(() => {
+    alive.current = true; // StrictMode remonte l'effet : le drapeau doit être réarmé
+    return () => void (alive.current = false);
+  }, []);
+
+  // Saisie : tout évènement `input` de la page fait taper Sparky.
+  useEffect(() => {
+    document.addEventListener('input', sparkyTyping);
+    return () => document.removeEventListener('input', sparkyTyping);
+  }, []);
+
+  const mood = pickMood({ trip: !!view.pose, eating, cheer, talking: !!bubble, thinking, typing });
+  const idle = mood === 'idle' && !menu;
+
+  // Promenade : de temps en temps, un petit tour vers un point au hasard de la bande.
+  useEffect(() => {
+    if (!idle || noMotion()) return;
+    let walkEnd: ReturnType<typeof setTimeout>;
+    const t = setTimeout(() => {
+      const x = Math.random() * Math.max(0, innerWidth - W - 16) + 8;
+      const dist = Math.abs(x - viewRef.current.x);
+      setView({ x, dx: dist / 60, flip: x < viewRef.current.x, walk: true });
+      walkEnd = setTimeout(() => setView({ walk: false }), (dist / 60) * 1000);
+    }, 3000 + Math.random() * 5000);
+    return () => (clearTimeout(t), clearTimeout(walkEnd));
+  }, [idle, view.walk]);
+
+  useEffect(() => {
+    const onResize = () => setView({ x: clamp(viewRef.current.x, 8, innerWidth - W - 8), dx: 0 });
+    addEventListener('resize', onResize);
+    return () => removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    if (!menu) return;
+    box.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    const close = (refocus: boolean) => (setMenu(false), refocus && btn.current?.focus());
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close(true);
+    const onDown = (e: PointerEvent) => !box.current?.contains(e.target as Node) && close(false);
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDown);
+    return () => (document.removeEventListener('keydown', onKey), document.removeEventListener('pointerdown', onDown));
+  }, [menu]);
+
+  // Échap interrompt un trajet en cours.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && trip.current?.abort();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  async function goTo(el: HTMLElement, signal: AbortSignal) {
+    const comfy = (r: DOMRect) => r.top > 80 && r.bottom < innerHeight - H - 40;
+    if (!comfy(el.getBoundingClientRect())) {
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      await wait(650, signal);
+    }
+    const r = el.getBoundingClientRect();
+    const left = r.left >= 130;
+    const x = clamp(left ? r.left - 80 : r.right - 16, 8, innerWidth - W - 8);
+    const lift = clamp(innerHeight - r.bottom - GROUND, 0, innerHeight - GROUND - H - 8);
+    const from = viewRef.current;
+    const gear = pickGear(Math.abs(x - from.x), lift);
+    const walkSecs = Math.abs(x - from.x) / 260 + 0.2;
+    if (gear === 'walk' || gear === 'ladder') {
+      setView({ x, dx: walkSecs, flip: !left, pose: 'walk' });
+      await wait(walkSecs * 1000 + 100);
+      if (gear === 'ladder') {
+        setView({ ladder: lift, pose: 'idle', gear });
+        await wait(550);
+        const climb = lift / 110 + 0.3;
+        setView({ y: lift, dy: climb, pose: 'climb', gear });
+        await wait(climb * 1000 + 150);
+      }
+    } else {
+      const secs = Math.max(Math.hypot(x - from.x, lift) / 320, 0.6);
+      setView({ x, y: lift, dx: secs, dy: secs, flip: !left, pose: gear === 'wings' ? 'fly' : 'jet', gear });
+      await wait(secs * 1000 + 150);
+    }
+    setView({ pose: gear === 'wings' ? 'fly' : gear === 'jetpack' ? 'jet' : 'point' });
+  }
+
+  async function goHome(home: number) {
+    const v = viewRef.current;
+    if (v.gear === 'ladder') {
+      const down = v.y / 110 + 0.3;
+      setView({ y: 0, dy: down, pose: 'climb' });
+      await wait(down * 1000 + 150);
+      setView({ ladder: 0, pose: 'idle', gear: undefined });
+      await wait(450);
+    } else if (v.gear) {
+      const secs = Math.max(Math.hypot(home - v.x, v.y) / 320, 0.6);
+      setView({ x: home, y: 0, dx: secs, dy: secs, flip: home < v.x });
+      await wait(secs * 1000 + 150);
+    }
+    const dist = Math.abs(home - viewRef.current.x);
+    setView({ x: home, dx: dist / 260 + 0.2, flip: home < viewRef.current.x, pose: 'walk', gear: undefined, y: 0 });
+    await wait(dist / 260 * 1000 + 300);
+    setView({ pose: undefined, dx: 0, dy: 0, walk: false });
+  }
+
+  async function showTarget(el: HTMLElement) {
+    const ctl = new AbortController();
+    trip.current = ctl;
+    const home = viewRef.current.x;
+    const motion = !noMotion();
+    el.dataset.sparkyOn = '';
+    try {
+      if (motion) await goTo(el, ctl.signal);
+      await wait(motion ? 9000 : 8000, ctl.signal);
+    } finally {
+      delete el.dataset.sparkyOn;
+      trip.current = undefined;
+      if (motion && alive.current) await goHome(home);
+    }
+  }
+
+  async function advise() {
+    setMenu(false);
+    if (advising || trip.current) return;
+    sparkyDismiss();
+    setAdvising(true);
+    try {
+      const { step, filled } = getSparkyContext();
+      const targets = visibleTargets();
+      const lastError = bubble?.kind === 'error' ? bubble.text : '';
+      const r = await fetch('/api/sparky-advice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ step, filled, targets, lastError }),
+      });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok || !body.text) throw new Error();
+      const el = body.target && targets.includes(body.target) ? findTarget(body.target) : undefined;
+      sparkySay(body.text, 'advice');
+      if (el) void showTarget(el);
+    } catch {
+      sparkySay('Je n’arrive pas à réfléchir, réessayez dans un instant.', 'hint');
+    } finally {
+      setAdvising(false);
+    }
+  }
+
+  const feed = () => (setMenu(false), sparkyFeed());
+
+  if (!prefs.visible) return null;
+
+  const pose = view.pose ?? (view.walk ? 'walk' : mood);
+  const side = view.x < 120 ? 'bl' : view.x > innerWidth - W - 160 ? 'br' : 'bc';
+  const below = view.y > innerHeight - 300;
+  const style = { left: view.x, bottom: GROUND + view.y, '--dx': `${view.dx}s`, '--dy': `${view.dy}s` } as CSSProperties;
+
+  return (
+    <>
+      <div className="sparky-ground" aria-hidden="true" />
+      {view.ladder > 0 && <div className="sparky-ladder" style={{ left: view.x + 30, height: view.ladder }} aria-hidden="true" />}
+      <div ref={box} className={`sparky ${side}${below ? ' below' : ''}${view.x > innerWidth - W - 200 ? ' menu-left' : ''}`} style={style}>
+        {bubble && (
+          <div className={`sparky-bubble ${bubble.kind}`} role={bubble.kind === 'error' ? 'alert' : 'status'}>
+            <span>{bubble.text}</span>
+            <button type="button" aria-label="Fermer le message" onClick={() => (trip.current?.abort(), sparkyDismiss(bubble.id))}>✕</button>
+          </div>
+        )}
+        {menu && (
+          <div className="sparky-menu" role="menu" aria-label="Sparky">
+            <button type="button" role="menuitem" onClick={feed}>Nourrir Sparky</button>
+            <button type="button" role="menuitem" onClick={advise}>Que dois-je faire ?</button>
+          </div>
+        )}
+        <button
+          ref={btn}
+          type="button"
+          className="sparky-btn"
+          aria-label="Sparky, votre assistant"
+          aria-haspopup="menu"
+          aria-expanded={menu}
+          onClick={() => (trip.current ? trip.current.abort() : setMenu((m) => !m))}
+        >
+          <SparkyArt prefs={prefs} pose={pose} gear={view.gear} flip={view.flip} />
+        </button>
+      </div>
+    </>
+  );
+}
