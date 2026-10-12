@@ -46,10 +46,10 @@ export const pickMood = (f: Partial<Record<'trip' | 'eating' | 'cheer' | 'talkin
       ? 'eating'
       : f.cheer
         ? 'cheer'
-        : f.talking
-          ? 'talking'
-          : f.thinking
-            ? 'thinking'
+        : f.thinking
+          ? 'thinking' // occupé, il garde sa pose de travail même quand il parle
+          : f.talking
+            ? 'talking'
             : f.startled
               ? 'startled'
               : f.typing

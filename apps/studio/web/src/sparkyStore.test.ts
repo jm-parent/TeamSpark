@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULT_PREFS, SLEEP_AFTER, activityText, getSparkySnap, pickGear, pickMood, sanitizePrefs, sparkyActivity } from './sparkyStore.ts';
 
-test("l'humeur suit la priorité déplacement > nourrissage > joie > parole > réflexion > sursaut > saisie > sommeil", () => {
+test("l'humeur suit la priorité déplacement > nourrissage > joie > réflexion > parole > sursaut > saisie > sommeil", () => {
   assert.equal(pickMood({}), 'idle');
   assert.equal(pickMood({ sleeping: true }), 'sleeping');
   assert.equal(pickMood({ sleeping: true, typing: true }), 'typing');
@@ -10,8 +10,9 @@ test("l'humeur suit la priorité déplacement > nourrissage > joie > parole > r�
   assert.equal(pickMood({ startled: true, thinking: true }), 'thinking');
   assert.equal(pickMood({ typing: true }), 'typing');
   assert.equal(pickMood({ typing: true, thinking: true }), 'thinking');
-  assert.equal(pickMood({ thinking: true, talking: true }), 'talking');
-  assert.equal(pickMood({ talking: true, cheer: true }), 'cheer');
+  assert.equal(pickMood({ thinking: true, talking: true }), 'thinking');
+  assert.equal(pickMood({ talking: true, startled: true }), 'talking');
+  assert.equal(pickMood({ thinking: true, cheer: true }), 'cheer');
   assert.equal(pickMood({ cheer: true, eating: true }), 'eating');
   assert.equal(pickMood({ eating: true, trip: true, talking: true }), 'trip');
 });

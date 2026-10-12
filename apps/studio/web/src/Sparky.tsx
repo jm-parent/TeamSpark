@@ -11,6 +11,11 @@ const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), Math
 type View = { x: number; y: number; dx: number; dy: number; flip: boolean; pose?: string; gear?: Gear; ladder: number; walk: boolean };
 const HOME: View = { x: 24, y: 0, dx: 0, dy: 0, flip: false, ladder: 0, walk: false };
 
+// Vitesses (px/s) des déplacements vers l'élément montré.
+const WALK_PX_S = 520;
+const CLIMB_PX_S = 220;
+const FLY_PX_S = 640;
+
 // Attente interrompue par `signal` (Échap, clic sur Sparky, fermeture de la bulle).
 const wait = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((done) => {
@@ -97,7 +102,7 @@ export default function Sparky() {
     const comfy = (r: DOMRect) => r.top > 80 && r.bottom < innerHeight - H - 40;
     if (!comfy(el.getBoundingClientRect())) {
       el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      await wait(650, signal);
+      await wait(500, signal);
     }
     const r = el.getBoundingClientRect();
     const left = r.left >= 130;
@@ -105,21 +110,21 @@ export default function Sparky() {
     const lift = clamp(innerHeight - r.bottom - GROUND, 0, innerHeight - GROUND - H - 8);
     const from = viewRef.current;
     const gear = pickGear(Math.abs(x - from.x), lift);
-    const walkSecs = Math.abs(x - from.x) / 260 + 0.2;
+    const walkSecs = Math.abs(x - from.x) / WALK_PX_S + 0.1;
     if (gear === 'walk' || gear === 'ladder') {
       setView({ x, dx: walkSecs, flip: !left, pose: 'walk' });
-      await wait(walkSecs * 1000 + 100);
+      await wait(walkSecs * 1000 + 50);
       if (gear === 'ladder') {
         setView({ ladder: lift, pose: 'idle', gear });
-        await wait(550);
-        const climb = lift / 110 + 0.3;
+        await wait(250);
+        const climb = lift / CLIMB_PX_S + 0.15;
         setView({ y: lift, dy: climb, pose: 'climb', gear });
-        await wait(climb * 1000 + 150);
+        await wait(climb * 1000 + 75);
       }
     } else {
-      const secs = Math.max(Math.hypot(x - from.x, lift) / 320, 0.6);
+      const secs = Math.max(Math.hypot(x - from.x, lift) / FLY_PX_S, 0.35);
       setView({ x, y: lift, dx: secs, dy: secs, flip: !left, pose: gear === 'wings' ? 'fly' : 'jet', gear });
-      await wait(secs * 1000 + 150);
+      await wait(secs * 1000 + 75);
     }
     setView({ pose: gear === 'wings' ? 'fly' : gear === 'jetpack' ? 'jet' : 'point' });
   }
@@ -127,19 +132,19 @@ export default function Sparky() {
   async function goHome(home: number) {
     const v = viewRef.current;
     if (v.gear === 'ladder') {
-      const down = v.y / 110 + 0.3;
+      const down = v.y / CLIMB_PX_S + 0.15;
       setView({ y: 0, dy: down, pose: 'climb' });
-      await wait(down * 1000 + 150);
+      await wait(down * 1000 + 75);
       setView({ ladder: 0, pose: 'idle', gear: undefined });
-      await wait(450);
+      await wait(250);
     } else if (v.gear) {
-      const secs = Math.max(Math.hypot(home - v.x, v.y) / 320, 0.6);
+      const secs = Math.max(Math.hypot(home - v.x, v.y) / FLY_PX_S, 0.35);
       setView({ x: home, y: 0, dx: secs, dy: secs, flip: home < v.x });
-      await wait(secs * 1000 + 150);
+      await wait(secs * 1000 + 75);
     }
     const dist = Math.abs(home - viewRef.current.x);
-    setView({ x: home, dx: dist / 260 + 0.2, flip: home < viewRef.current.x, pose: 'walk', gear: undefined, y: 0 });
-    await wait(dist / 260 * 1000 + 300);
+    setView({ x: home, dx: dist / WALK_PX_S + 0.1, flip: home < viewRef.current.x, pose: 'walk', gear: undefined, y: 0 });
+    await wait((dist / WALK_PX_S) * 1000 + 150);
     setView({ pose: undefined, dx: 0, dy: 0, walk: false });
   }
 
