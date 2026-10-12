@@ -7,7 +7,7 @@ const icon = (paths: ReactNode) => (
   </svg>
 );
 
-export const FLOW_NAMES: Record<Kind, string> = { tech: 'TechFlow', general: 'GenFlow', deck: 'PPTFlow', tour: 'ShowFlow' };
+export const FLOW_NAMES: Record<Kind, string> = { tech: 'TechFlow', general: 'GenFlow', deck: 'PPTFlow', tour: 'ShowFlow', folder: 'SrcFlow' };
 
 const CARDS: { kind: Kind; logo: ReactNode; text: string; points: string[] }[] = [
   {
@@ -56,6 +56,17 @@ const CARDS: { kind: Kind; logo: ReactNode; text: string; points: string[] }[] =
     ),
     text: 'Vous préférez montrer le produit en action.',
     points: ['Vous vous connectez et naviguez normalement', 'Parcours et captures enregistrés par l’extension', 'Mots de passe et champs sensibles masqués'],
+  },
+  {
+    kind: 'folder',
+    logo: icon(
+      <>
+        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+        <path d="m10 11-2 2 2 2M14 11l2 2-2 2" />
+      </>,
+    ),
+    text: 'Votre code est sur votre poste, sans dépôt.',
+    points: ['Sélection d’un dossier local (souvent src)', 'Build, binaires et secrets ignorés', 'Analyse du code par l’IA, champs pré-remplis'],
   },
 ];
 

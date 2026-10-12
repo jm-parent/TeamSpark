@@ -116,8 +116,23 @@ const ZIP_MAX = 80_000_000;
 const FILE_MAX = 150_000;
 const FILES_MAX = 3000;
 const TOTAL_MAX = 16_000_000;
-const SKIP_DIR = new Set(['node_modules', '.git', 'dist', 'build', '.next', 'vendor', 'bin', 'obj', '__pycache__', '.venv', 'venv', 'target', 'coverage', '.idea', '.vs']);
+// Noms en minuscules : la comparaison ignore la casse (Bin, Obj, Debug, Release sous Windows).
+const SKIP_DIR = new Set([
+  'node_modules', '.git', 'dist', 'build', '.next', 'vendor', 'bin', 'obj', '__pycache__', '.venv', 'venv', 'target', 'coverage', '.idea', '.vs',
+  'out', 'release', 'debug', 'publish', 'artifacts', 'testresults', 'x64', 'x86', '.gradle', '.angular', '.nuxt', '.svelte-kit', '.turbo', '.cache',
+  '.parcel-cache', '.pytest_cache', '.mypy_cache', '.terraform', '.dart_tool', 'pods', 'bower_components', '.vscode',
+]);
+const SKIP_DIR_RE = /^net(standard|coreapp)?\d[\w.-]*$/i; // sorties .NET : net8.0, netstandard2.0…
 const SKIP_FILE = /\.(png|jpe?g|gif|webp|ico|svg|pdf|zip|gz|tgz|mp[34]|mov|woff2?|ttf|eot|otf|dll|exe|so|class|jar|lock|map|snap)$|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$|\.min\.(js|css)$/i;
+// Un dossier local n'est pas un dépôt propre : jamais de secrets ni de configuration locale.
+const SKIP_SECRET = /^\.env(\.(?!example$|sample$|template$).*)?$|\.(pem|key|pfx|p12|cer|crt|user)$|^id_(rsa|dsa|ecdsa|ed25519)|^local\.settings\.json$|^appsettings\.[^.]+\.json$|^secrets?\./i;
+
+export const isSkippedDir = (name) => SKIP_DIR.has(name.toLowerCase()) || SKIP_DIR_RE.test(name);
+// path : chemin relatif, séparateur « / ».
+export const isSkippedPath = (path) => {
+  const parts = path.split('/');
+  return parts.slice(0, -1).some(isSkippedDir) || SKIP_FILE.test(path) || SKIP_SECRET.test(parts.at(-1));
+};
 
 async function readLimited(r, max) {
   const chunks = [];
@@ -129,7 +144,8 @@ async function readLimited(r, max) {
   return Buffer.concat(chunks);
 }
 
-export function extractCode(zip, dest) {
+// stripRoot=false : le zip vient d'un dossier local, dont le premier niveau fait partie du code.
+export function extractCode(zip, dest, { stripRoot = true } = {}) {
   dest = resolve(dest);
   let count = 0;
   let total = 0;
@@ -137,15 +153,14 @@ export function extractCode(zip, dest) {
     // originalSize est connu avant décompression : pas de bombe zip
     filter: (f) =>
       !f.name.endsWith('/') &&
-      !f.name.split('/').some((p) => SKIP_DIR.has(p)) &&
-      !SKIP_FILE.test(f.name) &&
+      !isSkippedPath(f.name) &&
       f.originalSize <= FILE_MAX &&
       ++count <= FILES_MAX &&
       (total += f.originalSize) <= TOTAL_MAX,
   });
   const names = Object.keys(files);
   const top = names[0]?.split('/')[0];
-  const strip = names.length && names.every((n) => n.startsWith(top + '/')) ? top.length + 1 : 0; // GitHub préfixe tout par « propriétaire-dépôt-sha/ »
+  const strip = stripRoot && names.length && names.every((n) => n.startsWith(top + '/')) ? top.length + 1 : 0; // GitHub préfixe tout par « propriétaire-dépôt-sha/ »
   let written = 0;
   for (const [name, data] of Object.entries(files)) {
     const rel = name.slice(strip);

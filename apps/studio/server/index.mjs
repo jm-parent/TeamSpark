@@ -11,7 +11,7 @@ import { mountAuth } from './auth.mjs';
 import { LIMITS, parseBrief, writeWorkspace } from './brief.mjs';
 import { DECK_LIMITS, DECK_STEPS, DeckError, extractDeck, prepareDeck } from './deck.mjs';
 import { buildExtensionZip } from './extension.mjs';
-import { RepoError, describeRepo, downloadRepo, fetchRepo } from './repo.mjs';
+import { RepoError, describeRepo, downloadRepo, extractCode, fetchRepo } from './repo.mjs';
 import { improveFocus } from './improve.mjs';
 import { listModels } from './models.mjs';
 import { adviseUser, cleanContext } from './sparky.mjs';
@@ -105,6 +105,31 @@ app.post('/api/analyze', bodyLimit({ maxSize: 4_000, onError: (c) => c.json({ er
 });
 
 const clip = (v, max) => String(v ?? '').trim().slice(0, max);
+
+const FOLDER_ZIP_MAX = 25_000_000;
+
+// Dossier local : le navigateur filtre et zippe, le serveur re-filtre (jamais confiance au client) puis lance le même job que pour un dépôt.
+app.post(
+  '/api/analyze-folder',
+  bodyLimit({ maxSize: FOLDER_ZIP_MAX + 100_000, onError: (c) => c.json({ error: 'Dossier trop volumineux pour l’analyse.' }, 413) }),
+  async (c) => {
+    const user = c.get('user');
+    if (hasActiveJob(user.id)) return c.json({ error: 'Une génération est déjà en cours pour ce compte.' }, 429);
+    const form = await c.req.parseBody().catch(() => ({}));
+    const file = form.folder;
+    if (!(file instanceof File) || !file.size || file.size > FOLDER_ZIP_MAX) return c.json({ error: 'Choisissez un dossier de code.' }, 400);
+    const id = randomUUID();
+    try {
+      const model = (await listModels(user.id, user.token)).some((m) => m.id === ANALYSIS_MODEL) ? ANALYSIS_MODEL : '';
+      extractCode(new Uint8Array(await file.arrayBuffer()), `${newJobDir(id)}/repo`, { stripRoot: false });
+      createJob({ id, owner: user.id, token: user.token, brief: { title: clip(form.name, 80) || 'Projet', model }, kind: 'analyze' });
+      return c.json({ id }, 201);
+    } catch (e) {
+      rmSync(jobDir(id), { recursive: true, force: true });
+      return c.json({ error: e instanceof RepoError ? e.message : 'Dossier illisible : relancez la sélection.' }, 400);
+    }
+  },
+);
 
 // PowerPoint : validation immédiate, puis conversion et analyse dans le job (résultat lu via /api/jobs/:id).
 app.post(

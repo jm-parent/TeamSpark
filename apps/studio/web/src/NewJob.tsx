@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import ChoiceScreen, { FLOW_NAMES } from './ChoiceScreen';
 import DeckStep from './DeckStep';
+import FolderStep from './FolderStep';
 import { fetchSlide, slideUrl } from './deckApi';
 import { EMPTY, useDraft, type Draft, type Kind, type LogoMode } from './draft';
 import Err from './Err';
@@ -24,13 +25,22 @@ const ALL_STEPS: StepDef[] = [
   { id: 'recap', label: 'Récapitulatif' },
 ];
 const DECK_STEP: StepDef = { id: 'deck', label: 'Présentation' };
+const FOLDER_STEP: StepDef = { id: 'folder', label: 'Dossier' };
 const TOUR_STEP: StepDef = { id: 'tour', label: 'Visite' };
 const REVIEW_STEP: StepDef = { id: 'review', label: 'Revue' };
 const stepsFor = (kind: Kind) =>
-  kind === 'tech' ? ALL_STEPS : kind === 'deck' ? [DECK_STEP, ...ALL_STEPS.slice(1)] : kind === 'tour' ? [TOUR_STEP, REVIEW_STEP, ...ALL_STEPS.slice(1)] : ALL_STEPS.slice(1);
+  kind === 'tech'
+    ? ALL_STEPS
+    : kind === 'deck'
+      ? [DECK_STEP, ...ALL_STEPS.slice(1)]
+      : kind === 'folder'
+        ? [FOLDER_STEP, ...ALL_STEPS.slice(1)]
+        : kind === 'tour'
+          ? [TOUR_STEP, REVIEW_STEP, ...ALL_STEPS.slice(1)]
+          : ALL_STEPS.slice(1);
 const hashFor = (kind: Kind, i: number) => `#/new/${kind}/${i + 1}`;
 const parseHash = () => {
-  const m = location.hash.match(/^#\/new\/(tech|general|deck|tour)\/(\d+)$/);
+  const m = location.hash.match(/^#\/new\/(tech|general|deck|tour|folder)\/(\d+)$/);
   return m ? { kind: m[1] as Kind, n: Number(m[2]) } : undefined;
 };
 
@@ -137,7 +147,9 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   const repoWork =
     repoKind === 'deck'
       ? { quoi: 'J’analyse votre présentation', pourquoi: 'pour en extraire les diapositives' }
-      : repoKind === 'tour'
+      : repoKind === 'folder'
+        ? { quoi: 'J’analyse votre dossier', pourquoi: 'pour lire son code et préparer la vidéo' }
+        : repoKind === 'tour'
         ? { quoi: 'J’analyse votre visite', pourquoi: 'pour en tirer les captures et les étapes du parcours' }
         : { quoi: 'J’analyse votre dépôt', pourquoi: 'pour lire son code et préparer la vidéo' };
   useSparkyBusy(repoBusy, repoWork);
@@ -239,6 +251,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   const problem = (id: string) => {
     if (id === 'repo' && (!draft.repoDone || repoBusy)) return repoBusy ? 'Import en cours…' : 'Importez d’abord le dépôt.';
     if (id === 'deck' && (!draft.deckDone || repoBusy)) return repoBusy ? 'Analyse en cours…' : 'Analysez d’abord la présentation.';
+    if (id === 'folder' && (!draft.folderDone || repoBusy)) return repoBusy ? 'Analyse en cours…' : 'Analysez d’abord le dossier.';
     if (id === 'tour' && (!draft.tourDone || repoBusy)) return repoBusy ? 'Visite en cours…' : 'Faites d’abord une visite guidée.';
     if (id === 'review' && !draft.tourReviewed) return 'Validez la revue de la visite pour continuer.';
     if (id === 'essential' && ['title', 'description', 'useCase'].some((k) => !draft.fields[k as keyof Draft['fields']].trim())) return 'Titre, description et cas d’usage sont obligatoires.';
@@ -358,6 +371,10 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
           onBusy={setRepoBusy}
           onSlides={replaceShots}
         />
+      )}
+
+      {kind === 'folder' && (
+        <FolderStep draft={draft} update={update} fill={fill} hidden={step.id !== 'folder'} onBusy={setRepoBusy} />
       )}
 
       {kind === 'tour' && (
@@ -596,6 +613,12 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
               <p className="recap-text">{draft.deckSlideCount} slides analysées</p>
             </RecapCard>
           )}
+          {kind === 'folder' && (
+            <RecapCard title="Dossier" onEdit={() => go(stepIndex('folder'))}>
+              <p className="recap-text">{draft.folderName || '—'}</p>
+              <p className="hint">{draft.folderFileCount} fichiers analysés, non comptés dans l'estimation.</p>
+            </RecapCard>
+          )}
           {kind === 'tour' && (
             <RecapCard title="Visite" onEdit={() => go(stepIndex('tour'))}>
               <p className="recap-text">{draft.tourTarget || '—'}</p>
@@ -636,7 +659,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
       <Err text={error} />
       <div className="wizard-nav">
         <button type="button" className="btn ghost" disabled={idx === 0 || busy} onClick={() => go(idx - 1)}>Précédent</button>
-        <button className="btn" data-sparky="next" disabled={busy || ((step.id === 'repo' || step.id === 'deck' || step.id === 'tour') && repoBusy)}>{last ? (busy ? 'Envoi…' : 'Lancer la génération') : 'Suivant'}</button>
+        <button className="btn" data-sparky="next" disabled={busy || ((step.id === 'repo' || step.id === 'deck' || step.id === 'folder' || step.id === 'tour') && repoBusy)}>{last ? (busy ? 'Envoi…' : 'Lancer la génération') : 'Suivant'}</button>
       </div>
       {last && <p className="hint center">Génération motorisée par votre accès GitHub Copilot</p>}
     </form>

@@ -1,6 +1,30 @@
 import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { describeRepo, fetchRepo, parseRepoUrl } from './repo.mjs';
+import { zipSync } from 'fflate';
+import { describeRepo, extractCode, fetchRepo, isSkippedPath, parseRepoUrl } from './repo.mjs';
+
+test('filtres : dossiers de build (casse ignorée), secrets, binaires', () => {
+  for (const p of ['Bin/Debug/a.cs', 'src/obj/x.cs', 'App/bin/Release/net8.0/a.txt', 'out/a.js', 'web/.angular/cache/a.js', '.env', '.env.local', 'cfg/appsettings.Production.json', 'k/server.pem', 'logo.png', 'a.min.js'])
+    assert.ok(isSkippedPath(p), p);
+  for (const p of ['src/app.ts', 'README.md', 'appsettings.json', '.env.example', 'packages/core/index.ts', 'Program.cs'])
+    assert.ok(!isSkippedPath(p), p);
+});
+
+test('extractCode : filtre le zip et garde la racine d’un dossier local', () => {
+  const enc = new TextEncoder();
+  const zip = zipSync({ 'app/main.ts': enc.encode('x'), 'app/bin/a.ts': enc.encode('x'), 'app/.env': enc.encode('K=1') });
+  const dest = mkdtempSync(join(tmpdir(), 'folder-'));
+  try {
+    assert.equal(extractCode(zip, dest, { stripRoot: false }), 1);
+    assert.ok(existsSync(join(dest, 'app', 'main.ts')));
+    assert.ok(!existsSync(join(dest, 'app', '.env')));
+  } finally {
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
 
 const README = `# Mon Outil\n\n[![ci](https://x/y.svg)](https://x)\n\nOutil qui génère des vidéos à partir d'un dépôt.\n\n## Features\n\n- Rapide\n- Simple\n\n## Usage\n\nOn colle l'URL, on clique.\n\n\`\`\`sh\nnpm i\n\`\`\`\n`;
 

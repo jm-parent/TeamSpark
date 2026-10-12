@@ -35,6 +35,16 @@ export async function waitForAnalysis<T = DeckAnalysis>(id: string, onLog: (line
   }
 }
 
+export async function startFolderAnalysis(zip: Uint8Array, name: string): Promise<string> {
+  const data = new FormData();
+  data.set('folder', new Blob([zip as BlobPart], { type: 'application/zip' }), 'folder.zip');
+  data.set('name', name);
+  const r = await fetch('/api/analyze-folder', { method: 'POST', body: data });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error ?? 'Analyse impossible.');
+  return body.id;
+}
+
 export async function fetchSlide(id: string, n: number): Promise<File> {
   const r = await fetch(slideUrl(id, n));
   if (!r.ok) throw new Error('Cette présentation a expiré : relancez l’analyse.');

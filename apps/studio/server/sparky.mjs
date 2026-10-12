@@ -8,6 +8,7 @@ export const STEPS = {
   choice: 'Choix du type de vidéo',
   repo: 'Import du dépôt',
   deck: 'Import de la présentation',
+  folder: 'Import du dossier de code',
   tour: 'Visite guidée du site',
   review: 'Revue de la visite',
   essential: 'Informations essentielles',

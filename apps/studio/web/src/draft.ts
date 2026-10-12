@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export type Kind = 'tech' | 'general' | 'deck' | 'tour';
+export type Kind = 'tech' | 'general' | 'deck' | 'tour' | 'folder';
 export type LogoMode = 'ai' | 'upload' | 'none';
 
 export type Draft = {
@@ -23,6 +23,9 @@ export type Draft = {
   deckJobId: string;
   deckSlideCount: number;
   deckDone: boolean;
+  folderName: string;
+  folderFileCount: number;
+  folderDone: boolean;
   tourUrl: string;
   tourId: string;
   tourTarget: string;
@@ -50,6 +53,9 @@ export const EMPTY: Draft = {
   deckJobId: '',
   deckSlideCount: 0,
   deckDone: false,
+  folderName: '',
+  folderFileCount: 0,
+  folderDone: false,
   tourUrl: '',
   tourId: '',
   tourTarget: '',
