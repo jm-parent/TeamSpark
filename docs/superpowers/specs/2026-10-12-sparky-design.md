@@ -7,9 +7,10 @@ Donner un visage aux retours de Studio : un petit personnage pixel-art, **Sparky
 ## Expérience
 
 - Sparky vit dans une bande en bas de la page et s'y promène seul. Son design reprend la créature bleue à antennes de la maquette fournie, redessinée en SVG pixel-art (aucun asset distant, aucune dépendance).
-- **Humeurs** (priorité décroissante) : déplacement > nourrissage > joie > parole > réflexion > saisie > repos.
-  - Saisie : un écouteur global `input` le fait taper sur un petit clavier.
-  - Réflexion : les états « occupé » existants (import, analyses, amélioration, job en cours) le font réfléchir.
+- **Humeurs** (priorité décroissante) : déplacement > nourrissage > joie > parole > réflexion > sursaut > saisie > sommeil > repos.
+  - Saisie : un écouteur global `input` le fait taper sur un petit ordinateur portable ; il se met de profil, face à l'écran, les mains sur le clavier.
+  - Réflexion : les états « occupé » existants (import, analyses, amélioration, job en cours) le font se retourner (~600 ms après le début) : il nous tourne le dos, éclairé par son écran, avec rouages et points de réflexion. Chaque occupation porte un `{ quoi, pourquoi }` fixe (`useSparkyBusy(on, activité)`). Un clic sur Sparky occupé ne propose pas le menu : il se retourne et dit en bulle ce qu'il fait et pourquoi (`sparkyExplain`), puis retourne travailler.
+  - Sommeil : après 30 s sans activité (souris, clavier, défilement, tactile), s'il est au repos, il s'endort (yeux fermés, bulle au nez, « zZz »). Il ne dort jamais en plein travail. Toute activité le réveille en sursaut (saut, yeux écarquillés, « ! ») avant qu'il reprenne son humeur.
   - Parole : une bulle de dialogue ; les erreurs sont en `role="alert"` et restent jusqu'à fermeture, les indications se retirent seules.
 - **Erreurs** : dites par Sparky, plus affichées inline. Si Sparky est masqué dans les réglages, le message revient inline.
 - **Indications** : le texte reste dans la page ; Sparky ajoute une phrase fixe par étape (une fois par session) et réagit à la fin d'une génération.
@@ -39,7 +40,7 @@ Le serveur ne reçoit que : l'étape (liste blanche), les identifiants des champ
 ## Accessibilité
 
 - Bulle `role="alert"` (erreur) ou `role="status"` ; Sparky est un bouton ; menu et dialogue navigables au clavier, focus rendu à la fermeture.
-- `prefers-reduced-motion` : pas de promenade ni de trajet ; surbrillance et bulle uniquement.
+- `prefers-reduced-motion` : pas de promenade ni de trajet ; surbrillance et bulle uniquement. Sommeil, sursaut et travail restent des poses fixes (zZz, « ! », halo sans animation).
 - Le conseil nomme toujours l'élément montré ; le focus n'est jamais déplacé de force.
 
 ## Hors périmètre

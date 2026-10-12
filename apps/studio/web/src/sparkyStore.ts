@@ -38,9 +38,32 @@ export function sanitizePrefs(raw: unknown): Prefs {
   };
 }
 
-export type Mood = 'idle' | 'typing' | 'thinking' | 'talking' | 'cheer' | 'eating' | 'trip';
-export const pickMood = (f: Partial<Record<'trip' | 'eating' | 'cheer' | 'talking' | 'thinking' | 'typing', boolean>>): Mood =>
-  f.trip ? 'trip' : f.eating ? 'eating' : f.cheer ? 'cheer' : f.talking ? 'talking' : f.thinking ? 'thinking' : f.typing ? 'typing' : 'idle';
+export type Mood = 'idle' | 'sleeping' | 'startled' | 'typing' | 'thinking' | 'talking' | 'cheer' | 'eating' | 'trip';
+export const pickMood = (f: Partial<Record<'trip' | 'eating' | 'cheer' | 'talking' | 'thinking' | 'startled' | 'typing' | 'sleeping', boolean>>): Mood =>
+  f.trip
+    ? 'trip'
+    : f.eating
+      ? 'eating'
+      : f.cheer
+        ? 'cheer'
+        : f.talking
+          ? 'talking'
+          : f.thinking
+            ? 'thinking'
+            : f.startled
+              ? 'startled'
+              : f.typing
+                ? 'typing'
+                : f.sleeping
+                  ? 'sleeping'
+                  : 'idle';
+
+export const SLEEP_AFTER = 30_000;
+const TURN_BACK_AFTER = 600; // évite de se retourner pour un appel quasi instantané
+
+// Ce que Sparky fait quand il est occupé, et pourquoi (affiché quand on lui demande).
+export type Activity = { quoi: string; pourquoi: string };
+export const activityText = (a: Activity) => `${a.quoi} ${a.pourquoi}.`;
 
 export type Gear = 'walk' | 'ladder' | 'wings' | 'jetpack';
 // dx : distance horizontale à parcourir, dy : hauteur à gagner (px).
@@ -48,11 +71,21 @@ export const pickGear = (dx: number, dy: number): Gear => (dy <= 48 ? 'walk' : d
 
 export type BubbleKind = 'error' | 'hint' | 'advice';
 export type Bubble = { id: number; text: string; kind: BubbleKind };
-type Snap = { prefs: Prefs; bubble?: Bubble; thinking: boolean; typing: boolean; eating: boolean; cheer: boolean };
+type Snap = {
+  prefs: Prefs;
+  bubble?: Bubble;
+  busy?: Activity;
+  thinking: boolean;
+  typing: boolean;
+  eating: boolean;
+  cheer: boolean;
+  sleeping: boolean;
+  startled: boolean;
+};
 
-let snap: Snap = { prefs: DEFAULT_PREFS, thinking: false, typing: false, eating: false, cheer: false };
+let snap: Snap = { prefs: DEFAULT_PREFS, thinking: false, typing: false, eating: false, cheer: false, sleeping: false, startled: false };
 let ready = false;
-let busyCount = 0;
+const activities: Activity[] = [];
 let bubbleId = 0;
 const listeners = new Set<() => void>();
 const timers: Record<string, ReturnType<typeof setTimeout>> = {};
@@ -62,11 +95,33 @@ const set = (patch: Partial<Snap>) => {
   listeners.forEach((l) => l());
 };
 // Pose un drapeau booléen puis le retire après `ms`.
-const pulse = (flag: 'typing' | 'eating' | 'cheer', ms: number) => {
+const pulse = (flag: 'typing' | 'eating' | 'cheer' | 'startled', ms: number) => {
   clearTimeout(timers[flag]);
   set({ [flag]: true });
   timers[flag] = setTimeout(() => set({ [flag]: false }), ms);
 };
+
+// Toute activité (de l'utilisateur ou de Studio) repousse le sommeil ; si Sparky dormait, il se réveille en sursaut.
+export function sparkyActivity() {
+  clearTimeout(timers.sleep);
+  timers.sleep = setTimeout(() => activities.length || set({ sleeping: true }), SLEEP_AFTER); // il ne s'endort pas en plein travail
+  if (snap.sleeping) {
+    set({ sleeping: false });
+    pulse('startled', 900);
+  }
+}
+
+// Écoute l'activité de l'utilisateur ; renvoie la fonction d'arrêt.
+export function watchSparkyActivity() {
+  const events = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'scroll', 'touchstart'];
+  events.forEach((e) => addEventListener(e, sparkyActivity, { passive: true, capture: true }));
+  sparkyActivity();
+  return () => {
+    events.forEach((e) => removeEventListener(e, sparkyActivity, { capture: true }));
+    clearTimeout(timers.sleep);
+    set({ sleeping: false });
+  };
+}
 
 function init() {
   if (ready) return;
@@ -81,6 +136,7 @@ function init() {
 const subscribe = (l: () => void) => (listeners.add(l), () => void listeners.delete(l));
 const getSnap = () => (init(), snap);
 export const useSparky = () => useSyncExternalStore(subscribe, getSnap);
+export const getSparkySnap = getSnap;
 
 export function setPrefs(patch: Partial<Prefs>) {
   const prefs = sanitizePrefs({ ...snap.prefs, ...patch });
@@ -96,6 +152,7 @@ export function sparkySay(text: string, kind: BubbleKind): number {
   if (kind !== 'error' && snap.bubble?.kind === 'error') return 0; // une erreur ne cède la place qu'à la fermeture ou à sa correction
   clearTimeout(timers.bubble);
   const id = ++bubbleId;
+  sparkyActivity();
   set({ bubble: { id, text, kind } });
   if (kind !== 'error') timers.bubble = setTimeout(() => sparkyDismiss(id), kind === 'advice' ? 16_000 : 9_000);
   return id;
@@ -106,21 +163,47 @@ export function sparkyDismiss(id?: number) {
     set({ bubble: undefined });
   }
 }
-export const sparkyFeed = () => pulse('eating', 2400);
-export const sparkyCheer = () => pulse('cheer', 1500);
-export const sparkyTyping = () => pulse('typing', 1500);
+export const sparkyFeed = () => (sparkyActivity(), pulse('eating', 2400));
+export const sparkyCheer = () => (sparkyActivity(), pulse('cheer', 1500));
+export const sparkyTyping = () => (sparkyActivity(), pulse('typing', 1500));
 
-// Compteur de références : Sparky réfléchit tant qu'au moins un appel est en cours.
-export function useSparkyBusy(on: boolean) {
+const GENERIC: Activity = { quoi: 'Je travaille sur votre demande', pourquoi: 'pour avancer le plus vite possible' };
+
+function refreshBusy() {
+  clearTimeout(timers.think);
+  const busy = activities.at(-1);
+  if (!busy) {
+    set({ busy, thinking: false });
+    return sparkyActivity(); // fin du travail : le décompte du sommeil repart
+  }
+  set({ busy });
+  if (!snap.thinking) timers.think = setTimeout(() => set({ thinking: activities.length > 0 }), TURN_BACK_AFTER);
+}
+
+// Sparky travaille (dos tourné) tant qu'au moins une occupation est en cours ; la plus récente est celle qu'il explique.
+export function useSparkyBusy(on: boolean, activity?: Activity) {
+  const quoi = activity?.quoi;
+  const pourquoi = activity?.pourquoi;
   useEffect(() => {
     if (!on) return;
-    set({ thinking: ++busyCount > 0 });
-    return () => set({ thinking: --busyCount > 0 });
-  }, [on]);
+    const a = quoi && pourquoi ? { quoi, pourquoi } : GENERIC;
+    activities.push(a);
+    sparkyActivity();
+    refreshBusy();
+    return () => {
+      activities.splice(activities.indexOf(a), 1);
+      refreshBusy();
+    };
+  }, [on, quoi, pourquoi]);
+}
+
+// Demande à Sparky ce qu'il fait : il répond en bulle avec l'activité en cours.
+export function sparkyExplain() {
+  if (snap.busy) sparkySay(activityText(snap.busy), 'hint');
 }
 
 const STEP_TIPS: Record<string, string> = {
-  choice: 'Bonjour ! Choisissez le type de vidéo, je vous accompagne.',
+  choice: 'Bonjour ! Choisissez votre type de parcours, je vous accompagne.',
   repo: 'Collez l’adresse de votre dépôt, puis cliquez sur Importer.',
   deck: 'Déposez votre .pptx : l’IA l’analysera pour vous.',
   tour: 'Installez l’extension, puis démarrez la visite : je regarde.',

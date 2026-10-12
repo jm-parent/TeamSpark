@@ -55,7 +55,7 @@ const HAT_MAPS: Record<string, { x: number; y: number; map: string[]; pal: Pal }
 };
 
 const GLASSES_MAPS: Record<string, { y: number; maps: string[][]; xs: number[]; pal: Pal }> = {
-  round: { y: 8, xs: [9, 12], maps: [['fff', 'flf', 'flf', 'fff'], ['fff', 'flf', 'flf', 'fff']], pal: { f: INK, l: '#ffffff66' } },
+  round: { y: 8, xs: [8, 12], maps: [['ffff', 'f..f', 'f..f', 'ffff'], ['ffff', 'f..f', 'f..f', 'ffff']], pal: { f: '#ffffff' } },
   sun: { y: 9, xs: [9], maps: [['dddddd', 'dd..dd']], pal: { d: INK } },
 };
 
@@ -85,28 +85,61 @@ export default function SparkyArt({ prefs, pose = 'idle', gear, flip, size = 4 }
           <Sprite className="sp-fire" x={18} y={12} pal={fire} map={['oo', 'yo', 'o.']} />
         </>
       )}
+      <ellipse className="sp-halo" cx={12} cy={10} rx={10} ry={6} fill="#9fd0ff" />
       <g className="sp-bob">
         <Sprite className="sp-ant sp-ant-l" x={8} y={4} pal={BODY} map={['l.', '.l']} />
         <Sprite className="sp-ant sp-ant-r" x={14} y={4} pal={BODY} map={['.l', 'l.']} />
         <Sprite x={6} y={6} pal={BODY} map={BODY_MAP} />
-        <g className="sp-eyes">
-          <rect x={10} y={9} width={1} height={2} fill={INK} />
-          <rect x={13} y={9} width={1} height={2} fill={INK} />
+        <g className="sp-face">
+          {glasses && glasses.xs.map((x, i) => <Sprite key={x} x={x} y={glasses.y} pal={glasses.pal} map={glasses.maps[i]} />)}
+          <g className="sp-eyes">
+            <rect x={10} y={9} width={1} height={2} fill={INK} />
+            <rect x={13} y={9} width={1} height={2} fill={INK} />
+          </g>
+          <g className="sp-closed" fill={INK}>
+            <rect x={9} y={10} width={2} height={1} />
+            <rect x={13} y={10} width={2} height={1} />
+          </g>
+          <rect className="sp-mouth" x={11} y={12} width={2} height={1} fill={INK} />
         </g>
-        <rect className="sp-mouth" x={11} y={12} width={2} height={1} fill={INK} />
-        {glasses && glasses.xs.map((x, i) => <Sprite key={x} x={x} y={glasses.y} pal={glasses.pal} map={glasses.maps[i]} />)}
+        <rect className="sp-seam" x={11} y={8} width={2} height={5} fill={INK} />
         {hat && <Sprite x={hat.x} y={hat.y} pal={hat.pal} map={hat.map} />}
         <g className="sp-dots" fill="#ffffff">
           <rect x={17} y={3} width={1} height={1} />
           <rect x={19} y={3} width={1} height={1} />
           <rect x={21} y={3} width={1} height={1} />
         </g>
-        <g className="sp-keys">
-          <Sprite x={7} y={13} pal={{ g: '#3a4256' }} map={['gggggggggg', 'gggggggggg']} />
-          <Sprite className="sp-k1" x={7} y={13} pal={{ k: '#e8eefc' }} map={['k.k.k.k.k.']} />
-          <Sprite className="sp-k2" x={7} y={13} pal={{ k: '#e8eefc' }} map={['.k.k.k.k.k']} />
+        <Sprite className="sp-gear" x={19} y={5} pal={{ g: '#c4cad6' }} map={['..g..', '.ggg.', 'gg.gg', '.ggg.', '..g..']} />
+        <Sprite className="sp-snot" x={15} y={10} pal={{ w: '#e8f4ff' }} map={['.ww.', 'w..w', 'w..w', '.ww.']} />
+        <g className="sp-laptop">
+          <Sprite x={18} y={13} pal={{ g: '#c4cad6', d: '#6b7385' }} map={['gggggg', 'dddddd']} />
+          <Sprite x={23} y={8} pal={{ d: '#6b7385', l: '#9fd0ff' }} map={['d', 'l', 'l', 'l', 'd']} />
+          <rect className="sp-spill" x={20} y={9} width={3} height={4} fill="#9fd0ff" />
+        </g>
+        <g className="sp-hands" fill="var(--sp-light)">
+          <g className="sp-k1">
+            <rect x={17} y={11} width={2} height={1} />
+            <rect x={19} y={12} width={1} height={1} />
+          </g>
+          <g className="sp-k2">
+            <rect x={17} y={12} width={2} height={1} />
+            <rect x={20} y={12} width={1} height={1} />
+          </g>
+        </g>
+        <g className="sp-backhands" fill="var(--sp-light)">
+          <g className="sp-k1">
+            <rect x={5} y={12} width={1} height={1} />
+            <rect x={18} y={13} width={1} height={1} />
+          </g>
+          <g className="sp-k2">
+            <rect x={5} y={13} width={1} height={1} />
+            <rect x={18} y={12} width={1} height={1} />
+          </g>
         </g>
       </g>
+      <Sprite className="sp-z sp-z1" x={18} y={3} pal={{ z: '#ffffff' }} map={['zzz', '..z', '.z.', 'zzz']} />
+      <Sprite className="sp-z sp-z2" x={20} y={0} pal={{ z: '#ffffff' }} map={['zz', '.z', 'zz']} />
+      <Sprite className="sp-bang" x={18} y={1} pal={{ y: '#ffd23f' }} map={['y', 'y', 'y', '.', 'y']} />
       <Sprite className="sp-food" x={11} y={-5} pal={{ y: '#ffd23f', o: '#ff9a3c' }} map={['.y', 'yy', 'oy', 'o.']} />
       <Sprite className="sp-heart sp-heart-a" x={7} y={3} pal={{ h: '#ff4d6d' }} map={['h.h', 'hhh', '.h.']} />
       <Sprite className="sp-heart sp-heart-b" x={15} y={3} pal={{ h: '#ff4d6d' }} map={['h.h', 'hhh', '.h.']} />

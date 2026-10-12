@@ -41,7 +41,11 @@ export default function JobScreen({ id, onReset }: { id: string; onReset: () => 
 
   const running = !!job && (job.status === 'queued' || job.status === 'running');
   useSparkyStep('job', []);
-  useSparkyBusy(running);
+  const stepLabel = job?.steps.find((s) => s.state === 'running')?.label;
+  useSparkyBusy(running, {
+    quoi: stepLabel ? `Je génère votre vidéo (étape en cours : ${stepLabel})` : 'Je génère votre vidéo',
+    pourquoi: 'pour vous la livrer ; cela prend quelques minutes et je vous préviens quand elle est prête',
+  });
   useEffect(() => {
     if (job?.status === 'done') (sparkySay('La vidéo est prête !', 'hint'), sparkyCheer());
   }, [job?.status]);

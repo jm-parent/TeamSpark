@@ -133,7 +133,17 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
     ...(draft.toneChoice ? ['tone'] : []),
   ];
   useSparkyStep(step?.id ?? 'choice', filled);
-  useSparkyBusy(repoBusy || busy || improving || !!loadingExample);
+  const repoKind = route?.kind;
+  const repoWork =
+    repoKind === 'deck'
+      ? { quoi: 'J’analyse votre présentation', pourquoi: 'pour en extraire les diapositives' }
+      : repoKind === 'tour'
+        ? { quoi: 'J’analyse votre visite', pourquoi: 'pour en tirer les captures et les étapes du parcours' }
+        : { quoi: 'J’analyse votre dépôt', pourquoi: 'pour lire son code et préparer la vidéo' };
+  useSparkyBusy(repoBusy, repoWork);
+  useSparkyBusy(!!loadingExample, { quoi: `Je charge l’exemple « ${loadingExample} »`, pourquoi: 'pour pré-remplir le formulaire' });
+  useSparkyBusy(improving, { quoi: 'J’améliore votre texte', pourquoi: 'pour le rendre plus clair et plus percutant' });
+  useSparkyBusy(busy, { quoi: 'J’envoie votre demande', pourquoi: 'pour lancer la génération de la vidéo' });
   // Sens du dernier changement d'étape : fixe pendant qu'on reste sur la même étape, pour ne pas relancer l'animation.
   const nav = useRef({ idx, dir: 'to-next' });
   if (nav.current.idx !== idx) nav.current = { idx, dir: idx > nav.current.idx ? 'to-next' : 'to-prev' };

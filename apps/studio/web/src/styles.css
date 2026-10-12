@@ -1896,13 +1896,25 @@ pre {
 .sp .sp-wing,
 .sp .sp-fire,
 .sp .sp-mouth,
-.sp .sp-heart {
+.sp .sp-heart,
+.sp .sp-snot,
+.sp .sp-gear,
+.sp .sp-z {
   transform-box: fill-box;
 }
-.sp-keys,
+.sp-laptop,
+.sp-hands,
+.sp-backhands,
 .sp-dots,
 .sp-food,
-.sp-heart {
+.sp-heart,
+.sp-halo,
+.sp-gear,
+.sp-seam,
+.sp-closed,
+.sp-snot,
+.sp-z,
+.sp-bang {
   display: none;
 }
 .sp-bob {
@@ -1918,15 +1930,94 @@ pre {
 .sp-typing .sp-bob {
   animation-duration: 0.5s;
 }
-.sp-typing .sp-keys,
-.sp-thinking .sp-dots {
+.sp-typing .sp-laptop,
+.sp-typing .sp-hands,
+.sp-thinking .sp-backhands,
+.sp-thinking .sp-dots,
+.sp-thinking .sp-gear,
+.sp-thinking .sp-seam {
   display: inline;
+}
+/* Saisie : Sparky se met de profil, face à son portable. */
+.sp-typing .sp-face {
+  transform: translateX(2px);
+}
+.sp-typing .sp-spill {
+  opacity: 0.25;
+}
+.sp-seam {
+  opacity: 0.3;
+}
+/* Occupé : Sparky nous tourne le dos, éclairé par son écran. */
+.sp-thinking .sp-face {
+  display: none;
+}
+.sp-thinking .sp-halo {
+  display: inline;
+  opacity: 0.18;
+  animation: sp-glow 1.6s ease-in-out infinite alternate;
+}
+.sp-gear {
+  transform-origin: center;
+  animation: sp-spin 2.4s steps(8) infinite;
 }
 .sp-k1 {
   animation: sp-flick 0.3s steps(1) infinite;
 }
 .sp-k2 {
   animation: sp-flick 0.3s steps(1) infinite -0.15s;
+}
+/* Endormi : yeux fermés, bulle au nez, zZz */
+.sp-sleeping .sp-eyes {
+  display: none;
+}
+.sp-sleeping .sp-closed,
+.sp-sleeping .sp-snot,
+.sp-sleeping .sp-z {
+  display: inline;
+}
+.sp-sleeping .sp-bob {
+  animation: sp-breathe 2.6s ease-in-out infinite;
+}
+.sp-sleeping .sp-mouth {
+  transform-origin: center;
+  animation: sp-breathe-mouth 2.6s ease-in-out infinite;
+}
+.sp-sleeping .sp-ant-l {
+  transform-origin: 100% 100%;
+  transform: rotate(-30deg);
+}
+.sp-sleeping .sp-ant-r {
+  transform-origin: 0 100%;
+  transform: rotate(30deg);
+}
+.sp-snot {
+  transform-origin: 0 50%;
+  animation: sp-snot 2.6s ease-in-out infinite;
+}
+.sp-z {
+  animation: sp-zz 2.4s linear infinite;
+}
+.sp-z2 {
+  animation-delay: 1.2s;
+}
+/* Réveil en sursaut */
+.sp-startled .sp-bob {
+  animation: sp-jolt 0.9s ease-out forwards;
+}
+.sp-startled .sp-eyes {
+  animation: none;
+  transform: scale(1.6, 1.2);
+}
+.sp-startled .sp-mouth {
+  transform-origin: center;
+  transform: scale(1, 2);
+}
+.sp-startled .sp-ant {
+  transform: scaleY(1.6);
+}
+.sp-startled .sp-bang {
+  display: inline;
 }
 .sp-thinking .sp-ant-l {
   transform-origin: 100% 100%;
@@ -2103,8 +2194,67 @@ pre {
     transform: scaleY(1.4);
   }
 }
+@keyframes sp-glow {
+  to {
+    opacity: 0.32;
+  }
+}
+@keyframes sp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes sp-breathe {
+  50% {
+    transform: translateY(1px);
+  }
+}
+@keyframes sp-breathe-mouth {
+  50% {
+    transform: scaleY(2);
+  }
+}
+@keyframes sp-snot {
+  0%,
+  100% {
+    transform: scale(0.35);
+  }
+  60% {
+    transform: scale(1);
+  }
+}
+@keyframes sp-zz {
+  0% {
+    opacity: 0;
+    transform: translate(0, 3px);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(2px, -5px);
+  }
+}
+@keyframes sp-jolt {
+  0%,
+  30% {
+    transform: translateY(-5px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .sp-food {
     display: none !important;
+  }
+  .sp-bob,
+  .sp-snot,
+  .sp-z,
+  .sp-gear,
+  .sp-halo,
+  .sp-sleeping .sp-mouth {
+    animation: none !important;
   }
 }

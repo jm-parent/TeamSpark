@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import SparkyArt from './SparkyArt';
-import { findTarget, getSparkyContext, pickGear, pickMood, sparkyDismiss, sparkyFeed, sparkySay, sparkyTyping, useSparky, useSparkyBusy, visibleTargets, type Gear } from './sparkyStore';
+import { findTarget, getSparkyContext, pickGear, pickMood, sparkyDismiss, sparkyFeed, sparkySay, sparkyExplain, sparkyTyping, useSparky, useSparkyBusy, visibleTargets, watchSparkyActivity, type Gear } from './sparkyStore';
 
 const GROUND = 6;
 const W = 96;
@@ -19,7 +19,7 @@ const wait = (ms: number, signal?: AbortSignal) =>
   });
 
 export default function Sparky() {
-  const { prefs, bubble, thinking, typing, eating, cheer } = useSparky();
+  const { prefs, bubble, busy, thinking, typing, eating, cheer, sleeping, startled } = useSparky();
   const [view, setViewState] = useState(HOME);
   const [menu, setMenu] = useState(false);
   const [advising, setAdvising] = useState(false);
@@ -30,7 +30,7 @@ export default function Sparky() {
   const box = useRef<HTMLDivElement>(null);
   const setView = (patch: Partial<View>) => setViewState((viewRef.current = { ...viewRef.current, ...patch }));
 
-  useSparkyBusy(advising);
+  useSparkyBusy(advising, { quoi: 'Je réfléchis à un conseil', pourquoi: 'pour vous dire quoi faire à cette étape' });
 
   useEffect(() => {
     alive.current = true; // StrictMode remonte l'effet : le drapeau doit être réarmé
@@ -43,8 +43,18 @@ export default function Sparky() {
     return () => document.removeEventListener('input', sparkyTyping);
   }, []);
 
-  const mood = pickMood({ trip: !!view.pose, eating, cheer, talking: !!bubble, thinking, typing });
+  // Sans activité pendant 30 s, Sparky s'endort ; il se réveille en sursaut dès qu'on revient.
+  useEffect(() => watchSparkyActivity(), []);
+
+  const mood = pickMood({ trip: !!view.pose, eating, cheer, talking: !!bubble, thinking, startled, typing, sleeping });
   const idle = mood === 'idle' && !menu;
+
+  // Une promenade en cours s'arrête net dès qu'il a autre chose à faire (dormir, travailler, taper…).
+  useEffect(() => {
+    const v = viewRef.current;
+    if (mood === 'idle' || mood === 'trip' || !v.walk || v.pose) return;
+    setView({ x: box.current?.getBoundingClientRect().left ?? v.x, dx: 0, walk: false });
+  }, [mood]);
 
   // Promenade : de temps en temps, un petit tour vers un point au hasard de la bande.
   useEffect(() => {
@@ -205,10 +215,10 @@ export default function Sparky() {
           ref={btn}
           type="button"
           className="sparky-btn"
-          aria-label="Sparky, votre assistant"
-          aria-haspopup="menu"
-          aria-expanded={menu}
-          onClick={() => (trip.current ? trip.current.abort() : setMenu((m) => !m))}
+          aria-label={busy ? 'Sparky est occupé : demandez-lui ce qu’il fait' : 'Sparky, votre assistant'}
+          aria-haspopup={busy ? undefined : 'menu'}
+          aria-expanded={busy ? undefined : menu}
+          onClick={() => (trip.current ? trip.current.abort() : busy ? (setMenu(false), sparkyExplain()) : setMenu((m) => !m))}
         >
           <SparkyArt prefs={prefs} pose={pose} gear={view.gear} flip={view.flip} />
         </button>
