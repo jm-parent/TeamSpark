@@ -30,6 +30,10 @@ export function parseBrief(fields, screens, logo) {
   if (!Number.isInteger(duration) || duration < LIMITS.minDuration || duration > LIMITS.maxDuration)
     throw new Error(`La durée doit être un entier entre ${LIMITS.minDuration} et ${LIMITS.maxDuration} secondes.`);
 
+  const imageUsage = fields.imageUsage === '' || fields.imageUsage == null ? 50 : Number(fields.imageUsage);
+  if (!Number.isInteger(imageUsage) || imageUsage < 0 || imageUsage > 100)
+    throw new Error('Le réglage des images doit être un entier entre 0 et 100.');
+
   const logoMode = fields.logoMode ?? 'ai';
   if (!['ai', 'upload', 'none'].includes(logoMode)) throw new Error('Mode de logo invalide.');
   if (logoMode === 'upload' && !logo) throw new Error('Fichier de logo manquant.');
@@ -65,6 +69,7 @@ export function parseBrief(fields, screens, logo) {
       link,
       status: text(fields.status, 40),
       duration,
+      imageUsage,
       logoMode,
       tone: text(fields.tone, 500),
       focus: text(fields.focus, 2000),
@@ -103,7 +108,7 @@ export function writeWorkspace(dir, { brief, screens, logo, repoContext }) {
   writeFileSync(join(dir, 'README.md'), readme + '\n');
 
   // Les infos que spark-gen déduirait de git / du code : ici elles viennent du formulaire.
-  const { title, team, link, duration, logoMode, tone, focus } = brief;
-  writeFileSync(join(dir, 'studio-brief.json'), JSON.stringify({ title, team, link, duration, logoMode, tone, focus }, null, 2));
+  const { title, team, link, duration, imageUsage, logoMode, tone, focus } = brief;
+  writeFileSync(join(dir, 'studio-brief.json'), JSON.stringify({ title, team, link, duration, imageUsage, logoMode, tone, focus }, null, 2));
   return { screenCount: shots.length, shots, logo: logo && `logo.${logo.ext}` };
 }

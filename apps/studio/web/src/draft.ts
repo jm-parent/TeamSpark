@@ -9,6 +9,7 @@ export type Draft = {
   fields: Record<'title' | 'description' | 'useCase' | 'audience' | 'features' | 'team' | 'link' | 'status', string>;
   logoMode: LogoMode;
   duration: number;
+  imageUsage: number;
   toneChoice: string;
   customTone: string;
   focus: string;
@@ -35,6 +36,7 @@ export const EMPTY: Draft = {
   fields: { title: '', description: '', useCase: '', audience: '', features: '', team: '', link: '', status: '' },
   logoMode: 'ai',
   duration: 20,
+  imageUsage: 50,
   toneChoice: '',
   customTone: '',
   focus: '',

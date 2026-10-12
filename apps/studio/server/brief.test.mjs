@@ -10,10 +10,19 @@ const base = { title: 'Mon outil', description: 'Une description', useCase: 'Je 
 
 test('champs obligatoires et durée par défaut', () => {
   assert.equal(parseBrief(base, [], undefined).brief.duration, 20);
+  assert.equal(parseBrief(base, [], undefined).brief.imageUsage, 50);
   assert.throws(() => parseBrief({ ...base, title: ' ' }, [], undefined), /titre/);
   assert.throws(() => parseBrief({ ...base, duration: '10' }, [], undefined), /durée/);
   assert.throws(() => parseBrief({ ...base, duration: '121' }, [], undefined), /durée/);
   assert.throws(() => parseBrief({ ...base, link: 'ftp://x' }, [], undefined), /http/);
+});
+
+test('usage des images : valeur entière de 0 à 100', () => {
+  assert.equal(parseBrief({ ...base, imageUsage: '0' }, [], undefined).brief.imageUsage, 0);
+  assert.equal(parseBrief({ ...base, imageUsage: '100' }, [], undefined).brief.imageUsage, 100);
+  for (const imageUsage of ['-1', '101', '50.5', 'abc']) {
+    assert.throws(() => parseBrief({ ...base, imageUsage }, [], undefined), /images|imageUsage/i);
+  }
 });
 
 test('ton facultatif, nettoyé et limité à 500 caractères', () => {
@@ -43,7 +52,7 @@ test('fichiers : le contenu prime sur le type déclaré', () => {
 test('workspace : README, captures, logo et brief.json', () => {
   const dir = mkdtempSync(join(tmpdir(), 'studio-'));
   const parsed = parseBrief(
-    { ...base, team: 'Ada Lovelace, Alan Turing', logoMode: 'upload', tone: 'cinematic', focus: 'finir sur le résultat' },
+    { ...base, team: 'Ada Lovelace, Alan Turing', logoMode: 'upload', tone: 'cinematic', focus: 'finir sur le résultat', imageUsage: '75' },
     [{ buf: PNG, caption: 'Accueil' }],
     { buf: PNG },
   );
@@ -59,4 +68,5 @@ test('workspace : README, captures, logo et brief.json', () => {
   assert.deepEqual(studioBrief.team, ['Ada Lovelace', 'Alan Turing']);
   assert.equal(studioBrief.tone, 'cinematic');
   assert.equal(studioBrief.focus, 'finir sur le résultat');
+  assert.equal(studioBrief.imageUsage, 75);
 });

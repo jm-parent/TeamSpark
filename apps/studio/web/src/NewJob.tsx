@@ -35,7 +35,7 @@ const parseHash = () => {
 let nextId = 0;
 
 type SavedInput = {
-  brief: Omit<Draft['fields'], 'team' | 'status'> & { team: string[]; status?: string; duration: number; logoMode: LogoMode; tone: string; focus?: string; model?: string };
+  brief: Omit<Draft['fields'], 'team' | 'status'> & { team: string[]; status?: string; duration: number; imageUsage?: number; logoMode: LogoMode; tone: string; focus?: string; model?: string };
   shots: { file: string; caption: string }[];
   logo?: string;
   repoContext: string;
@@ -93,6 +93,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
         fields: { title: b.title, description: b.description, useCase: b.useCase, audience: b.audience, features: b.features, team: b.team.join(', '), link: b.link, status: b.status ?? '' },
         logoMode: b.logoMode,
         duration: b.duration,
+        imageUsage: b.imageUsage ?? 50,
         toneChoice: preset ? b.tone : b.tone ? 'custom' : '',
         customTone: preset ? '' : b.tone,
         focus: b.focus ?? '',
@@ -264,6 +265,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
     const data = new FormData();
     for (const [k, v] of Object.entries(draft.fields)) data.set(k, v);
     data.set('duration', String(duration));
+    data.set('imageUsage', String(draft.imageUsage));
     data.set('logoMode', draft.logoMode);
     data.set('tone', draft.toneChoice === 'custom' ? draft.customTone : draft.toneChoice);
     data.set('focus', draft.focus);
@@ -536,6 +538,19 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
             </label>
           )}
           <label>
+            Présence des images dans les scènes : {draft.imageUsage}/100
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={draft.imageUsage}
+              aria-valuetext={`${draft.imageUsage} sur 100`}
+              onChange={(e) => update({ imageUsage: Number(e.currentTarget.value) })}
+            />
+          </label>
+          <p className="note">0 = moins d’images · 100 = plus d’images. C’est une préférence de composition, pas un quota de scènes.</p>
+          <label>
             Durée de la vidéo : {duration} s
             <input type="range" min={minDuration} max={120} step={5} value={duration} onChange={(e) => update({ duration: Number(e.target.value) })} />
           </label>
@@ -586,6 +601,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
           <RecapCard title="Style & durée" onEdit={() => go(stepIndex('style'))}>
             <div className="recap-chips">
               <span>{toneLabel}</span>
+              <span>Images : {draft.imageUsage}/100</span>
               <span>{duration} s</span>
               <span>{modelName}</span>
             </div>
