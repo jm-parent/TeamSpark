@@ -4,13 +4,14 @@ import type { Draft } from './draft';
 import Err from './Err';
 import Journal from './Journal';
 import { dirFromFileList, scanFolder, zipFiles, type DirH, type ScanResult } from './folderScan';
+import type { Activity } from './sparkyStore';
 
 type Props = {
   draft: Draft;
   update: (patch: Partial<Draft>) => void;
   fill: (values: Record<string, string>) => void;
   hidden: boolean;
-  onBusy: (busy: boolean) => void;
+  onBusy: (busy: boolean, activity?: Activity) => void;
 };
 
 type CodeAnalysis = { useCase: string; audience: string; features: string; description: string; markdown: string };
@@ -29,8 +30,13 @@ export default function FolderStep({ draft, update, fill, hidden, onBusy }: Prop
   const abort = useRef<AbortController | undefined>(undefined);
   const fallbackInput = useRef<HTMLInputElement>(null);
   const busy = !!status;
+  const activity = status
+    ? status.startsWith('Lecture du dossier')
+      ? { quoi: 'Je parcours le dossier choisi', pourquoi: 'pour repérer les fichiers de code utiles' }
+      : { quoi: 'J’analyse le code du dossier', pourquoi: 'pour préparer les informations de votre vidéo' }
+    : undefined;
 
-  useEffect(() => onBusy(busy), [busy, onBusy]);
+  useEffect(() => onBusy(busy, activity), [busy, activity?.quoi, activity?.pourquoi, onBusy]);
   useEffect(() => () => abort.current?.abort(), []);
 
   async function scan(root: DirH) {
@@ -131,7 +137,7 @@ export default function FolderStep({ draft, update, fill, hidden, onBusy }: Prop
           Dossier « {draft.folderName} » analysé ({draft.folderFileCount} fichiers). Relisez et complétez les champs aux étapes suivantes.
         </p>
       )}
-      {error && <Err text={hidden ? '' : error} />}
+      {error && <Err text={error} />}
       {error && errorLog.length > 0 && <Journal log={errorLog} open />}
       {draft.analysisText && (
         <details>

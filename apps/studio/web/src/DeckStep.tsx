@@ -3,13 +3,14 @@ import { fetchSlide, startDeckAnalysis, waitForAnalysis, type DeckAnalysis } fro
 import type { Draft } from './draft';
 import Err from './Err';
 import Journal from './Journal';
+import type { Activity } from './sparkyStore';
 
 type Props = {
   draft: Draft;
   update: (patch: Partial<Draft>) => void;
   fill: (values: Record<string, string>) => void;
   hidden: boolean;
-  onBusy: (busy: boolean) => void;
+  onBusy: (busy: boolean, activity?: Activity) => void;
   onSlides: (items: { file: File; caption: string }[]) => void;
 };
 
@@ -21,8 +22,15 @@ export default function DeckStep({ draft, update, fill, hidden, onBusy, onSlides
   const [errorLog, setErrorLog] = useState<string[]>([]);
   const [result, setResult] = useState<DeckAnalysis>();
   const busy = !!status;
+  const activity = status.startsWith('Envoi de la présentation')
+    ? { quoi: 'J’envoie votre présentation', pourquoi: 'pour démarrer son analyse' }
+    : status.startsWith('Chargement des slides')
+      ? { quoi: 'Je récupère les diapositives', pourquoi: 'pour compléter les informations de votre vidéo' }
+      : status
+        ? { quoi: 'J’analyse le contenu de la présentation', pourquoi: 'pour préparer les informations de votre vidéo' }
+        : undefined;
 
-  useEffect(() => onBusy(busy), [busy, onBusy]);
+  useEffect(() => onBusy(busy, activity), [busy, activity?.quoi, activity?.pourquoi, onBusy]);
 
   async function analyze() {
     if (!file) return;
@@ -84,7 +92,7 @@ export default function DeckStep({ draft, update, fill, hidden, onBusy, onSlides
           )}
         </>
       )}
-      {error && <Err text={hidden ? '' : error} />}
+      {error && <Err text={error} />}
       {error && errorLog.length > 0 && <Journal log={errorLog} open />}
     </section>
   );

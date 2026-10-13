@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 export const COLORS = [
   { id: 'bleu', label: 'Bleu', body: '#2f9bff', dark: '#1f6fcf', light: '#8fd0ff' },
@@ -85,7 +85,7 @@ type Snap = {
 
 let snap: Snap = { prefs: DEFAULT_PREFS, thinking: false, typing: false, eating: false, cheer: false, sleeping: false, startled: false };
 let ready = false;
-const activities: Activity[] = [];
+const activities = new Map<symbol, Activity>();
 let bubbleId = 0;
 const listeners = new Set<() => void>();
 const timers: Record<string, ReturnType<typeof setTimeout>> = {};
@@ -104,7 +104,7 @@ const pulse = (flag: 'typing' | 'eating' | 'cheer' | 'startled', ms: number) => 
 // Toute activité (de l'utilisateur ou de Studio) repousse le sommeil ; si Sparky dormait, il se réveille en sursaut.
 export function sparkyActivity() {
   clearTimeout(timers.sleep);
-  timers.sleep = setTimeout(() => activities.length || set({ sleeping: true }), SLEEP_AFTER); // il ne s'endort pas en plein travail
+  timers.sleep = setTimeout(() => activities.size || set({ sleeping: true }), SLEEP_AFTER); // il ne s'endort pas en plein travail
   if (snap.sleeping) {
     set({ sleeping: false });
     pulse('startled', 900);
@@ -169,32 +169,41 @@ export const sparkyTyping = () => (sparkyActivity(), pulse('typing', 1500));
 
 const GENERIC: Activity = { quoi: 'Je travaille sur votre demande', pourquoi: 'pour avancer le plus vite possible' };
 
-function refreshBusy() {
+function refreshBusy(announceCompletion = true) {
   clearTimeout(timers.think);
-  const busy = activities.at(-1);
+  const previous = snap.busy;
+  const busy = [...activities.values()].at(-1);
   if (!busy) {
     set({ busy, thinking: false });
+    if (previous) {
+      if (announceCompletion) sparkySay('C’est terminé !', 'hint');
+      else if (snap.bubble?.kind === 'hint' && snap.bubble.text === activityText(previous)) sparkyDismiss(snap.bubble.id);
+    }
     return sparkyActivity(); // fin du travail : le décompte du sommeil repart
   }
   set({ busy });
-  if (!snap.thinking) timers.think = setTimeout(() => set({ thinking: activities.length > 0 }), TURN_BACK_AFTER);
+  if (!previous || activityText(previous) !== activityText(busy)) sparkySay(activityText(busy), 'hint');
+  if (!snap.thinking) timers.think = setTimeout(() => set({ thinking: activities.size > 0 }), TURN_BACK_AFTER);
+}
+
+export function sparkySetBusy(id: symbol, activity?: Activity, announceCompletion = true) {
+  const wasBusy = activities.has(id);
+  if (activity) {
+    if (wasBusy) activities.delete(id);
+    activities.set(id, activity);
+  } else activities.delete(id);
+  if (wasBusy || activity) refreshBusy(announceCompletion);
 }
 
 // Sparky travaille (dos tourné) tant qu'au moins une occupation est en cours ; la plus récente est celle qu'il explique.
-export function useSparkyBusy(on: boolean, activity?: Activity) {
+export function useSparkyBusy(on: boolean, activity?: Activity, announceCompletion = true) {
+  const id = useRef(Symbol());
   const quoi = activity?.quoi;
   const pourquoi = activity?.pourquoi;
   useEffect(() => {
-    if (!on) return;
-    const a = quoi && pourquoi ? { quoi, pourquoi } : GENERIC;
-    activities.push(a);
-    sparkyActivity();
-    refreshBusy();
-    return () => {
-      activities.splice(activities.indexOf(a), 1);
-      refreshBusy();
-    };
-  }, [on, quoi, pourquoi]);
+    sparkySetBusy(id.current, on ? (quoi && pourquoi ? { quoi, pourquoi } : GENERIC) : undefined, announceCompletion);
+  }, [on, quoi, pourquoi, announceCompletion]);
+  useEffect(() => () => sparkySetBusy(id.current, undefined, false), []);
 }
 
 // Demande à Sparky ce qu'il fait : il répond en bulle avec l'activité en cours.

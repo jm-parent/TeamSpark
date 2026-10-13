@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Err from './Err';
 import type { Draft } from './draft';
+import type { Activity } from './sparkyStore';
 
 type RepoImport = { fields: Record<string, string>; context: string; repo: { source: string; isPublic: boolean; hasReadme: boolean } };
 type Analysis = { useCase: string; audience: string; features: string; markdown: string };
@@ -12,7 +13,7 @@ type Props = {
   update: (patch: Partial<Draft>) => void;
   fill: (values: Record<string, string>) => void;
   hidden: boolean;
-  onBusy: (busy: boolean) => void;
+  onBusy: (busy: boolean, activity?: Activity) => void;
 };
 
 // Reste monté (masqué) hors de son étape : une analyse en cours survit à la navigation.
@@ -23,7 +24,14 @@ export default function RepoStep({ draft, update, fill, hidden, onBusy }: Props)
   const [importing, setImporting] = useState(false);
   const [analyzing, setAnalyzing] = useState('');
 
-  useEffect(() => onBusy(importing || !!analyzing), [importing, analyzing, onBusy]);
+  const busy = importing || !!analyzing;
+  const activity = analyzing
+    ? { quoi: 'J’analyse le code du dépôt', pourquoi: 'pour comprendre le projet et préparer la vidéo' }
+    : importing
+      ? { quoi: 'J’importe votre dépôt', pourquoi: 'pour récupérer son contexte' }
+      : undefined;
+
+  useEffect(() => onBusy(busy, activity), [busy, activity?.quoi, activity?.pourquoi, onBusy]);
 
   async function analyzeCode(baseContext: string) {
     setAnalyzing('Démarrage…');
@@ -113,7 +121,7 @@ export default function RepoStep({ draft, update, fill, hidden, onBusy }: Props)
       {analyzing && <p className="hint" role="status">Analyse du code en cours : {analyzing}</p>}
       {note && <p className="hint" role="status">{note}</p>}
       {!note && draft.repoDone && <p className="hint">Dépôt importé : vous pouvez passer à l'étape suivante.</p>}
-      {error && <Err text={hidden ? '' : error} />}
+      {error && <Err text={error} />}
       {draft.analysisText && (
         <details>
           <summary>Analyse du code transmise à la génération</summary>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Draft } from './draft';
 import Err from './Err';
 import Journal from './Journal';
+import type { Activity } from './sparkyStore';
 import { analyzeTour, createTour, discardTour, fetchTourMarkdown, fetchTourShot, waitForTour, type TourSession, type TourView } from './tourApi';
 import { bridge, detectExtension, isHttpUrl, listen } from './tourBridge';
 import { formValues, hostOf, markdownRequest, pickShots, storyboard, type TourAnalysis } from './tourFlow';
@@ -12,7 +13,7 @@ type Props = {
   update: (patch: Partial<Draft>) => void;
   fill: (values: Record<string, string>) => void;
   hidden: boolean;
-  onBusy: (busy: boolean) => void;
+  onBusy: (busy: boolean, activity?: Activity) => void;
   onShots: (items: { file: File; caption: string }[]) => void;
   onAnalysis: (analysis: TourAnalysis | undefined) => void;
 };
@@ -36,9 +37,19 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots,
   const url = draft.tourUrl;
   const canStart = isHttpUrl(url.trim()) && (!!version || import.meta.env.DEV);
 
+  const activity = phase === 'recording'
+    ? status.startsWith('Création')
+      ? { quoi: 'Je prépare la visite guidée', pourquoi: 'pour ouvrir une session de capture' }
+      : { quoi: 'J’enregistre votre visite', pourquoi: 'pour garder les étapes et captures utiles' }
+    : phase === 'analysing'
+      ? status.startsWith('Chargement des captures')
+        ? { quoi: 'Je récupère les captures', pourquoi: 'pour compléter les informations de votre vidéo' }
+        : { quoi: 'J’analyse votre visite', pourquoi: 'pour préparer le parcours de la vidéo' }
+      : undefined;
+
   useEffect(() => {
-    onBusy(busy);
-  }, [busy, onBusy]);
+    onBusy(busy, activity);
+  }, [busy, activity?.quoi, activity?.pourquoi, onBusy]);
   useEffect(() => {
     detectExtension().then(setVersion);
   }, []);
@@ -232,7 +243,7 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots,
           )}
         </>
       )}
-      {error && <Err text={hidden ? '' : error} />}
+      {error && <Err text={error} />}
       {error && errorLog.length > 0 && <Journal log={errorLog} open />}
     </section>
   );

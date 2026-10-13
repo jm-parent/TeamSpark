@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_PREFS, SLEEP_AFTER, activityText, getSparkySnap, pickGear, pickMood, sanitizePrefs, sparkyActivity } from './sparkyStore.ts';
+import { DEFAULT_PREFS, SLEEP_AFTER, activityText, getSparkySnap, pickGear, pickMood, sanitizePrefs, sparkyActivity, sparkyDismiss, sparkySay, sparkySetBusy } from './sparkyStore.ts';
 
 test("l'humeur suit la priorité déplacement > nourrissage > joie > réflexion > parole > sursaut > saisie > sommeil", () => {
   assert.equal(pickMood({}), 'idle');
@@ -36,6 +36,63 @@ test('Sparky dort après 30 s sans activité et se réveille en sursaut', (t) =>
 
 test("l'activité expliquée dit quoi et pourquoi", () => {
   assert.equal(activityText({ quoi: 'J’analyse votre dépôt', pourquoi: 'pour préparer la vidéo' }), 'J’analyse votre dépôt pour préparer la vidéo.');
+});
+
+test('activity message announces work, replaces meaningful phases, then reports completion', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const id = Symbol();
+  sparkySetBusy(id, { quoi: 'Je parcours le dossier', pourquoi: 'pour repérer le code utile' });
+  assert.equal(getSparkySnap().bubble?.text, 'Je parcours le dossier pour repérer le code utile.');
+
+  sparkySetBusy(id, { quoi: 'J’analyse le code', pourquoi: 'pour préparer la vidéo' });
+  assert.equal(getSparkySnap().bubble?.text, 'J’analyse le code pour préparer la vidéo.');
+
+  sparkySetBusy(id);
+  assert.equal(getSparkySnap().busy, undefined);
+  assert.equal(getSparkySnap().bubble?.text, 'C’est terminé !');
+  sparkyDismiss();
+});
+
+test('activity update becomes the latest active work', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const first = Symbol();
+  const second = Symbol();
+  sparkySetBusy(first, { quoi: 'J’importe le dépôt', pourquoi: 'pour préparer le projet' });
+  sparkySetBusy(second, { quoi: 'Je charge un exemple', pourquoi: 'pour compléter le formulaire' });
+
+  sparkySetBusy(first, { quoi: 'J’analyse le dépôt', pourquoi: 'pour préparer la vidéo' });
+  assert.equal(getSparkySnap().busy?.quoi, 'J’analyse le dépôt');
+  assert.equal(getSparkySnap().bubble?.text, 'J’analyse le dépôt pour préparer la vidéo.');
+
+  sparkySetBusy(first);
+  assert.equal(getSparkySnap().busy?.quoi, 'Je charge un exemple');
+  assert.equal(getSparkySnap().bubble?.text, 'Je charge un exemple pour compléter le formulaire.');
+  sparkySetBusy(second);
+  sparkyDismiss();
+});
+
+test('activity message does not replace an error bubble', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const id = Symbol();
+  sparkySetBusy(id, { quoi: 'J’analyse le dossier', pourquoi: 'pour préparer la vidéo' });
+  sparkySay('Le dossier ne peut pas être analysé.', 'error');
+
+  sparkySetBusy(id, { quoi: 'Je relis le dossier', pourquoi: 'pour préparer la vidéo' });
+  assert.equal(getSparkySnap().bubble?.text, 'Le dossier ne peut pas être analysé.');
+  sparkySetBusy(id);
+  assert.equal(getSparkySnap().bubble?.text, 'Le dossier ne peut pas être analysé.');
+  sparkyDismiss();
+});
+
+test('clearing work after leaving a flow does not announce completion', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const id = Symbol();
+  sparkySetBusy(id, { quoi: 'J’analyse le dossier', pourquoi: 'pour préparer la vidéo' });
+
+  sparkySetBusy(id, undefined, false);
+  assert.equal(getSparkySnap().busy, undefined);
+  assert.equal(getSparkySnap().bubble, undefined);
+  sparkyDismiss();
 });
 
 test("l'accessoire dépend de la hauteur et de la distance", () => {

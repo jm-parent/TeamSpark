@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import ChoiceScreen, { FLOW_NAMES } from './ChoiceScreen';
 import DeckStep from './DeckStep';
 import FolderStep from './FolderStep';
@@ -8,7 +8,7 @@ import Err from './Err';
 import { examples, loadExampleImage, tonePresets } from './examples';
 import { CostEstimate, ModelPicker, minDurationFor, modelId, useModels } from './ModelPicker';
 import RepoStep from './RepoStep';
-import { useSparkyBusy, useSparkyStep } from './sparkyStore';
+import { useSparkyBusy, useSparkyStep, type Activity } from './sparkyStore';
 import Stepper, { type StepDef } from './Stepper';
 import TourStep from './TourStep';
 import TourReview from './TourReviewStep';
@@ -71,6 +71,8 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   const [shots, setShots] = useState<Shot[]>([]);
   const [logoFile, setLogoFile] = useState<File>();
   const [repoBusy, setRepoBusy] = useState(false);
+  const [repoActivity, setRepoActivity] = useState<Activity>();
+  const [announceRepoCompletion, setAnnounceRepoCompletion] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [loadingExample, setLoadingExample] = useState('');
@@ -123,6 +125,14 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
     addEventListener('hashchange', onHash);
     return () => removeEventListener('hashchange', onHash);
   }, []);
+  useEffect(() => {
+    setAnnounceRepoCompletion(false);
+    setRepoBusy(false);
+    setRepoActivity(undefined);
+  }, [route?.kind]);
+  useEffect(() => {
+    if (!repoBusy) setAnnounceRepoCompletion(true);
+  }, [repoBusy]);
 
   // Dernière étape atteinte pour ce parcours (0 si aucune) : sert à reprendre et à refuser un saut en avant.
   const furthest = (kind: Kind) => stepsFor(kind).reduce((last, s, i) => (draft.reached.includes(s.id) ? i : last), 0);
@@ -143,6 +153,10 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
     ...(draft.toneChoice ? ['tone'] : []),
   ];
   useSparkyStep(step?.id ?? 'choice', filled);
+  const reportRepoBusy = useCallback((busy: boolean, activity?: Activity) => {
+    setRepoBusy(busy);
+    setRepoActivity(activity);
+  }, []);
   const repoKind = route?.kind;
   const repoWork =
     repoKind === 'deck'
@@ -152,7 +166,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
         : repoKind === 'tour'
         ? { quoi: 'J’analyse votre visite', pourquoi: 'pour en tirer les captures et les étapes du parcours' }
         : { quoi: 'J’analyse votre dépôt', pourquoi: 'pour lire son code et préparer la vidéo' };
-  useSparkyBusy(repoBusy, repoWork);
+  useSparkyBusy(repoBusy, repoActivity ?? repoWork, announceRepoCompletion);
   useSparkyBusy(!!loadingExample, { quoi: `Je charge l’exemple « ${loadingExample} »`, pourquoi: 'pour pré-remplir le formulaire' });
   useSparkyBusy(improving, { quoi: 'J’améliore votre texte', pourquoi: 'pour le rendre plus clair et plus percutant' });
   useSparkyBusy(busy, { quoi: 'J’envoie votre demande', pourquoi: 'pour lancer la génération de la vidéo' });
@@ -358,7 +372,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
           update={update}
           fill={fill}
           hidden={step.id !== 'repo'}
-          onBusy={setRepoBusy}
+          onBusy={reportRepoBusy}
         />
       )}
 
@@ -368,13 +382,13 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
           update={update}
           fill={fill}
           hidden={step.id !== 'deck'}
-          onBusy={setRepoBusy}
+          onBusy={reportRepoBusy}
           onSlides={replaceShots}
         />
       )}
 
       {kind === 'folder' && (
-        <FolderStep draft={draft} update={update} fill={fill} hidden={step.id !== 'folder'} onBusy={setRepoBusy} />
+        <FolderStep draft={draft} update={update} fill={fill} hidden={step.id !== 'folder'} onBusy={reportRepoBusy} />
       )}
 
       {kind === 'tour' && (
@@ -383,7 +397,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
           update={update}
           fill={fill}
           hidden={step.id !== 'tour'}
-          onBusy={setRepoBusy}
+          onBusy={reportRepoBusy}
           onShots={replaceShots}
           onAnalysis={setTourAnalysis}
         />
