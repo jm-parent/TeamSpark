@@ -111,7 +111,6 @@ app.get('/api/models', async (c) => {
     default: isFoundryToken(user.token) ? FOUNDRY_MODEL : DEFAULT_TIER,
     estimate: ESTIMATE,
     engine: isFoundryToken(user.token) ? 'foundry' : 'copilot',
-    foundry: c.get('foundryAvailable'),
   });
 });
 

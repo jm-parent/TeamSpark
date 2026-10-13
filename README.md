@@ -79,7 +79,7 @@ npm run studio:dev
 
 Studio démarre son interface Vite et son API (port 3001 par défaut). Si le port web 5173 est déjà pris, Vite en choisit un autre : mettez alors à jour `PUBLIC_URL` et l’URL de callback OAuth. La génération utilise votre session GitHub Copilot.
 
-**Repli sans Copilot (Azure AI Foundry).** Si `FOUNDRY_ENDPOINT` est défini, les comptes sans Copilot voient, sous le choix du modèle, le lien « Pas d’accès Copilot ? Utiliser le modèle de l’équipe ». Tout tourne alors sur le déploiement `gpt-6-luna`, authentifié par l’identité managée de la Container App (rôle `Cognitive Services OpenAI User` sur la ressource Foundry), sans clé. Seuls les administrateurs (`STUDIO_ADMINS`) et les comptes ajoutés sur la page `#/admin` (liste JSON dans un blob, `FOUNDRY_ALLOWLIST_URL`) voient le lien ; une liste vide n’autorise personne.
+**Repli sans Copilot (Azure AI Foundry).** Si `FOUNDRY_ENDPOINT` est défini, les comptes autorisés voient un bouton « Paramètres » avec l’option « Utiliser le modèle de l’équipe (Foundry) » ; activée, elle s’applique à toutes les utilisations de l’IA de Studio. Tout tourne alors sur le déploiement `gpt-6-luna`, authentifié par l’identité managée de la Container App (rôle `Cognitive Services OpenAI User` sur la ressource Foundry), sans clé. Seuls les administrateurs (`STUDIO_ADMINS`) et les comptes ajoutés sur la page `#/admin` (liste JSON dans un blob, `FOUNDRY_ALLOWLIST_URL`) voient l’option ; une liste vide n’autorise personne.
 
 ### Extension de visite guidée
 

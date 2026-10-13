@@ -39,7 +39,7 @@ export default function Admin({ onBack }: { onBack: () => void }) {
   return (
     <section className="card">
       <h2>Accès au modèle de l'équipe (Foundry)</h2>
-      <p className="note">Seuls ces comptes GitHub (et les administrateurs) voient le lien « Pas d'accès Copilot ? ». Les générations en cours ne sont pas interrompues.</p>
+      <p className="note">Seuls ces comptes GitHub (et les administrateurs) voient l'option « Utiliser le modèle de l'équipe (Foundry) » dans leurs Paramètres. Les générations en cours ne sont pas interrompues.</p>
       <form onSubmit={add}>
         <label>
           Login GitHub

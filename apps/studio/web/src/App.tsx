@@ -5,11 +5,12 @@ import { clearDraft } from './draft';
 import JobScreen from './JobScreen';
 import Login from './Login';
 import NewJob from './NewJob';
+import Settings from './Settings';
 import Sparky from './Sparky';
 import SparkySettings from './SparkySettings';
 import ThemeSwitcher from './Theme';
 
-type Auth = 'loading' | 'out' | { login: string; admin?: boolean };
+type Auth = 'loading' | 'out' | { login: string; admin?: boolean; foundry?: boolean; engine?: 'copilot' | 'foundry' };
 
 const idFromHash = () => location.hash.match(/^#\/job\/([\w-]+)$/)?.[1];
 const editFromHash = () => location.hash.match(/^#\/edit\/([\w-]+)$/)?.[1];
@@ -24,7 +25,7 @@ export default function App() {
   useEffect(() => {
     fetch('/api/me')
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((u: { login: string; admin?: boolean }) => setAuth(u))
+      .then((u: Exclude<Auth, 'loading' | 'out'>) => setAuth(u))
       .catch(() => setAuth('out'));
     const onHash = () => (setJobId(idFromHash()), setEditId(editFromHash()), setAdmin(adminFromHash()));
     addEventListener('hashchange', onHash);
@@ -54,6 +55,7 @@ export default function App() {
         <div className="who">
           <ThemeSwitcher />
           <SparkySettings />
+          {auth.foundry && <Settings engine={auth.engine ?? 'copilot'} />}
           {auth.admin && <a href="#/admin">Admin</a>}
           {auth.login}
           <button className="link" onClick={logout}>Se déconnecter</button>
