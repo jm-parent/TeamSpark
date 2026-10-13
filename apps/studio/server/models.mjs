@@ -1,5 +1,9 @@
 import { CopilotClient } from '@github/copilot-sdk';
+import { FOUNDRY_MODEL, isFoundryToken } from './foundry.mjs';
 import { TIERS, blendedEurPerMillion } from './pricing.mjs';
+
+// Foundry : un seul modèle, sans appel au SDK Copilot.
+const FOUNDRY_TIERS = TIERS.filter((t) => t.id === FOUNDRY_MODEL).map((t) => ({ id: t.id, name: t.name, minDuration: t.minDuration, eurPerMillion: blendedEurPerMillion(t.id) }));
 
 const TTL_MS = 10 * 60_000;
 const LIST_TIMEOUT_MS = 15_000;
@@ -19,6 +23,7 @@ async function accountModels(token) {
 
 // Paliers accessibles au compte ; si le SDK échoue ou n'en retourne aucun, les trois paliers (le serveur reste la source de vérité).
 export async function listModels(userId, token) {
+  if (isFoundryToken(token)) return FOUNDRY_TIERS;
   const hit = cache.get(userId);
   if (hit && hit.until > Date.now()) return hit.models;
 

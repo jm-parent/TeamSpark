@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { CopilotClient } from '@github/copilot-sdk';
+import { authOptions } from './foundry.mjs';
 import { createGuard } from './guard.mjs';
 import { tierFor } from './pricing.mjs';
 import { tourPrompt } from './tour-analysis.mjs';
@@ -120,8 +121,8 @@ async function main() {
   });
   await client.start();
   const session = await client.createSession({
-    gitHubToken: token.trim(),
     ...(process.env.STUDIO_MODEL && { model: process.env.STUDIO_MODEL }),
+    ...authOptions(token.trim()),
     workingDirectory: jobDir,
     skillDirectories: analyze ? [] : [skillsDir],
     onPermissionRequest: guard,

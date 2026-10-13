@@ -6,6 +6,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { buildResult } from './package.mjs';
 import { readAnalysis } from './analysis.mjs';
+import { isFoundryToken } from './foundry.mjs';
 import { USD_TO_EUR, ratesFor } from './pricing.mjs';
 
 const WORKER = fileURLToPath(new URL('./worker.mjs', import.meta.url));
@@ -16,6 +17,8 @@ const JOB_TIMEOUT_MS = 40 * 60_000;
 const ANALYZE_TIMEOUT_MS = 10 * 60_000;
 const SECRETS = ['SESSION_SECRET', 'GITHUB_CLIENT_SECRET', 'GITHUB_CLIENT_ID'];
 const ACCESS_DENIED = 'Accès GitHub Copilot refusé : jeton expiré ou compte sans abonnement Copilot. Reconnectez-vous.';
+const ACCESS_DENIED_HINT = `${ACCESS_DENIED} Sans abonnement, utilisez « Pas d'accès Copilot ? » sous le choix du modèle.`;
+const FOUNDRY_DENIED = "Accès au modèle de l'équipe (Foundry) refusé ou indisponible. Réessayez plus tard ou contactez l'administrateur.";
 const NANO_AIU_PER_AIU = 1_000_000_000;
 const STEP_LOG_MAX = 150;
 
@@ -73,6 +76,13 @@ const jobs = new Map();
 const queue = [];
 let running = 0;
 
+// Message d'accès refusé adapté au moteur ; undefined si l'échec n'est pas une erreur d'authentification.
+export const denied = (engine, failure) => {
+  if (engine === 'foundry') return /401|403|PermissionDenied|AuthenticationFailed|credential/i.test(failure) ? FOUNDRY_DENIED : undefined;
+  if (!/401|Bad credentials|No GitHub OAuth token/i.test(failure)) return undefined;
+  return process.env.FOUNDRY_ENDPOINT ? ACCESS_DENIED_HINT : ACCESS_DENIED;
+};
+
 export const jobDir = (id) => join(JOBS_ROOT, id);
 export const newJobDir = (id) => (mkdirSync(jobDir(id), { recursive: true }), jobDir(id));
 
@@ -101,6 +111,7 @@ export function createJob({ id, owner, token, brief, kind = 'video', input, step
     id,
     owner,
     token,
+    engine: isFoundryToken(token) ? 'foundry' : 'copilot',
     brief,
     input,
     kind,
@@ -217,7 +228,7 @@ function start(job) {
     delete job.usageEvents;
     try {
       if (code !== 0 && !failure) failure = `Le processus de génération s'est arrêté (code ${code}).`;
-      if (failure) throw new Error(/401|Bad credentials|No GitHub OAuth token/i.test(failure) ? ACCESS_DENIED : failure);
+      if (failure) throw new Error(denied(job.engine, failure) ?? failure);
       if (job.kind === 'analyze') job.analysis = readAnalysis(jobDir(job.id));
       else {
         setStep(job, 'package');

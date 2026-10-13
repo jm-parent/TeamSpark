@@ -5,9 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
+import { getCookie, setCookie } from 'hono/cookie';
 import { bodyLimit } from 'hono/body-limit';
 import { streamSSE } from 'hono/streaming';
 import { mountAuth } from './auth.mjs';
+import { FOUNDRY_MODEL, FOUNDRY_TOKEN, foundryAllowed, isFoundryToken } from './foundry.mjs';
 import { LIMITS, parseBrief, writeWorkspace } from './brief.mjs';
 import { DECK_LIMITS, DECK_STEPS, DeckError, extractDeck, prepareDeck } from './deck.mjs';
 import { buildExtensionZip } from './extension.mjs';
@@ -36,7 +38,23 @@ const MIME = {
 const app = new Hono();
 mountAuth(app);
 
-app.get('/api/me', (c) => c.json({ login: c.get('user').login }));
+// Moteur choisi par l'utilisateur (cookie, sans état serveur). Foundry : le « jeton » devient un marqueur, toutes les routes en aval s'adaptent.
+const ENGINE_COOKIE = 'ts_engine';
+app.use('/api/*', async (c, next) => {
+  const user = c.get('user');
+  const foundry = foundryAllowed(user.login);
+  c.set('foundryAvailable', foundry);
+  if (foundry && getCookie(c, ENGINE_COOKIE) === 'foundry') c.set('user', { ...user, token: FOUNDRY_TOKEN });
+  await next();
+});
+
+app.get('/api/me', (c) => c.json({ login: c.get('user').login, foundry: c.get('foundryAvailable'), engine: isFoundryToken(c.get('user').token) ? 'foundry' : 'copilot' }));
+app.post('/api/engine', bodyLimit({ maxSize: 200, onError: (c) => c.json({ error: 'Requête trop volumineuse.' }, 413) }), async (c) => {
+  const { engine } = await c.req.json().catch(() => ({}));
+  if (engine === 'foundry' && !c.get('foundryAvailable')) return c.json({ error: "Le modèle de l'équipe n'est pas disponible pour ce compte." }, 403);
+  setCookie(c, ENGINE_COOKIE, engine === 'foundry' ? 'foundry' : 'copilot', { httpOnly: true, sameSite: 'Lax', path: '/', secure: (process.env.PUBLIC_URL ?? '').startsWith('https://'), maxAge: 365 * 86400 });
+  return c.json({ engine: engine === 'foundry' ? 'foundry' : 'copilot' });
+});
 app.get('/api/extension.zip', (c) => {
   try {
     const origin = new URL(process.env.PUBLIC_URL || c.req.url).origin;
@@ -66,13 +84,21 @@ setInterval(() => tours.sweep(), 10 * 60_000).unref();
 
 app.get('/api/models', async (c) => {
   const user = c.get('user');
-  return c.json({ models: await listModels(user.id, user.token), default: DEFAULT_TIER, estimate: ESTIMATE });
+  return c.json({
+    models: await listModels(user.id, user.token),
+    default: isFoundryToken(user.token) ? FOUNDRY_MODEL : DEFAULT_TIER,
+    estimate: ESTIMATE,
+    engine: isFoundryToken(user.token) ? 'foundry' : 'copilot',
+    foundry: c.get('foundryAvailable'),
+  });
 });
 
 const ANALYSIS_MODEL = 'gpt-6-luna'; // repli sur le modèle par défaut si le compte n'y a pas accès
 
 // Une chaîne vide = modèle par défaut du serveur ; toute autre valeur doit figurer dans la liste autorisée.
+// Avec Foundry, le modèle est imposé : la valeur du client est ignorée.
 async function pickModel(user, requested) {
+  if (isFoundryToken(user.token)) return FOUNDRY_MODEL;
   const id = String(requested ?? '').trim();
   if (id && !(await listModels(user.id, user.token)).some((m) => m.id === id)) throw new Error('Modèle non autorisé.');
   return id;

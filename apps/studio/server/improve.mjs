@@ -1,4 +1,5 @@
 import { CopilotClient } from '@github/copilot-sdk';
+import { authOptions, isFoundryToken } from './foundry.mjs';
 
 export const FOCUS_MAX = 2000;
 const TIMEOUT_MS = 60_000;
@@ -26,12 +27,12 @@ export const cleanImproved = (raw) =>
 
 // Appel court, sans outil ni dossier de travail : le modèle ne fait que réécrire du texte.
 export async function improveFocus({ token, model, ...ctx }) {
-  const client = new CopilotClient({ gitHubToken: token, useLoggedInUser: false });
+  const client = new CopilotClient({ ...(!isFoundryToken(token) && { gitHubToken: token }), useLoggedInUser: false });
   try {
     await client.start();
     const session = await client.createSession({
-      gitHubToken: token,
       ...(model && { model }),
+      ...authOptions(token),
       availableTools: [],
       enableConfigDiscovery: false,
       onPermissionRequest: () => ({ kind: 'reject', feedback: 'Aucun outil dans cette session.' }),

@@ -79,6 +79,8 @@ npm run studio:dev
 
 Studio démarre son interface Vite et son API (port 3001 par défaut). Si le port web 5173 est déjà pris, Vite en choisit un autre : mettez alors à jour `PUBLIC_URL` et l’URL de callback OAuth. La génération utilise votre session GitHub Copilot.
 
+**Repli sans Copilot (Azure AI Foundry).** Si `FOUNDRY_ENDPOINT` est défini, les comptes sans Copilot voient, sous le choix du modèle, le lien « Pas d’accès Copilot ? Utiliser le modèle de l’équipe ». Tout tourne alors sur le déploiement `gpt-6-luna`, authentifié par l’identité managée de la Container App (rôle `Cognitive Services OpenAI User` sur la ressource Foundry), sans clé. `FOUNDRY_ALLOWED_LOGINS` restreint la fonction à une liste de logins GitHub.
+
 ### Extension de visite guidée
 
 Dans ShowFlow, téléchargez l’extension, dézippez-la, puis dans Chrome ou Edge ouvrez `chrome://extensions` (ou `edge://extensions`), activez le mode développeur et choisissez « Charger l’extension non empaquetée ». En local, compilez d’abord l’extension. Pour la compiler avec une origine Studio donnée, définissez `STUDIO_ORIGINS` sur cette origine exacte, puis lancez :

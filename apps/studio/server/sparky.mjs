@@ -1,4 +1,5 @@
 import { CopilotClient } from '@github/copilot-sdk';
+import { authOptions, isFoundryToken } from './foundry.mjs';
 
 export const TEXT_MAX = 240;
 const TIMEOUT_MS = 45_000;
@@ -101,12 +102,12 @@ export function parseAdvice(raw, available = []) {
 
 // Appel court, sans outil ni dossier de travail : le modèle ne fait que formuler un conseil.
 export async function adviseUser({ token, model, ...ctx }) {
-  const client = new CopilotClient({ gitHubToken: token, useLoggedInUser: false });
+  const client = new CopilotClient({ ...(!isFoundryToken(token) && { gitHubToken: token }), useLoggedInUser: false });
   try {
     await client.start();
     const session = await client.createSession({
-      gitHubToken: token,
       ...(model && { model }),
+      ...authOptions(token),
       availableTools: [],
       enableConfigDiscovery: false,
       onPermissionRequest: () => ({ kind: 'reject', feedback: 'Aucun outil dans cette session.' }),
