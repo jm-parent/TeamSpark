@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Brand from './Brand';
+import Admin from './Admin';
 import { clearDraft } from './draft';
 import JobScreen from './JobScreen';
 import Login from './Login';
@@ -8,22 +9,24 @@ import Sparky from './Sparky';
 import SparkySettings from './SparkySettings';
 import ThemeSwitcher from './Theme';
 
-type Auth = 'loading' | 'out' | { login: string };
+type Auth = 'loading' | 'out' | { login: string; admin?: boolean };
 
 const idFromHash = () => location.hash.match(/^#\/job\/([\w-]+)$/)?.[1];
 const editFromHash = () => location.hash.match(/^#\/edit\/([\w-]+)$/)?.[1];
+const adminFromHash = () => location.hash === '#/admin';
 
 export default function App() {
   const [auth, setAuth] = useState<Auth>('loading');
   const [jobId, setJobId] = useState(idFromHash());
   const [editId, setEditId] = useState(editFromHash());
+  const [admin, setAdmin] = useState(adminFromHash());
 
   useEffect(() => {
     fetch('/api/me')
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((u: { login: string }) => setAuth(u))
+      .then((u: { login: string; admin?: boolean }) => setAuth(u))
       .catch(() => setAuth('out'));
-    const onHash = () => (setJobId(idFromHash()), setEditId(editFromHash()));
+    const onHash = () => (setJobId(idFromHash()), setEditId(editFromHash()), setAdmin(adminFromHash()));
     addEventListener('hashchange', onHash);
     return () => removeEventListener('hashchange', onHash);
   }, []);
@@ -51,12 +54,15 @@ export default function App() {
         <div className="who">
           <ThemeSwitcher />
           <SparkySettings />
+          {auth.admin && <a href="#/admin">Admin</a>}
           {auth.login}
           <button className="link" onClick={logout}>Se déconnecter</button>
         </div>
       </header>
       <main className="app-main">
-        {jobId ? (
+        {admin && auth.admin ? (
+          <Admin onBack={reset} />
+        ) : jobId ? (
           <JobScreen id={jobId} onReset={reset} />
         ) : (
           <NewJob login={auth.login} editId={editId} onStarted={(id) => (location.hash = `#/job/${id}`)} />

@@ -8,26 +8,19 @@ const SCOPE = 'https://cognitiveservices.azure.com/.default';
 
 export const isFoundryToken = (token) => token === FOUNDRY_TOKEN;
 
-// FOUNDRY_ALLOWED_LOGINS (logins GitHub séparés par des virgules) : vide = tous les comptes connectés.
-export const foundryAllowed = (login, env = process.env) => {
-  if (!env.FOUNDRY_ENDPOINT) return false;
-  const list = String(env.FOUNDRY_ALLOWED_LOGINS ?? '')
-    .split(',')
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-  return !list.length || list.includes(String(login ?? '').toLowerCase());
-};
+export const foundryEnabled = (env = process.env) => Boolean(env.FOUNDRY_ENDPOINT);
 
 let credential;
+export const azureCredential = () => (credential ??= new DefaultAzureCredential());
 
 export function foundryProvider(env = process.env) {
   if (!env.FOUNDRY_ENDPOINT) throw new Error('Foundry non configuré.');
-  credential ??= new DefaultAzureCredential();
+  const cred = azureCredential();
   return {
     type: 'azure',
     baseUrl: env.FOUNDRY_ENDPOINT.replace(/\/+$/, ''),
     wireApi: env.FOUNDRY_WIRE_API === 'completions' ? 'completions' : 'responses',
-    bearerTokenProvider: async () => (await credential.getToken(SCOPE)).token, // la lib met le jeton en cache
+    bearerTokenProvider: async () => (await cred.getToken(SCOPE)).token, // la lib met le jeton en cache
   };
 }
 

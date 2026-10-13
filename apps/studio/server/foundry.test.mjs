@@ -1,14 +1,34 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FOUNDRY_MODEL, FOUNDRY_TOKEN, authOptions, foundryAllowed, foundryProvider } from './foundry.mjs';
+import { FOUNDRY_MODEL, FOUNDRY_TOKEN, authOptions, foundryEnabled, foundryProvider } from './foundry.mjs';
+import { createAllowlist, memoryStore, normalizeLogin, parseLogins } from './allowlist.mjs';
 import { listModels } from './models.mjs';
 import { denied } from './runner.mjs';
 
-test('foundryAllowed : désactivé sans endpoint, liste blanche insensible à la casse', () => {
-  assert.equal(foundryAllowed('bob', {}), false);
-  assert.equal(foundryAllowed('bob', { FOUNDRY_ENDPOINT: 'https://x' }), true);
-  assert.equal(foundryAllowed('Bob', { FOUNDRY_ENDPOINT: 'https://x', FOUNDRY_ALLOWED_LOGINS: ' alice, bob ' }), true);
-  assert.equal(foundryAllowed('eve', { FOUNDRY_ENDPOINT: 'https://x', FOUNDRY_ALLOWED_LOGINS: 'alice,bob' }), false);
+test('foundryEnabled : actif seulement avec un endpoint', () => {
+  assert.equal(foundryEnabled({}), false);
+  assert.equal(foundryEnabled({ FOUNDRY_ENDPOINT: 'https://x' }), true);
+});
+
+test('logins : normalisés, invalides rejetés', () => {
+  assert.equal(normalizeLogin(' Jeanmarie-Parent_exakisc '), 'jeanmarie-parent_exakisc');
+  assert.equal(normalizeLogin('a b'), undefined);
+  assert.equal(normalizeLogin('../x'), undefined);
+  assert.deepEqual(parseLogins('Alice, bob,,!!'), ['alice', 'bob']);
+});
+
+test('allowlist : vide = personne, ajout/suppression insensibles à la casse, erreur de lecture sans ouverture', async () => {
+  const store = memoryStore();
+  const list = createAllowlist(store, 0);
+  assert.equal(await list.has('bob'), false);
+  assert.deepEqual(await list.add('Bob'), ['bob']);
+  assert.equal(await list.has('BOB'), true);
+  await assert.rejects(() => list.add('bad login'), /invalide/);
+  assert.deepEqual(await list.remove('bob'), []);
+  assert.equal(await list.has('bob'), false);
+
+  const broken = createAllowlist({ read: async () => Promise.reject(new Error('down')), write: async () => {} }, 0);
+  assert.equal(await broken.has('bob'), false);
 });
 
 test('foundryProvider : config Azure sans clé, refuse sans endpoint', () => {

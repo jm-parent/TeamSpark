@@ -9,7 +9,8 @@ import { getCookie, setCookie } from 'hono/cookie';
 import { bodyLimit } from 'hono/body-limit';
 import { streamSSE } from 'hono/streaming';
 import { mountAuth } from './auth.mjs';
-import { FOUNDRY_MODEL, FOUNDRY_TOKEN, foundryAllowed, isFoundryToken } from './foundry.mjs';
+import { FOUNDRY_MODEL, FOUNDRY_TOKEN, authOptions, azureCredential, foundryEnabled, isFoundryToken } from './foundry.mjs';
+import { blobStore, createAllowlist, memoryStore, parseLogins } from './allowlist.mjs';
 import { LIMITS, parseBrief, writeWorkspace } from './brief.mjs';
 import { DECK_LIMITS, DECK_STEPS, DeckError, extractDeck, prepareDeck } from './deck.mjs';
 import { buildExtensionZip } from './extension.mjs';
@@ -39,16 +40,37 @@ const app = new Hono();
 mountAuth(app);
 
 // Moteur choisi par l'utilisateur (cookie, sans état serveur). Foundry : le « jeton » devient un marqueur, toutes les routes en aval s'adaptent.
+// Autorisés : les administrateurs (STUDIO_ADMINS) et la liste gérée sur /#/admin (blob), sans quoi personne.
 const ENGINE_COOKIE = 'ts_engine';
+const admins = new Set(parseLogins(process.env.STUDIO_ADMINS));
+const isAdmin = (login) => admins.has(String(login).toLowerCase());
+const allowlist = createAllowlist(
+  process.env.FOUNDRY_ALLOWLIST_URL ? blobStore(process.env.FOUNDRY_ALLOWLIST_URL, azureCredential()) : memoryStore(parseLogins(process.env.FOUNDRY_ALLOWED_LOGINS)),
+);
 app.use('/api/*', async (c, next) => {
   const user = c.get('user');
-  const foundry = foundryAllowed(user.login);
+  const foundry = foundryEnabled() && (isAdmin(user.login) || (await allowlist.has(user.login)));
   c.set('foundryAvailable', foundry);
   if (foundry && getCookie(c, ENGINE_COOKIE) === 'foundry') c.set('user', { ...user, token: FOUNDRY_TOKEN });
   await next();
 });
 
-app.get('/api/me', (c) => c.json({ login: c.get('user').login, foundry: c.get('foundryAvailable'), engine: isFoundryToken(c.get('user').token) ? 'foundry' : 'copilot' }));
+app.get('/api/me', (c) => c.json({ login: c.get('user').login, foundry: c.get('foundryAvailable'), admin: isAdmin(c.get('user').login), engine: isFoundryToken(c.get('user').token) ? 'foundry' : 'copilot' }));
+
+// Administration de la liste des comptes autorisés à utiliser Foundry.
+const adminOnly = async (c, next) => (isAdmin(c.get('user').login) ? next() : c.json({ error: 'Réservé aux administrateurs.' }, 403));
+const adminBody = bodyLimit({ maxSize: 500, onError: (c) => c.json({ error: 'Requête trop volumineuse.' }, 413) });
+const adminAction = (fn) => async (c) => {
+  try {
+    return c.json({ logins: await fn(c) });
+  } catch (e) {
+    const invalid = e.message === 'Login GitHub invalide.';
+    return c.json({ error: invalid ? e.message : 'Stockage de la liste indisponible.' }, invalid ? 400 : 502);
+  }
+};
+app.get('/api/admin/foundry-users', adminOnly, adminAction(() => allowlist.list()));
+app.post('/api/admin/foundry-users', adminOnly, adminBody, adminAction(async (c) => allowlist.add((await c.req.json().catch(() => ({}))).login)));
+app.delete('/api/admin/foundry-users/:login', adminOnly, adminAction((c) => allowlist.remove(c.req.param('login'))));
 app.post('/api/engine', bodyLimit({ maxSize: 200, onError: (c) => c.json({ error: 'Requête trop volumineuse.' }, 413) }), async (c) => {
   const { engine } = await c.req.json().catch(() => ({}));
   if (engine === 'foundry' && !c.get('foundryAvailable')) return c.json({ error: "Le modèle de l'équipe n'est pas disponible pour ce compte." }, 403);
