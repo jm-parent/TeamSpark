@@ -81,8 +81,17 @@ export default function JobScreen({ id, onReset }: { id: string; onReset: () => 
     quoi: stepLabel ? `Je génère votre vidéo (étape en cours : ${stepLabel})` : 'Je génère votre vidéo',
     pourquoi: 'pour vous la livrer ; cela prend quelques minutes et je vous préviens quand elle est prête',
   });
+  const wasRunning = useRef(false);
   useEffect(() => {
     if (job?.status === 'done') (sparkySay('La vidéo est prête !', 'hint'), sparkyCheer());
+    // Notification navigateur uniquement à la transition en cours -> terminé, pas au rechargement d'un job déjà fini.
+    if (running) wasRunning.current = true;
+    else if (wasRunning.current && (job?.status === 'done' || job?.status === 'error') && 'Notification' in window && Notification.permission === 'granted') {
+      wasRunning.current = false;
+      const ok = job.status === 'done';
+      const n = new Notification(ok ? 'Votre vidéo est prête !' : 'La génération a échoué', { body: job.title, tag: `job-${job.id}` });
+      n.onclick = () => (window.focus(), n.close());
+    }
   }, [job?.status]);
 
   if (error)

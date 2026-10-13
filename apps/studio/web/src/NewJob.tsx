@@ -64,6 +64,27 @@ const RecapCard = ({ title, onEdit, children }: { title: string; onEdit: () => v
   </section>
 );
 
+// SVG plutôt qu'emoji : les drapeaux emoji ne s'affichent pas sous Windows.
+const Flag = ({ lang }: { lang: 'fr' | 'en' }) => (
+  <svg className="flag" viewBox="0 0 60 40" aria-hidden="true">
+    {lang === 'fr' ? (
+      <>
+        <rect width="20" height="40" fill="#0055a4" />
+        <rect x="20" width="20" height="40" fill="#fff" />
+        <rect x="40" width="20" height="40" fill="#ef4135" />
+      </>
+    ) : (
+      <>
+        <rect width="60" height="40" fill="#012169" />
+        <path d="M0 0L60 40M60 0L0 40" stroke="#fff" strokeWidth="8" />
+        <path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" strokeWidth="3" />
+        <path d="M30 0V40M0 20H60" stroke="#fff" strokeWidth="13" />
+        <path d="M30 0V40M0 20H60" stroke="#c8102e" strokeWidth="8" />
+      </>
+    )}
+  </svg>
+);
+
 export default function NewJob({ login, editId, onStarted }: { login: string; editId?: string; onStarted: (id: string) => void }) {
   const { draft, update, clear } = useDraft(login);
   const { info, failed } = useModels();
@@ -306,6 +327,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   }
 
   async function submit() {
+    if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission();
     const bad = steps.findIndex((s) => problem(s.id));
     if (bad >= 0) {
       go(bad);
@@ -546,6 +568,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
             {([['fr', 'Français', 'Vidéo en français'], ['en', 'English', 'Video in English']] as const).map(([v, label, sub]) => (
               <label key={v} className="choice">
                 <input type="radio" name="language" value={v} checked={draft.language === v} onChange={() => update({ language: v })} />
+                <Flag lang={v} />
                 {label}
                 <small>{sub}</small>
               </label>

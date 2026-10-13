@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export type ModelOption = { id: string; name: string; eurPerMillion: number; minDuration: number };
+export type ModelOption = { id: string; name: string; level: number; eurPerMillion: number; minDuration: number };
 export type ModelsInfo = {
   models: ModelOption[];
   default: string;
@@ -37,22 +37,26 @@ export function estimate(info: ModelsInfo | undefined, model: string, { duration
   return { tokens, low: cost * (1 - e.spread), high: cost * (1 + e.spread) };
 }
 
+const COST_LABELS = ['Faible', 'Moyen', 'Élevé'];
+
 export function ModelPicker({ info, failed, value, onChange }: { info?: ModelsInfo; failed: boolean; value: string; onChange: (v: string) => void }) {
   if (failed) return <p className="note">Liste des modèles indisponible : le modèle par défaut du serveur sera utilisé.</p>;
   if (!info) return <p className="note">Chargement des modèles…</p>;
   if (info.engine === 'foundry') return <p className="note">Modèle de l'équipe (Foundry) actif : réglage dans « Paramètres ».</p>;
   return (
-    <label>
-      Coût de la génération
-      <select data-sparky="model" value={modelId(info, value)} onChange={(e) => onChange(e.target.value)}>
+    <fieldset className="model-picker">
+      <legend>Coût de la génération</legend>
+      <div className="choices" role="radiogroup" aria-label="Coût de la génération" data-sparky="model">
         {info.models.map((m) => (
-          <option key={m.id} value={m.id}>
-            {m.name}
-          </option>
+          <label key={m.id} className="choice">
+            <input type="radio" name="model" value={m.id} checked={modelId(info, value) === m.id} onChange={() => onChange(m.id)} />
+            <span className="price" aria-hidden="true">{'💲'.repeat(m.level)}</span>
+            {COST_LABELS[m.level - 1] ?? m.name}
+          </label>
         ))}
-      </select>
-      {(info.models.find((m) => m.id === modelId(info, value))?.minDuration ?? 20) > 20 && <small>Ce choix impose une vidéo d'au moins {minDurationFor(info, value)} s.</small>}
-    </label>
+      </div>
+      {minDurationFor(info, value) > 20 && <small>Ce choix impose une vidéo d'au moins {minDurationFor(info, value)} s.</small>}
+    </fieldset>
   );
 }
 

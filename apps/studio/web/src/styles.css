@@ -775,6 +775,20 @@ pre {
 .choice:has(input:focus-visible) {
   outline: 1px solid var(--accent);
 }
+.choice .flag {
+  justify-self: center;
+  width: 30px;
+  height: 20px;
+  margin-bottom: 0.35rem;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+.choice .price {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 0.1em;
+}
 .choice small {
   font-size: 11px;
 }
