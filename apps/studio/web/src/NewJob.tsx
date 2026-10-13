@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import ChoiceScreen, { FLOW_NAMES } from './ChoiceScreen';
 import DeckStep from './DeckStep';
 import FolderStep from './FolderStep';
@@ -575,7 +575,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
             ))}
           </div>
           <label>
-            Ce que je veux voir dans la vidéo <small>(facultatif)</small>
+            <span>Ce que je veux voir dans la vidéo <small>(facultatif)</small></span>
             <textarea
               data-sparky="focus"
               rows={5}
@@ -626,21 +626,22 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
             </label>
           )}
           <label>
-            Présence des images dans les scènes : {draft.imageUsage}/100
+            <span>Présence des images dans les scènes : <b className="val">{draft.imageUsage}/100</b></span>
             <input
               type="range"
               min={0}
               max={100}
               step={1}
               value={draft.imageUsage}
+              style={{ '--fill': `${draft.imageUsage}%` } as CSSProperties}
               aria-valuetext={`${draft.imageUsage} sur 100`}
               onChange={(e) => update({ imageUsage: Number(e.currentTarget.value) })}
             />
           </label>
           <p className="note">0 = moins d’images · 100 = plus d’images. C’est une préférence de composition, pas un quota de scènes.</p>
           <label>
-            Durée de la vidéo : {duration} s
-            <input data-sparky="duration" type="range" min={minDuration} max={120} step={5} value={duration} onChange={(e) => update({ duration: Number(e.target.value) })} />
+            <span>Durée de la vidéo : <b className="val">{duration} s</b></span>
+            <input data-sparky="duration" type="range" min={minDuration} max={120} step={5} value={duration} style={{ '--fill': `${((duration - minDuration) / (120 - minDuration)) * 100}%` } as CSSProperties} onChange={(e) => update({ duration: Number(e.target.value) })} />
           </label>
           <ModelPicker info={info} failed={failed} value={draft.model} onChange={(model) => update({ model })} />
           <CostEstimate info={info} model={draft.model} duration={duration} logoAi={draft.logoMode === 'ai'} />
