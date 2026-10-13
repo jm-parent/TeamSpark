@@ -15,6 +15,9 @@ RUN echo "deb http://deb.debian.org/debian bookworm-backports main" > /etc/apt/s
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
+# CLI Hyperframes préinstallé et épinglé : les jobs l'appellent directement (`hyperframes …`), sans téléchargement npx ni décalage de version entre init, check et render.
+ARG HYPERFRAMES_VERSION=0.8.152
+RUN npm install -g hyperframes@${HYPERFRAMES_VERSION}
 COPY package.json package-lock.json ./
 COPY apps/teamspark/package.json apps/teamspark/
 COPY apps/studio/package.json apps/studio/
@@ -43,9 +46,9 @@ ENV HOME=/home/studio \
 # Mêmes skills qu'en local : spark-gen, /brag et les skills Hyperframes. Épingler les versions via les dépôts si besoin.
 RUN npx --yes skills add https://github.com/jm-parent/Spark-Skills --skill spark-gen -g -y --copy -a '*'
 RUN npx --yes skills add https://github.com/latent-spaces/brag --skill brag -g -y --copy -a '*'
-RUN npx --yes hyperframes skills update
-RUN timeout 300 npx --yes hyperframes browser ensure
-RUN npx --yes hyperframes doctor || true
+RUN hyperframes skills update
+RUN timeout 300 hyperframes browser ensure
+RUN hyperframes doctor || true
 RUN test -f "$STUDIO_SKILLS_DIR/spark-gen/SKILL.md" && test -f "$STUDIO_SKILLS_DIR/brag/SKILL.md" && test -f "$STUDIO_SKILLS_DIR/hyperframes/SKILL.md"
 
 EXPOSE 3001

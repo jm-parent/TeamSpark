@@ -45,9 +45,10 @@ const parseHash = () => {
 };
 
 let nextId = 0;
+const MAX_IMAGES = 40;
 
 type SavedInput = {
-  brief: Omit<Draft['fields'], 'team' | 'status'> & { team: string[]; status?: string; duration: number; imageUsage?: number; logoMode: LogoMode; tone: string; focus?: string; model?: string };
+  brief: Omit<Draft['fields'], 'team' | 'status'> & { team: string[]; status?: string; duration: number; language?: 'fr' | 'en'; imageUsage?: number; logoMode: LogoMode; tone: string; focus?: string; model?: string };
   shots: { file: string; caption: string }[];
   logo?: string;
   repoContext: string;
@@ -107,6 +108,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
         fields: { title: b.title, description: b.description, useCase: b.useCase, audience: b.audience, features: b.features, team: b.team.join(', '), link: b.link, status: b.status ?? '' },
         logoMode: b.logoMode,
         duration: b.duration,
+        language: b.language ?? 'fr',
         imageUsage: b.imageUsage ?? 50,
         toneChoice: preset ? b.tone : b.tone ? 'custom' : '',
         customTone: preset ? '' : b.tone,
@@ -254,7 +256,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   }
 
   const addShots = (files: File[]) =>
-    files.length && applyShots([...shots, ...files.map((file) => ({ id: nextId++, file, caption: '', url: URL.createObjectURL(file) }))].slice(0, 8));
+    files.length && applyShots([...shots, ...files.map((file) => ({ id: nextId++, file, caption: '', url: URL.createObjectURL(file) }))].slice(0, MAX_IMAGES));
   const move = (i: number, d: -1 | 1) => {
     const a = [...shots];
     [a[i], a[i + d]] = [a[i + d], a[i]];
@@ -290,7 +292,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
       const r = await fetch('/api/improve-focus', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...draft.fields, focus: draft.focus, tone: draft.toneChoice === 'custom' ? draft.customTone : draft.toneChoice }),
+        body: JSON.stringify({ ...draft.fields, focus: draft.focus, language: draft.language, tone: draft.toneChoice === 'custom' ? draft.customTone : draft.toneChoice }),
       });
       const body = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(body.error ?? 'Amélioration impossible, réessayez.');
@@ -313,6 +315,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
     const data = new FormData();
     for (const [k, v] of Object.entries(draft.fields)) data.set(k, v);
     data.set('duration', String(duration));
+    data.set('language', draft.language);
     data.set('imageUsage', String(draft.imageUsage));
     data.set('logoMode', draft.logoMode);
     data.set('tone', draft.toneChoice === 'custom' ? draft.customTone : draft.toneChoice);
@@ -478,7 +481,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
           )}
           <label className="drop" data-sparky="shots">
             <b>Glissez vos captures ici, ou <u>parcourez vos fichiers</u></b>
-            <span>8 max, dans l'ordre du parcours · PNG, JPG, WebP</span>
+            <span>{MAX_IMAGES} max, dans l'ordre du parcours · PNG, JPG, WebP</span>
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp"
@@ -502,7 +505,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
           </ol>
           {kind === 'deck' && draft.deckJobId && draft.deckSlideCount > 0 && (
             <>
-              <p className="note">Slides de la présentation : cliquez pour en ajouter à la vidéo (8 max).</p>
+              <p className="note">Slides de la présentation : cliquez pour en ajouter à la vidéo ({MAX_IMAGES} max).</p>
               <div className="deck-grid">
                 {Array.from({ length: draft.deckSlideCount }, (_, i) => i + 1).map((n) => {
                   const name = `${String(n).padStart(2, '0')}.png`;
@@ -510,7 +513,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
                     <button
                       key={n}
                       type="button"
-                      disabled={shots.length >= 8 || shots.some((s) => s.file.name === name)}
+                      disabled={shots.length >= MAX_IMAGES || shots.some((s) => s.file.name === name)}
                       onClick={() => fetchSlide(draft.deckJobId, n).then((f) => addShots([f]), (err: Error) => setError(err.message))}
                     >
                       <img loading="lazy" src={slideUrl(draft.deckJobId, n)} alt={`Slide ${n}`} />
@@ -539,25 +542,34 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
       {step.id === 'style' && (
         <fieldset className="sec">
           <legend>Style &amp; durée</legend>
+          <div className="choices two" role="radiogroup" aria-label="Langue de la vidéo" data-sparky="language">
+            {([['fr', 'Français', 'Vidéo en français'], ['en', 'English', 'Video in English']] as const).map(([v, label, sub]) => (
+              <label key={v} className="choice">
+                <input type="radio" name="language" value={v} checked={draft.language === v} onChange={() => update({ language: v })} />
+                {label}
+                <small>{sub}</small>
+              </label>
+            ))}
+          </div>
           <label>
             Ce que je veux voir dans la vidéo <small>(facultatif)</small>
             <textarea
               data-sparky="focus"
               rows={5}
-              maxLength={2000}
+              maxLength={4000}
               value={draft.focus}
               onChange={(e) => (setBeforeImprove(undefined), update({ focus: e.target.value }))}
               placeholder="Ex. : montrer le tableau de bord, insister sur le gain de temps, finir sur l’écran de résultat…"
             />
           </label>
           <div className="focus-actions">
-            <button type="button" className="btn ghost" data-sparky="improve" disabled={improving || !draft.focus.trim()} onClick={improve}>
-              {improving ? 'Amélioration…' : 'Améliorer ✨'}
+            <button type="button" className="btn ghost" data-sparky="improve" disabled={improving} onClick={improve}>
+              {draft.focus.trim() ? (improving ? 'Amélioration…' : 'Améliorer ✨') : improving ? 'Génération…' : 'Générer ✨'}
             </button>
             {beforeImprove !== undefined && !improving && (
               <button type="button" className="link" onClick={() => (update({ focus: beforeImprove }), setBeforeImprove(undefined))}>Annuler</button>
             )}
-            <span className="hint">{draft.focus.length}/2000</span>
+            <span className="hint">{draft.focus.length}/4000</span>
           </div>
           <Err text={improveError} />
           <label>
@@ -659,6 +671,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
           </RecapCard>
           <RecapCard title="Style & durée" onEdit={() => go(stepIndex('style'))}>
             <div className="recap-chips">
+              <span>{draft.language === 'en' ? 'English' : 'Français'}</span>
               <span>{toneLabel}</span>
               <span>Images : {draft.imageUsage}/100</span>
               <span>{duration} s</span>

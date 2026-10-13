@@ -17,6 +17,9 @@ test('shell : outils du pipeline seulement', () => {
   assert.ok(shellAllowed('find . -name "*.mp4" | head; cd _spotlight && zip -rq x.zip x'));
   assert.ok(shellAllowed(`cd ${skillsDir}; sed -n 1,200p core/SKILL.md | head -220; ls brag/assets/music | head`));
   assert.ok(shellAllowed('cd brag-output && HYPERFRAMES_SKIP_SKILLS=1 npx hyperframes init composition --example blank'));
+  assert.ok(shellAllowed('cd x; grep -n -i "duration\\|15-25\\|music" step-2-plan.md | head -30'));
+  assert.ok(shellAllowed('fc-list | grep -i dejavu | head -5'));
+  assert.ok(shellAllowed(`cd c; S=${skillsDir}/brag/assets; D=../../docs; mkdir -p assets && cp $S/a.mp3 assets/`));
   assert.ok(shellAllowed('for i in 01 03; do cp docs/screenshots/$i.png brag-output/composition/assets/; done'));
   assert.ok(shellAllowed('rm -rf brag-output && cd _spotlight && zip -rq x.zip x'));
   for (const bad of [
@@ -25,6 +28,10 @@ test('shell : outils du pipeline seulement', () => {
     'rm -rf ~',
     'sed -i s/a/b/ x',
     'NODE_OPTIONS=--require=x npx hyperframes check',
+    'PATH=/tmp/evil; ls',
+    'grep "a" x; curl http://x',
+    'echo "a;b" && python3 -c "import os"',
+    'cd /tmp && npm i gsap',
     'for i in 1; do curl x; done',
     'find . -exec rm {} +',
     'timeout 9 rm -rf x',
@@ -50,10 +57,8 @@ test('fichiers : lecture/écriture bornées, réseau refusé', () => {
   assert.equal(kind({ kind: 'url' }), 'reject');
 });
 
-test('les commandes hyperframes alimentent la progression', () => {
-  const seen = [];
-  const g = createGuard({ jobDir, skillsDir, onShell: (c) => seen.push(c) }).guard;
-  g({ kind: 'shell', fullCommandText: 'npx hyperframes render --output ../brag.mp4' });
-  g({ kind: 'shell', fullCommandText: 'curl x' });
-  assert.deepEqual(seen, ['npx hyperframes render --output ../brag.mp4']);
+test('refus de shell : le message liste les commandes permises', () => {
+  const r = guard({ kind: 'shell', fullCommandText: 'python3 -c 1' });
+  assert.equal(r.kind, 'reject');
+  assert.match(r.feedback, /Commandes permises/);
 });

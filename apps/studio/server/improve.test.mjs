@@ -10,6 +10,14 @@ test("le prompt contient l'intention et le contexte renseigné seulement", () =>
   assert.doesNotMatch(p, /Description :/);
 });
 
+test('sans intention : le prompt demande une génération depuis le contexte, dans la langue choisie', () => {
+  const p = buildImprovePrompt({ focus: '', title: 'Mon outil', language: 'en' });
+  assert.doesNotMatch(p, /<intention>/);
+  assert.match(p, /propose un brief/);
+  assert.match(p, /anglais/);
+  assert.match(buildImprovePrompt({ focus: 'x', title: 't' }), /français/);
+});
+
 test('nettoyage : retire les balises de code, rogne et limite la taille', () => {
   assert.equal(cleanImproved('```text\n1. Scène\n```'), '1. Scène');
   assert.equal(cleanImproved('  ok  '), 'ok');

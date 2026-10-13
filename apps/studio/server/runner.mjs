@@ -9,7 +9,7 @@ import { readAnalysis } from './analysis.mjs';
 import { isFoundryToken } from './foundry.mjs';
 import { USD_TO_EUR, ratesFor } from './pricing.mjs';
 
-const WORKER = fileURLToPath(new URL('./worker.mjs', import.meta.url));
+const WORKER = process.env.STUDIO_WORKER ?? fileURLToPath(new URL('./worker.mjs', import.meta.url)); // STUDIO_WORKER : substitut pour les tests
 const JOBS_ROOT = process.env.STUDIO_JOBS_DIR ?? join(tmpdir(), 'teamspark-studio');
 const MAX_RUNNING = Number(process.env.STUDIO_MAX_JOBS ?? 1);
 const TTL_MS = 2 * 3600_000;
@@ -88,10 +88,10 @@ export const newJobDir = (id) => (mkdirSync(jobDir(id), { recursive: true }), jo
 
 const stepsFor = (logoMode) => [
   ...(logoMode === 'ai' ? [{ id: 'logo', label: 'Logo' }] : []),
-  { id: 'analyse', label: 'Analyse et fiche project.md' },
+  { id: 'plan', label: 'Lecture du projet et scénario' },
   { id: 'video-compose', label: 'Composition de la vidéo' },
   { id: 'video-render', label: 'Rendu de la vidéo' },
-  { id: 'package', label: 'Contrôle et archive' },
+  { id: 'package', label: 'Fiche project.md, contrôle et archive' },
 ];
 
 const publish = (job, ev) => {
@@ -101,9 +101,28 @@ const publish = (job, ev) => {
 const setStep = (job, id) => {
   const i = job.steps.findIndex((s) => s.id === id);
   if (i < 0 || i < job.stepIdx) return; // l'agent peut relancer un rendu : on ne recule jamais
+  const now = Date.now();
   job.stepIdx = i;
-  job.steps.forEach((s, k) => (s.state = k < i ? 'done' : k === i ? 'running' : 'todo'));
+  job.steps.forEach((s, k) => {
+    const state = k < i ? 'done' : k === i ? 'running' : 'todo';
+    if (state === 'running' && s.state !== 'running') s.startedAt = now;
+    if (state === 'done' && s.state !== 'done') s.endedAt = now;
+    s.state = state;
+  });
   publish(job, { type: 'steps', steps: job.steps });
+};
+
+// Tue le worker et tout ce qu'il a lancé (CLI Copilot, rendu, Chrome) : le groupe de processus, puis SIGKILL si besoin.
+const killTree = (child, force = true) => {
+  const send = (sig) => {
+    try {
+      process.platform === 'win32' ? child.kill(sig) : process.kill(-child.pid, sig);
+    } catch {
+      /* déjà terminé */
+    }
+  };
+  send('SIGTERM');
+  if (force) setTimeout(() => send('SIGKILL'), 10_000).unref();
 };
 
 export function createJob({ id, owner, token, brief, kind = 'video', input, steps, prepare }) {
@@ -150,6 +169,7 @@ export const publicView = ({ id, status, steps, log, error, result, analysis, br
   usage,
   result: result && {
     slug: result.slug,
+    partial: result.partial,
     projectMd: result.projectMd,
     files: result.files,
     extras: result.extras,
@@ -189,17 +209,18 @@ function run(job) {
 }
 
 function start(job) {
-  const env = { ...process.env, STUDIO_JOB_DIR: jobDir(job.id), STUDIO_MODE: job.kind };
+  const env = { ...process.env, STUDIO_JOB_DIR: jobDir(job.id), STUDIO_MODE: job.kind, STUDIO_TIMEOUT_MS: String(JOB_TIMEOUT_MS) };
   for (const k of SECRETS) delete env[k];
   if (job.brief.model) env.STUDIO_MODEL = job.brief.model; // déjà validé contre la liste autorisée
-  const child = spawn(process.execPath, [WORKER], { env, stdio: ['pipe', 'pipe', 'inherit'] });
+  const child = spawn(process.execPath, [WORKER], { env, stdio: ['pipe', 'pipe', 'inherit'], detached: process.platform !== 'win32' });
   child.stdin.end(job.token + '\n'); // le token ne transite ni par l'environnement ni par la ligne de commande
   delete job.token;
 
   let failure;
+  const warnings = [];
   const timer = setTimeout(() => {
     failure = 'Délai dépassé.';
-    child.kill();
+    killTree(child);
   }, job.kind === 'analyze' ? ANALYZE_TIMEOUT_MS : JOB_TIMEOUT_MS);
 
   createInterface({ input: child.stdout }).on('line', (line) => {
@@ -210,6 +231,7 @@ function start(job) {
       return;
     }
     if (ev.type === 'step') setStep(job, ev.id);
+    else if (ev.type === 'warning' && typeof ev.text === 'string') warnings.push(ev.text.slice(0, 300));
     else if (ev.type === 'log') {
       job.log.push(ev.text);
       const step = job.steps[Math.max(job.stepIdx, 0)];
@@ -224,6 +246,7 @@ function start(job) {
   child.on('close', (code) => {
     clearTimeout(timer);
     running--;
+    killTree(child, false); // ne laisse pas de rendu ou de Chrome orphelin derrière un worker terminé
     job.usage = summarizeUsage(job.usageEvents);
     delete job.usageEvents;
     try {
@@ -232,17 +255,31 @@ function start(job) {
       if (job.kind === 'analyze') job.analysis = readAnalysis(jobDir(job.id));
       else {
         setStep(job, 'package');
-        job.result = buildResult(jobDir(job.id), job.brief.duration, job.brief.status);
+        job.result = buildResult(jobDir(job.id), job.brief.duration, job.brief.status, { brief: job.brief });
+        job.result.warnings.push(...warnings);
       }
       job.steps.forEach((s) => (s.state = 'done'));
       job.status = 'done';
     } catch (e) {
       job.status = 'error';
       job.error = e.message;
+      const failed = job.steps.find((s) => s.state === 'running');
+      if (failed) (failed.state = 'error'), (failed.endedAt = Date.now());
+      if (job.kind !== 'analyze' && !denied(job.engine, failure ?? '')) salvage(job, warnings);
     }
     publish(job, { type: 'end', job: publicView(job) });
     pump();
   });
+}
+
+// Échec : on montre quand même ce qui a pu être produit (fiche, logo, vidéo, plan), sans masquer l'erreur.
+function salvage(job, warnings) {
+  try {
+    job.result = buildResult(jobDir(job.id), job.brief.duration, job.brief.status, { brief: job.brief, partial: true });
+    job.result.warnings.push(...warnings);
+  } catch {
+    /* rien à récupérer : l'erreur seule est affichée */
+  }
 }
 
 setInterval(() => {

@@ -49,7 +49,7 @@ export const TARGETS = {
   shots: 'zone d’import des captures',
   logo: 'choix du logo',
   focus: 'champ « Ce que je veux voir »',
-  improve: 'bouton « Améliorer »',
+  improve: 'bouton « Générer / Améliorer »',
   tone: 'choix du ton',
   duration: 'curseur de durée',
   model: 'choix du modèle',

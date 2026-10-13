@@ -1205,6 +1205,13 @@ pre {
 .stages .done .mark {
   color: var(--accent-text);
 }
+.stages .error {
+  border-left-color: var(--danger);
+}
+.stages .error .mark,
+.stages .error .state {
+  color: var(--danger);
+}
 @keyframes spin {
   to {
     transform: rotate(360deg);

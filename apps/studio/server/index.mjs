@@ -207,11 +207,12 @@ app.post(
 
 // Reformule l'intention de l'utilisateur en brief structuré ; une seule requête en vol par compte.
 const improving = new Set();
-app.post('/api/improve-focus', bodyLimit({ maxSize: 16_000, onError: (c) => c.json({ error: 'Requête trop volumineuse.' }, 413) }), async (c) => {
+app.post('/api/improve-focus', bodyLimit({ maxSize: 32_000, onError: (c) => c.json({ error: 'Requête trop volumineuse.' }, 413) }), async (c) => {
   const user = c.get('user');
   const b = await c.req.json().catch(() => ({}));
-  const focus = clip(b.focus, 2000);
-  if (!focus) return c.json({ error: "Décrivez d'abord ce que vous voulez voir." }, 400);
+  const focus = clip(b.focus, 4000);
+  const ctx = { title: clip(b.title, 80), description: clip(b.description, 2000), useCase: clip(b.useCase, 4000), audience: clip(b.audience, 1000), features: clip(b.features, 3000) };
+  if (!focus && !Object.values(ctx).some(Boolean)) return c.json({ error: 'Renseignez d’abord le titre et la description.' }, 400);
   if (improving.has(user.id)) return c.json({ error: 'Une amélioration est déjà en cours.' }, 429);
   improving.add(user.id);
   try {
@@ -220,10 +221,9 @@ app.post('/api/improve-focus', bodyLimit({ maxSize: 16_000, onError: (c) => c.js
       token: user.token,
       model,
       focus,
-      title: clip(b.title, 80),
-      description: clip(b.description, 2000),
-      useCase: clip(b.useCase, 4000),
+      ...ctx,
       tone: clip(b.tone, 500),
+      language: b.language === 'en' ? 'en' : 'fr',
     });
     return c.json({ focus: improved });
   } catch {

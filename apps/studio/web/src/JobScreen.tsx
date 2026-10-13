@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { JobView } from './types';
+import type { JobView, Step } from './types';
 import Err from './Err';
 import Journal from './Journal';
 import Recap from './Recap';
@@ -14,6 +14,41 @@ function StepLog({ lines, follow }: { lines: string[]; follow: boolean }) {
     if (el && follow && el.scrollHeight - el.scrollTop - el.clientHeight < 60) el.scrollTop = el.scrollHeight;
   }, [lines.length, follow]);
   return <pre ref={ref} className="log step-log">{lines.length ? lines.join('\n') : 'Aucune trace pour cette étape.'}</pre>;
+}
+
+const duration = (s: Step, now: number) => {
+  if (!s.startedAt) return '';
+  const sec = Math.max(0, Math.round(((s.endedAt ?? now) - s.startedAt) / 1000));
+  return sec >= 60 ? `${Math.floor(sec / 60)} min ${String(sec % 60).padStart(2, '0')} s` : `${sec} s`;
+};
+
+const STATE_LABEL = { done: 'Terminé', running: 'En cours', error: 'Échec', todo: 'En attente' };
+
+function StepList({ steps }: { steps: Step[] }) {
+  const [now, setNow] = useState(Date.now());
+  const running = steps.some((s) => s.state === 'running');
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [running]);
+  return (
+    <ol className="stages">
+      {steps.map((s, i) => (
+        <li key={s.id} className={s.state}>
+          <details open={s.state === 'error'}>
+            <summary>
+              <span className="mark">{s.state === 'done' ? '✓' : s.state === 'error' ? '!' : s.state === 'todo' ? i + 1 : ''}</span>
+              <span>{s.label}</span>
+              <span className="state">{[STATE_LABEL[s.state], duration(s, now)].filter(Boolean).join(' · ')}</span>
+              <span className="count">{s.log.length ? `${s.log.length} lignes` : ''}</span>
+            </summary>
+            <StepLog lines={s.log} follow={s.state === 'running'} />
+          </details>
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 export default function JobScreen({ id, onReset }: { id: string; onReset: () => void }) {
@@ -59,13 +94,16 @@ export default function JobScreen({ id, onReset }: { id: string; onReset: () => 
       </section>
     );
   if (!job) return null;
-  if (job.status === 'done' && job.result) return <Recap job={job} onReset={onReset} />;
+  if (job.result && (job.status === 'done' || job.status === 'error')) return <Recap job={job} onReset={onReset} />;
 
   if (job.status === 'error')
     return (
       <section className="job">
         <h1>La génération a échoué</h1>
         <Err text={job.error} />
+        <div className="panel">
+          <StepList steps={job.steps} />
+        </div>
         <Journal log={job.log} open />
         <button className="btn" onClick={() => (location.hash = `#/edit/${job.id}`)}>Modifier et relancer</button>
         <button className="btn ghost" onClick={onReset}>Revenir au formulaire</button>
@@ -98,21 +136,7 @@ export default function JobScreen({ id, onReset }: { id: string; onReset: () => 
         <div className="meter" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
           <i style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
         </div>
-        <ol className="stages">
-          {job.steps.map((s, i) => (
-            <li key={s.id} className={s.state}>
-              <details>
-                <summary>
-                  <span className="mark">{s.state === 'done' ? '✓' : s.state === 'todo' ? i + 1 : ''}</span>
-                  <span>{s.label}</span>
-                  <span className="state">{s.state === 'done' ? 'Terminé' : s.state === 'running' ? 'En cours' : 'En attente'}</span>
-                  <span className="count">{s.log.length ? `${s.log.length} lignes` : ''}</span>
-                </summary>
-                <StepLog lines={s.log} follow={s.state === 'running'} />
-              </details>
-            </li>
-          ))}
-        </ol>
+        <StepList steps={job.steps} />
       </div>
       <button className="btn ghost" onClick={onReset}>Retour au formulaire</button>
     </section>

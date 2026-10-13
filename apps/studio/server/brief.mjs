@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const LIMITS = { screens: 8, screenBytes: 5_000_000, logoBytes: 2_000_000, minDuration: 20, maxDuration: 120 };
+export const LIMITS = { screens: 40, screenBytes: 5_000_000, logoBytes: 2_000_000, minDuration: 20, maxDuration: 120 };
 
 const MAGIC = {
   png: (b) => b.length > 8 && b.readUInt32BE(0) === 0x89504e47,
@@ -33,6 +33,9 @@ export function parseBrief(fields, screens, logo) {
   const imageUsage = fields.imageUsage === '' || fields.imageUsage == null ? 50 : Number(fields.imageUsage);
   if (!Number.isInteger(imageUsage) || imageUsage < 0 || imageUsage > 100)
     throw new Error('Le réglage des images doit être un entier entre 0 et 100.');
+
+  const language = fields.language === '' || fields.language == null ? 'fr' : fields.language;
+  if (!['fr', 'en'].includes(language)) throw new Error('Langue invalide.');
 
   const logoMode = fields.logoMode ?? 'ai';
   if (!['ai', 'upload', 'none'].includes(logoMode)) throw new Error('Mode de logo invalide.');
@@ -70,9 +73,10 @@ export function parseBrief(fields, screens, logo) {
       status: text(fields.status, 40),
       duration,
       imageUsage,
+      language,
       logoMode,
       tone: text(fields.tone, 500),
-      focus: text(fields.focus, 2000),
+      focus: text(fields.focus, 4000),
     },
     screens: checkedScreens,
     logo: checkedLogo,
@@ -108,7 +112,7 @@ export function writeWorkspace(dir, { brief, screens, logo, repoContext }) {
   writeFileSync(join(dir, 'README.md'), readme + '\n');
 
   // Les infos que spark-gen déduirait de git / du code : ici elles viennent du formulaire.
-  const { title, team, link, duration, imageUsage, logoMode, tone, focus } = brief;
-  writeFileSync(join(dir, 'studio-brief.json'), JSON.stringify({ title, team, link, duration, imageUsage, logoMode, tone, focus }, null, 2));
+  const { title, team, link, duration, imageUsage, language, logoMode, tone, focus } = brief;
+  writeFileSync(join(dir, 'studio-brief.json'), JSON.stringify({ title, team, link, duration, imageUsage, language, logoMode, tone, focus }, null, 2));
   return { screenCount: shots.length, shots, logo: logo && `logo.${logo.ext}` };
 }

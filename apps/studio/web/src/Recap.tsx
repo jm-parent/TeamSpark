@@ -21,13 +21,14 @@ export default function Recap({ job, onReset }: { job: JobView; onReset: () => v
 
   return (
     <section className="job recap">
-      <Confetti />
+      {!r.partial && <Confetti />}
       <div className="recap-head">
         <h1>
-          « <em className="plain">{job.title}</em> » est <em>prêt</em>
+          « <em className="plain">{job.title}</em> » {r.partial ? <>: génération <em>incomplète</em></> : <>est <em>prêt</em></>}
         </h1>
-        <span className="tag">Traitement terminé avec succès</span>
+        <span className="tag">{r.partial ? 'Traitement interrompu : résultat partiel' : 'Traitement terminé avec succès'}</span>
       </div>
+      {r.partial && job.error && <p className="error" role="alert">{job.error}</p>}
 
       <div className="panel banner">
         {logo && <img className="logo" src={url(logo.name)} alt="Logo" />}
@@ -99,7 +100,7 @@ export default function Recap({ job, onReset }: { job: JobView; onReset: () => v
               {images.map((f) => <img key={f.name} src={url(f.name)} alt={f.name} />)}
             </div>
           )}
-          <Journal log={job.log} open={r.warnings.length > 0} />
+          <Journal log={job.log} open={r.warnings.length > 0 || !!r.partial} />
         </div>
 
         <div className="stack">

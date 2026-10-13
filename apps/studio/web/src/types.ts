@@ -1,4 +1,4 @@
-export type Step = { id: string; label: string; state: 'todo' | 'running' | 'done'; log: string[] };
+export type Step = { id: string; label: string; state: 'todo' | 'running' | 'done' | 'error'; log: string[]; startedAt?: number; endedAt?: number };
 export type FileInfo = { name: string; size: number; kind: 'md' | 'logo' | 'video' | 'image' };
 
 export type JobView = {
@@ -19,6 +19,7 @@ export type JobView = {
   error?: string;
   result?: {
     slug: string;
+    partial?: boolean;
     projectMd: string;
     files: FileInfo[];
     extras: { name: string; size: number }[];

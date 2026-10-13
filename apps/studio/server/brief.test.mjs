@@ -34,7 +34,12 @@ test('ton facultatif, nettoyé et limité à 500 caractères', () => {
 test('contenu souhaité facultatif, nettoyé et limité à 1000 caractères', () => {
   assert.equal(parseBrief(base, [], undefined).brief.focus, '');
   assert.equal(parseBrief({ ...base, focus: '  montrer le tableau de bord  ' }, [], undefined).brief.focus, 'montrer le tableau de bord');
-  assert.equal(parseBrief({ ...base, focus: 'x'.repeat(2001) }, [], undefined).brief.focus.length, 2000);
+  assert.equal(parseBrief({ ...base, focus: 'x'.repeat(4001) }, [], undefined).brief.focus.length, 4000);
+  assert.equal(parseBrief(base, [], undefined).brief.language, 'fr');
+  assert.equal(parseBrief({ ...base, language: 'en' }, [], undefined).brief.language, 'en');
+  assert.throws(() => parseBrief({ ...base, language: 'de' }, [], undefined), /Langue/);
+  assert.equal(parseBrief(base, Array.from({ length: 40 }, () => ({ buf: PNG })), undefined).screens.length, 40);
+  assert.throws(() => parseBrief(base, Array.from({ length: 41 }, () => ({ buf: PNG })), undefined), /40 captures/);
 });
 
 test('statut facultatif, nettoyé et limité à 40 caractères', () => {
