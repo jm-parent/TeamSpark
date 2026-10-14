@@ -6,7 +6,10 @@ const TIMEOUT_MS = 15_000;
 const cache = new Map();
 
 // Réduit les instantanés du SDK au quota « premium » (celui que consomment les générations).
-export function summarizeQuota(snapshots) {
+// Le quota est remis à zéro le 1er de chaque mois : la date du SDK n'est pas fiable.
+const nextMonthStart = (now) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
+
+export function summarizeQuota(snapshots, now = new Date()) {
   const q = snapshots?.premium_interactions;
   if (!q) return null;
   const unlimited = Boolean(q.isUnlimitedEntitlement);
@@ -17,7 +20,7 @@ export function summarizeQuota(snapshots) {
     used: q.usedRequests,
     entitlement: q.entitlementRequests,
     unit: q.tokenBasedBilling ? 'crédits' : 'requêtes',
-    resetDate: q.resetDate ?? null,
+    resetDate: nextMonthStart(now),
   };
 }
 
