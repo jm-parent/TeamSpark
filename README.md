@@ -56,6 +56,8 @@ Personnalisez sa couleur, son chapeau et ses lunettes, ou masquez-le : ses messa
 
 ![Fenêtre de personnalisation de Sparky dans Studio](docs/screenshots/studio-sparky.png)
 
+Le fonctionnement et les échanges entre le portail, Studio et l’extension sont décrits dans [`docs/architecture.md`](docs/architecture.md).
+
 ## Démarrage local
 
 Prérequis : Node.js 24 et npm.
