@@ -50,7 +50,7 @@ export function ModelPicker({ info, failed, value, onChange }: { info?: ModelsIn
         {info.models.map((m) => (
           <label key={m.id} className="choice">
             <input type="radio" name="model" value={m.id} checked={modelId(info, value) === m.id} onChange={() => onChange(m.id)} />
-            <span className="price" aria-hidden="true">{'💲'.repeat(m.level)}</span>
+            <span className="price" aria-hidden="true">{Array(m.level).fill('$').join(' ')}</span>
             {COST_LABELS[m.level - 1] ?? m.name}
           </label>
         ))}

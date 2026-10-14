@@ -88,31 +88,25 @@ Scénario de la vidéo souhaité :
 
 export const tonePresets = [
   {
-    label: 'Pro / Corporate',
+    label: 'Corporate',
     icon: '💼',
     preview: 'corporate',
     value: 'clean Enterprise SaaS product launch, sleek minimalist design, corporate polish, trusted B2B software presentation, calm and authoritative narration',
   },
   {
-    label: 'Enfantin / Ludique',
+    label: 'Ludique',
     icon: '🧸',
     preview: 'playful',
     value: "playful and whimsical children's app launch, bright cheerful colors, friendly bouncy animations, fun, lighthearted and joyful storytelling",
   },
   {
-    label: 'Rapide & visuel (High-Energy)',
+    label: 'Énergique',
     icon: '⚡',
     preview: 'high-energy',
     value: 'high-energy fast-paced tech demo, rapid-fire feature reveals, dynamic kinetic typography, punchy modern motion design, relentless momentum',
   },
   {
-    label: 'Startup Hype (Rétro 2016)',
-    icon: '🚀',
-    preview: 'startup-2016',
-    value: 'fake Series A launch from 2016, over-the-top startup hype, ambitious growth metrics and disruptive vision',
-  },
-  {
-    label: 'Cyberpunk / Underground',
+    label: 'Cyberpunk',
     icon: '🕶️',
     preview: 'cyberpunk',
     value: 'dark cyberpunk terminal aesthetic, neon accent glows, raw developer hacker tool showcase, intense synthwave vibe',
@@ -120,12 +114,31 @@ export const tonePresets = [
 ] as const;
 
 export const imageUsageLevels = [
-  { value: 0, icon: '🚫', label: 'Aucune', hint: 'Sans image' },
-  { value: 25, icon: '🖼️', label: 'Minimale', hint: 'Quelques images clés' },
-  { value: 50, icon: '⚖️', label: 'Équilibrée', hint: 'Équilibre naturel' },
-  { value: 75, icon: '🎞️', label: 'Importante', hint: 'Souvent présentes' },
-  { value: 100, icon: '🌄', label: 'Maximum', hint: 'Dans la plupart des scènes' },
+  { value: 0, icon: 'bolt', label: 'Texte & Typo', subtitle: '100% Graphique', badge: '0% média', hint: 'Animations cinétiques & typographie pure sans photos.' },
+  { value: 25, icon: 'bulb', label: 'Minimal', subtitle: 'Essentiel', badge: '~25% scènes', hint: 'Uniquement pour ponctuer les moments clés ou preuves.' },
+  { value: 50, icon: 'coins', label: 'Équilibré', subtitle: '~50% des scènes', badge: '', hint: 'Alternance fluide entre rythme typographique et visuels.', recommended: true },
+  { value: 75, icon: 'film', label: 'Immersif', subtitle: 'Riche', badge: '~75% scènes', hint: 'Présence visuelle continue avec rythme dynamique.' },
+  { value: 100, icon: 'expand', label: 'Full Médias', subtitle: 'Visuel continu', badge: '100% scènes', hint: 'Chaque plan s’appuie sur une image ou vidéo d’illustration.' },
 ] as const;
+
+export const statusPresets = [
+  { value: 'Projet en cours', icon: '🚧', label: 'Projet en cours' },
+  { value: 'Recherche de dev', icon: '🔎', label: 'Recherche de dev' },
+  { value: 'Projet terminé', icon: '✅', label: 'Projet terminé' },
+] as const;
+
+export const durationPresets = [
+  { value: 40, label: 'Express', hint: 'Teaser rapide, snack content percutant.' },
+  { value: 60, label: 'Pitch produit', hint: 'Démo produit, réseau & prospection.' },
+  { value: 75, label: 'Standard équilibré', hint: 'Rythme narratif idéal, cas d’usage complet.' },
+  { value: 100, label: 'Détaillé / Démo', hint: 'Visite guidée approfondie & démonstration.' },
+  { value: 120, label: 'Storytelling complet', hint: 'Pitch investisseur, masterclass & vision.' },
+] as const;
+
+export const RECOMMENDED_DURATION = 75;
+
+// Estimation indicative : une scène dure environ 7,5 à 12,5 secondes.
+export const sceneRange = (duration: number) => [Math.round(duration / 12.5), Math.round(duration / 7.5)] as const;
 
 export const imageUsageLevel = (v: number) => imageUsageLevels[Math.min(4, Math.max(0, Math.round(v / 25)))];
 

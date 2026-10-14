@@ -148,13 +148,15 @@ export function setPrefs(patch: Partial<Prefs>) {
   set({ prefs });
 }
 
+export const BUBBLE_MS = { hint: 6_000, advice: 12_000, error: 12_000 } as const;
+
 export function sparkySay(text: string, kind: BubbleKind): number {
-  if (kind !== 'error' && snap.bubble?.kind === 'error') return 0; // une erreur ne cède la place qu'à la fermeture ou à sa correction
+  if (kind !== 'error' && snap.bubble?.kind === 'error') return 0; // une erreur ne cède la place qu'à sa fermeture ou à son expiration
   clearTimeout(timers.bubble);
   const id = ++bubbleId;
   sparkyActivity();
   set({ bubble: { id, text, kind } });
-  if (kind !== 'error') timers.bubble = setTimeout(() => sparkyDismiss(id), kind === 'advice' ? 16_000 : 9_000);
+  timers.bubble = setTimeout(() => sparkyDismiss(id), BUBBLE_MS[kind]); // comme un toast : le message s'efface tout seul
   return id;
 }
 export function sparkyDismiss(id?: number) {
@@ -195,7 +197,7 @@ export function sparkySetBusy(id: symbol, activity?: Activity, announceCompletio
   if (wasBusy || activity) refreshBusy(announceCompletion);
 }
 
-// Sparky travaille (dos tourné) tant qu'au moins une occupation est en cours ; la plus récente est celle qu'il explique.
+// Sparky travaille (de profil sur son portable) tant qu'au moins une occupation est en cours ; la plus récente est celle qu'il explique.
 export function useSparkyBusy(on: boolean, activity?: Activity, announceCompletion = true) {
   const id = useRef(Symbol());
   const quoi = activity?.quoi;

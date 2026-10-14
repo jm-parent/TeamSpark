@@ -1,11 +1,15 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import ChoiceScreen, { FLOW_NAMES } from './ChoiceScreen';
 import DeckStep from './DeckStep';
 import FolderStep from './FolderStep';
 import { fetchSlide, slideUrl } from './deckApi';
 import { EMPTY, useDraft, type Draft, type Kind, type LogoMode } from './draft';
 import Err from './Err';
-import { examples, imageUsageLevel, imageUsageLevels, loadExampleImage, tonePresets } from './examples';
+import { examples, imageUsageLevel, loadExampleImage, statusPresets, tonePresets } from './examples';
+import { DurationPicker } from './DurationPicker';
+import { MediaUsagePicker } from './MediaUsagePicker';
+import { StepBox } from './StepBox';
 import { CostEstimate, MIN_DURATION, ModelPicker, modelId, useModels } from './ModelPicker';
 import RepoStep from './RepoStep';
 import { useSparkyBusy, useSparkyStep, type Activity } from './sparkyStore';
@@ -39,6 +43,14 @@ const stepsFor = (kind: Kind) =>
           ? [TOUR_STEP, REVIEW_STEP, ...ALL_STEPS.slice(1)]
           : ALL_STEPS.slice(1);
 const hashFor = (kind: Kind, i: number) => `#/new/${kind}/${i + 1}`;
+
+// Place l'aperçu flottant près du curseur, replié sur l'autre côté s'il sort de la fenêtre.
+const placeTip = (el: HTMLElement, { x, y }: { x: number; y: number }) => {
+  const gap = 20;
+  const { offsetWidth: w, offsetHeight: h } = el;
+  el.style.left = `${Math.max(8, Math.min(x + gap, innerWidth - w - 8))}px`;
+  el.style.top = `${Math.max(8, y + gap + h > innerHeight ? y - gap - h : y + gap)}px`;
+};
 const parseHash = () => {
   const m = location.hash.match(/^#\/new\/(tech|general|deck|tour|folder)\/(\d+)$/);
   return m ? { kind: m[1] as Kind, n: Number(m[2]) } : undefined;
@@ -101,6 +113,10 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   const [editError, setEditError] = useState('');
   const [improving, setImproving] = useState(false);
   const [improveError, setImproveError] = useState('');
+  const [hoveredTone, setHoveredTone] = useState<string>();
+  const [statusCustom, setStatusCustom] = useState(false);
+  const mouse = useRef({ x: 0, y: 0 });
+  const tipRef = useRef<HTMLElement | null>(null);
   const [beforeImprove, setBeforeImprove] = useState<string>();
   const [tourAnalysis, setTourAnalysis] = useState<TourAnalysis>();
 
@@ -232,6 +248,9 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   const { kind } = route;
   const last = idx === steps.length - 1;
   const selectedTone = tonePresets.find(({ value }) => value === draft.toneChoice);
+  const previewTone = tonePresets.find(({ value }) => value === hoveredTone);
+  const statusIsPreset = statusPresets.some(({ value }) => value === draft.fields.status);
+  const statusChoice = statusCustom || (draft.fields.status && !statusIsPreset) ? 'custom' : draft.fields.status;
 
   const field = (name: keyof Draft['fields']) => ({
     value: draft.fields[name],
@@ -431,8 +450,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
 
       {step.id === 'essential' && (
         <>
-        <fieldset className="sec">
-          <legend>Informations essentielles <span className="tag">Requis</span></legend>
+        <StepBox num={`${idx + 1}.1`} title="Informations essentielles" desc="Décrivez votre initiative : ces trois champs suffisent pour générer la vidéo." badge="Requis">
           {kind === 'general' && (
             <section className="example-presets" aria-label="Exemples préremplis">
               <p className="note">Choisir un exemple remplace les champs et les captures déjà saisis.</p>
@@ -457,10 +475,9 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
             Cas d'usage normal *
             <textarea {...field('useCase')} data-sparky="useCase" required rows={5} maxLength={4000} placeholder="Qui l'utilise, dans quel contexte, étape par étape, jusqu'au résultat." />
           </label>
-        </fieldset>
+        </StepBox>
 
-        <fieldset className="sec">
-          <legend>Pour enrichir la vidéo <span className="tag">Optionnel</span></legend>
+        <StepBox num={`${idx + 1}.2`} title="Pour enrichir la vidéo" desc="Public, équipe, lien… autant de détails qui rendent la vidéo plus juste." badge="Optionnel">
           <div className="cols">
             <label>
               Public visé
@@ -481,22 +498,40 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
               <input {...field('link')} data-sparky="link" type="url" placeholder="https://…" />
             </label>
           </div>
-          <label>
-            <span>Bandeau de statut <small>(affiché sur l’écran TeamSpark, 40 caractères max)</small></span>
-            <input {...field('status')} data-sparky="status" list="status-suggestions" maxLength={40} placeholder="Ex: Recherche de dev, Projet en cours" />
-            <datalist id="status-suggestions">
-              <option value="Projet en cours" />
-              <option value="Recherche de dev" />
-              <option value="Projet terminé" />
-            </datalist>
-          </label>
-        </fieldset>
+          <div className="field-group">
+            <span className="field-title">Bandeau de statut <small>(affiché sur l’écran TeamSpark)</small></span>
+            <div className="choices wrap" role="radiogroup" aria-label="Bandeau de statut" data-sparky="status">
+              {[{ value: '', icon: '🚫', label: 'Aucun' }, ...statusPresets, { value: 'custom', icon: '✏️', label: 'Personnalisé' }].map(({ value, icon, label }) => (
+                <label key={value} className="choice">
+                  <input
+                    type="radio"
+                    name="status"
+                    value={value}
+                    checked={statusChoice === value}
+                    onChange={() => {
+                      setStatusCustom(value === 'custom');
+                      update((d) => ({ fields: { ...d.fields, status: value === 'custom' ? (statusIsPreset ? '' : d.fields.status) : value } }));
+                    }}
+                  />
+                  <span className="choice-icon" aria-hidden="true">{icon}</span>
+                  {label}
+                </label>
+              ))}
+            </div>
+          </div>
+          {statusChoice === 'custom' && (
+            <label>
+              Bandeau personnalisé <small>(40 caractères max)</small>
+              <input {...field('status')} maxLength={40} placeholder="Ex: Recherche de dev, Projet en cours" />
+            </label>
+          )}
+        </StepBox>
         </>
       )}
 
       {step.id === 'media' && (
-        <fieldset className="sec">
-          <legend>Médias</legend>
+        <>
+        <StepBox num={`${idx + 1}.1`} title="Captures du parcours" desc="Importez vos captures dans l’ordre du parcours : elles illustrent les scènes de la vidéo.">
           {draft.shotCount > 0 && shots.length === 0 && (
             <p className="note" role="status">Vos captures ne sont pas conservées au rechargement de la page : importez-les de nouveau.</p>
           )}
@@ -544,37 +579,49 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
               </div>
             </>
           )}
+        </StepBox>
 
-          <div className="choices" role="radiogroup" aria-label="Logo" data-sparky="logo">
-            {([['ai', 'Généré par l’IA', 'Recommandé'], ['upload', 'Mon logo', 'Import direct'], ['none', 'Sans logo', 'Neutre']] as const).map(([v, label, sub]) => (
-              <label key={v} className="choice">
-                <input type="radio" name="logoMode" value={v} checked={draft.logoMode === v} onChange={() => update({ logoMode: v as LogoMode })} />
-                {label}
-                <small>{sub}</small>
-              </label>
-            ))}
+        <StepBox num={`${idx + 1}.2`} title="Logo" desc="Choisissez l’identité visuelle affichée dans la capsule.">
+          <div className="field-group">
+            <span className="field-title">Source du logo</span>
+            <div className="choices" role="radiogroup" aria-label="Logo" data-sparky="logo">
+              {([['ai', 'Généré par l’IA', 'Recommandé'], ['upload', 'Mon logo', 'Import direct'], ['none', 'Sans logo', 'Neutre']] as const).map(([v, label, sub]) => (
+                <label key={v} className="choice">
+                  <input type="radio" name="logoMode" value={v} checked={draft.logoMode === v} onChange={() => update({ logoMode: v as LogoMode })} />
+                  {label}
+                  <small>{sub}</small>
+                </label>
+              ))}
+            </div>
           </div>
           {draft.logoMode === 'upload' && (
             <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={(e) => setLogoFile(e.currentTarget.files?.[0])} />
           )}
-        </fieldset>
+        </StepBox>
+        </>
       )}
 
       {step.id === 'style' && (
-        <fieldset className="sec">
-          <legend>Style &amp; durée</legend>
-          <div className="choices two" role="radiogroup" aria-label="Langue de la vidéo" data-sparky="language">
-            {([['fr', 'Français', 'Vidéo en français'], ['en', 'English', 'Video in English']] as const).map(([v, label, sub]) => (
-              <label key={v} className="choice">
-                <input type="radio" name="language" value={v} checked={draft.language === v} onChange={() => update({ language: v })} />
-                <Flag lang={v} />
-                {label}
-                <small>{sub}</small>
-              </label>
-            ))}
+        <>
+        <StepBox num={`${idx + 1}.1`} title="Langue & Orientation du contenu" desc="Choisissez la langue d’expression et précisez les éléments clés attendus dans la capsule." badge="Étape requise">
+          <div className="field-group">
+            <span className="field-title">Langue de la vidéo</span>
+            <div className="choices two" role="radiogroup" aria-label="Langue de la vidéo" data-sparky="language">
+              {([['fr', 'Français', 'Vidéo en français'], ['en', 'English', 'Video in English']] as const).map(([v, label, sub]) => (
+                <label key={v} className="choice">
+                  <input type="radio" name="language" value={v} checked={draft.language === v} onChange={() => update({ language: v })} />
+                  <Flag lang={v} />
+                  {label}
+                  <small>{sub}</small>
+                </label>
+              ))}
+            </div>
           </div>
           <label>
-            <span>Ce que je veux voir dans la vidéo <small>(facultatif)</small></span>
+            <span className="field-title box-row">
+              <span>Ce que je veux voir dans la vidéo <small>(facultatif)</small></span>
+              <span className="hint">{draft.focus.length}/4000</span>
+            </span>
             <textarea
               data-sparky="focus"
               rows={5}
@@ -591,40 +638,61 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
             {beforeImprove !== undefined && !improving && (
               <button type="button" className="link" onClick={() => (update({ focus: beforeImprove }), setBeforeImprove(undefined))}>Annuler</button>
             )}
-            <span className="hint">{draft.focus.length}/4000</span>
+            <span className="box-aside">Laissez l’IA affiner vos idées ou rédigez votre brief précis.</span>
           </div>
           <Err text={improveError} />
+        </StepBox>
+        <StepBox num={`${idx + 1}.2`} title="Ton de l’animation & Style visuel" desc="Définissez l’ambiance graphique, la dynamique de transition et le rythme audio.">
           <div className="field-group">
-            <span className="field-title">Ton de l’animation</span>
+            <span className="field-title">Sélectionner un ton</span>
             <div className="choices wrap" role="radiogroup" aria-label="Ton de l’animation" data-sparky="tone">
               {[
-                { value: '', icon: '🎬', label: 'Aucun ton imposé' },
+                { value: '', icon: '🎬', label: 'Aucun' },
                 ...tonePresets,
                 { value: 'custom', icon: '✏️', label: 'Personnalisé' },
               ].map(({ value, icon, label }) => (
-                <label key={value} className="choice">
-                  <input type="radio" name="tone" value={value} checked={draft.toneChoice === value} onChange={() => update({ toneChoice: value })} />
+                <label key={value} className="choice" onMouseEnter={() => setHoveredTone(value)} onMouseMove={(e) => { mouse.current = { x: e.clientX, y: e.clientY }; if (tipRef.current) placeTip(tipRef.current, mouse.current); }} onMouseLeave={() => setHoveredTone(undefined)}>
+                  <input
+                    type="radio"
+                    name="tone"
+                    value={value}
+                    checked={draft.toneChoice === value}
+                    onChange={() => update({ toneChoice: value })}
+                    onFocus={(e) => {
+                      if (!e.currentTarget.matches(':focus-visible')) return;
+                      const r = e.currentTarget.parentElement!.getBoundingClientRect();
+                      mouse.current = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+                      setHoveredTone(value);
+                    }}
+                    onBlur={() => setHoveredTone(undefined)}
+                  />
                   <span className="choice-icon" aria-hidden="true">{icon}</span>
                   {label}
                 </label>
               ))}
             </div>
           </div>
-          {selectedTone && (
-            <figure className="tone-preview">
+          {previewTone && createPortal(
+            <figure
+              className="tone-tip"
+              ref={(el) => {
+                tipRef.current = el;
+                if (el) placeTip(el, mouse.current);
+              }}
+            >
               <video
-                key={selectedTone.preview}
-                src={`/tone-previews/${selectedTone.preview}.mp4`}
+                key={previewTone.preview}
+                src={`/tone-previews/${previewTone.preview}.mp4`}
                 autoPlay
                 loop
                 muted
                 playsInline
-                controls
-                preload="none"
-                aria-label={`Aperçu vidéo du ton ${selectedTone.label}`}
+                preload="auto"
+                aria-label={`Aperçu vidéo du ton ${previewTone.label}`}
               />
-              <figcaption>{selectedTone.label}</figcaption>
-            </figure>
+              <figcaption>{previewTone.label}</figcaption>
+            </figure>,
+            document.body,
           )}
           {draft.toneChoice === 'custom' && (
             <label>
@@ -632,27 +700,14 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
               <textarea rows={2} maxLength={500} value={draft.customTone} onChange={(e) => update({ customTone: e.target.value })} placeholder="Décrivez le style, le rythme ou l’ambiance souhaités" />
             </label>
           )}
-          <div className="field-group">
-            <span className="field-title">Présence des médias dans les scènes</span>
-            <div className="choices wrap narrow" role="radiogroup" aria-label="Présence des médias dans les scènes" data-sparky="imageUsage">
-              {imageUsageLevels.map(({ value, icon, label, hint }) => (
-                <label key={value} className="choice">
-                  <input type="radio" name="imageUsage" value={value} checked={imageUsageLevel(draft.imageUsage).value === value} onChange={() => update({ imageUsage: value })} />
-                  <span className="choice-icon" aria-hidden="true">{icon}</span>
-                  {label}
-                  <small>{hint}</small>
-                </label>
-              ))}
-            </div>
-          </div>
-          <p className="note">C’est une préférence de composition, pas un quota de scènes.</p>
-          <label>
-            <span>Durée de la vidéo : <b className="val">{duration} s</b></span>
-            <input data-sparky="duration" type="range" min={MIN_DURATION} max={120} step={5} value={duration} style={{ '--fill': `${((duration - MIN_DURATION) / (120 - MIN_DURATION)) * 100}%` } as CSSProperties} onChange={(e) => update({ duration: Number(e.target.value) })} />
-          </label>
+        </StepBox>
+        <StepBox num={`${idx + 1}.3`} title="Composition, Durée & Puissance" desc="Ajustez le ratio d’images, le calibrage du timing et le profil de rendu de l’IA.">
+          <MediaUsagePicker value={draft.imageUsage} onChange={(imageUsage) => update({ imageUsage })} />
+          <DurationPicker value={duration} onChange={(d) => update({ duration: d })} />
           <ModelPicker info={info} failed={failed} value={draft.model} onChange={(model) => update({ model })} />
           <CostEstimate info={info} model={draft.model} duration={duration} logoAi={draft.logoMode === 'ai'} />
-        </fieldset>
+        </StepBox>
+        </>
       )}
 
       {step.id === 'recap' && (

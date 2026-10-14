@@ -126,16 +126,6 @@ export default function SparkyArt({ prefs, pose = 'idle', gear, flip, size = 4 }
             <rect x={20} y={12} width={1} height={1} />
           </g>
         </g>
-        <g className="sp-backhands" fill="var(--sp-light)">
-          <g className="sp-k1">
-            <rect x={5} y={12} width={1} height={1} />
-            <rect x={18} y={13} width={1} height={1} />
-          </g>
-          <g className="sp-k2">
-            <rect x={5} y={13} width={1} height={1} />
-            <rect x={18} y={12} width={1} height={1} />
-          </g>
-        </g>
       </g>
       <Sprite className="sp-z sp-z1" x={18} y={3} pal={{ z: '#ffffff' }} map={['zzz', '..z', '.z.', 'zzz']} />
       <Sprite className="sp-z sp-z2" x={20} y={0} pal={{ z: '#ffffff' }} map={['zz', '.z', 'zz']} />

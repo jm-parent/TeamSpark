@@ -1,5 +1,5 @@
-import { useRef } from 'react';
 import SparkyArt from './SparkyArt';
+import useModal from './useModal';
 import { COLORS, DEFAULT_PREFS, GLASSES, HATS, setPrefs, useSparky } from './sparkyStore';
 
 type AccessoryOption = { id: string; label: string };
@@ -41,38 +41,35 @@ const GLASSES_ICONS: Record<(typeof GLASSES)[number]['id'], string> = {
   sun: '🕶️',
 };
 
-export default function SparkySettings() {
+export default function SparkySettings({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { prefs } = useSparky();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const modal = useModal(open, onClose);
 
   return (
-    <>
-      <button type="button" className="link" onClick={() => dialog.current?.showModal()}>Sparky</button>
-      <dialog ref={dialog} className="sparky-dialog" aria-labelledby="sparky-title" onClick={(e) => e.target === dialog.current && dialog.current.close()}>
-        <h2 id="sparky-title">Personnaliser Sparky</h2>
-        <div className="sparky-preview">
-          <SparkyArt prefs={prefs} size={6} />
-        </div>
-        <fieldset className="sparky-colors">
-          <legend>Couleur</legend>
-          {COLORS.map((c) => (
-            <label key={c.id} className="sp-swatch" title={c.label}>
-              <input type="radio" name="sparky-color" checked={prefs.color === c.id} onChange={() => setPrefs({ color: c.id })} />
-              <span style={{ background: c.body }} />
-              <small>{c.label}</small>
-            </label>
-          ))}
-        </fieldset>
-        <AccessoryPicker legend="Chapeau" name="sparky-hat" items={HATS} value={prefs.hat} icons={HAT_ICONS} onChange={(hat) => setPrefs({ hat })} />
-        <AccessoryPicker legend="Lunettes" name="sparky-glasses" items={GLASSES} value={prefs.glasses} icons={GLASSES_ICONS} onChange={(glasses) => setPrefs({ glasses })} />
-        <label className="check">
-          <input type="checkbox" checked={prefs.visible} onChange={(e) => setPrefs({ visible: e.target.checked })} /> Afficher Sparky (sinon, les messages restent dans la page)
-        </label>
-        <div className="sparky-dialog-actions">
-          <button type="button" className="btn ghost" onClick={() => setPrefs(DEFAULT_PREFS)}>Réinitialiser</button>
-          <button type="button" className="btn" onClick={() => dialog.current?.close()}>Fermer</button>
-        </div>
-      </dialog>
-    </>
+    <dialog {...modal} className="sparky-dialog" aria-labelledby="sparky-title">
+      <h2 id="sparky-title">Personnaliser Sparky</h2>
+      <div className="sparky-preview">
+        <SparkyArt prefs={prefs} size={6} />
+      </div>
+      <fieldset className="sparky-colors">
+        <legend>Couleur</legend>
+        {COLORS.map((c) => (
+          <label key={c.id} className="sp-swatch" title={c.label}>
+            <input type="radio" name="sparky-color" checked={prefs.color === c.id} onChange={() => setPrefs({ color: c.id })} />
+            <span style={{ background: c.body }} />
+            <small>{c.label}</small>
+          </label>
+        ))}
+      </fieldset>
+      <AccessoryPicker legend="Chapeau" name="sparky-hat" items={HATS} value={prefs.hat} icons={HAT_ICONS} onChange={(hat) => setPrefs({ hat })} />
+      <AccessoryPicker legend="Lunettes" name="sparky-glasses" items={GLASSES} value={prefs.glasses} icons={GLASSES_ICONS} onChange={(glasses) => setPrefs({ glasses })} />
+      <label className="check">
+        <input type="checkbox" checked={prefs.visible} onChange={(e) => setPrefs({ visible: e.target.checked })} /> Afficher Sparky (sinon, les messages restent dans la page)
+      </label>
+      <div className="sparky-dialog-actions">
+        <button type="button" className="btn ghost" onClick={() => setPrefs(DEFAULT_PREFS)}>Réinitialiser</button>
+        <button type="button" className="btn" onClick={onClose}>Fermer</button>
+      </div>
+    </dialog>
   );
 }

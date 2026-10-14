@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import AccountMenu from './AccountMenu';
 import Brand from './Brand';
 import Admin from './Admin';
 import { clearDraft } from './draft';
@@ -8,9 +9,8 @@ import NewJob from './NewJob';
 import Settings from './Settings';
 import Sparky from './Sparky';
 import SparkySettings from './SparkySettings';
-import ThemeSwitcher from './Theme';
 
-type Auth = 'loading' | 'out' | { login: string; admin?: boolean; foundry?: boolean; engine?: 'copilot' | 'foundry' };
+type Auth = 'loading' | 'out' | { login: string; name?: string; admin?: boolean; foundry?: boolean; engine?: 'copilot' | 'foundry' };
 
 const idFromHash = () => location.hash.match(/^#\/job\/([\w-]+)$/)?.[1];
 const editFromHash = () => location.hash.match(/^#\/edit\/([\w-]+)$/)?.[1];
@@ -21,6 +21,7 @@ export default function App() {
   const [jobId, setJobId] = useState(idFromHash());
   const [editId, setEditId] = useState(editFromHash());
   const [admin, setAdmin] = useState(adminFromHash());
+  const [dialog, setDialog] = useState<'sparky' | 'engine'>();
 
   useEffect(() => {
     fetch('/api/me')
@@ -52,15 +53,10 @@ export default function App() {
     <div className="app">
       <header className="bar">
         <Brand />
-        <div className="who">
-          <ThemeSwitcher />
-          <SparkySettings />
-          {auth.foundry && <Settings engine={auth.engine ?? 'copilot'} />}
-          {auth.admin && <a href="#/admin">Admin</a>}
-          {auth.login}
-          <button className="link" onClick={logout}>Se déconnecter</button>
-        </div>
+        <AccountMenu account={auth} onLogout={logout} onSparky={() => setDialog('sparky')} onEngine={() => setDialog('engine')} />
       </header>
+      <SparkySettings open={dialog === 'sparky'} onClose={() => setDialog(undefined)} />
+      {auth.foundry && <Settings engine={auth.engine ?? 'copilot'} open={dialog === 'engine'} onClose={() => setDialog(undefined)} />}
       <main className="app-main">
         {admin && auth.admin ? (
           <Admin onBack={reset} />

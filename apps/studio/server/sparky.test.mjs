@@ -16,6 +16,14 @@ test("le prompt décrit l'état sans contenu saisi", () => {
   assert.match(p, /<derniere_erreur>Titre manquant<\/derniere_erreur>/);
 });
 
+test('le prompt liste les champs requis manquants et les facultatifs vides', () => {
+  const p = buildAdvicePrompt(cleanContext({ step: 'essential', filled: ['title', 'audience'] }));
+  assert.match(p, /<champs_requis_manquants>description \(Description\), useCase \(Cas d'usage\)<\/champs_requis_manquants>/);
+  assert.match(p, /<champs_facultatifs_vides>(?!.*audience).*features \(Fonctionnalités clés\)/);
+  const complete = buildAdvicePrompt(cleanContext({ step: 'essential', filled: ['title', 'description', 'useCase'] }));
+  assert.match(complete, /<champs_requis_manquants>aucun<\/champs_requis_manquants>/);
+});
+
 test('la réponse est analysée : cible validée, markdown retiré, texte borné', () => {
   assert.deepEqual(parseAdvice('Voici : {"text":"Remplissez le **titre**.","target":"title"} ok', ['title']), { text: 'Remplissez le titre.', target: 'title' });
   assert.equal(parseAdvice('{"text":"x","target":"ailleurs"}', ['title']).target, null);

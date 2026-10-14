@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_PREFS, SLEEP_AFTER, activityText, getSparkySnap, pickGear, pickMood, sanitizePrefs, sparkyActivity, sparkyDismiss, sparkySay, sparkySetBusy } from './sparkyStore.ts';
+import { BUBBLE_MS, DEFAULT_PREFS, SLEEP_AFTER, activityText, getSparkySnap, pickGear, pickMood, sanitizePrefs, sparkyActivity, sparkyDismiss, sparkySay, sparkySetBusy } from './sparkyStore.ts';
 
 test("l'humeur suit la priorité déplacement > nourrissage > joie > réflexion > parole > sursaut > saisie > sommeil", () => {
   assert.equal(pickMood({}), 'idle');
@@ -108,3 +108,15 @@ test('les préférences invalides retombent sur les défauts', () => {
   assert.deepEqual(sanitizePrefs({ color: 'rose', hat: 'crown', glasses: 'sun', visible: false }), { color: 'rose', hat: 'crown', glasses: 'sun', visible: false });
   assert.deepEqual(sanitizePrefs({ color: 'noir', hat: 3, glasses: {}, visible: 'oui' }), DEFAULT_PREFS);
 });
+
+test('chaque message disparaît tout seul, erreurs comprises', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const kind of ['hint', 'error'] as const) {
+    sparkySay('Un message', kind);
+    t.mock.timers.tick(BUBBLE_MS[kind] - 1);
+    assert.equal(getSparkySnap().bubble?.text, 'Un message');
+    t.mock.timers.tick(1);
+    assert.equal(getSparkySnap().bubble, undefined);
+  }
+});
+

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import SparkyArt from './SparkyArt';
-import { findTarget, getSparkyContext, pickGear, pickMood, sparkyDismiss, sparkyFeed, sparkySay, sparkyExplain, sparkyTyping, useSparky, useSparkyBusy, visibleTargets, watchSparkyActivity, type Gear } from './sparkyStore';
+import { BUBBLE_MS, findTarget, getSparkyContext, pickGear, pickMood, sparkyDismiss, sparkyFeed, sparkySay, sparkyExplain, sparkyTyping, useSparky, useSparkyBusy, visibleTargets, watchSparkyActivity, type Bubble, type Gear } from './sparkyStore';
 
 const GROUND = 6;
 const W = 96;
 const H = 64;
+const BUBBLE_EXIT_MS = 220;
 const noMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), Math.max(a, b));
 
@@ -28,6 +29,19 @@ export default function Sparky() {
   const [view, setViewState] = useState(HOME);
   const [menu, setMenu] = useState(false);
   const [advising, setAdvising] = useState(false);
+  // La bulle reste montée le temps de l'animation de sortie.
+  const [shown, setShown] = useState<Bubble>();
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    if (bubble) {
+      setShown(bubble);
+      setLeaving(false);
+      return;
+    }
+    setLeaving(true);
+    const t = setTimeout(() => (setShown(undefined), setLeaving(false)), BUBBLE_EXIT_MS);
+    return () => clearTimeout(t);
+  }, [bubble]);
   const viewRef = useRef(view);
   const trip = useRef<AbortController | undefined>(undefined);
   const alive = useRef(true);
@@ -35,7 +49,7 @@ export default function Sparky() {
   const box = useRef<HTMLDivElement>(null);
   const setView = (patch: Partial<View>) => setViewState((viewRef.current = { ...viewRef.current, ...patch }));
 
-  useSparkyBusy(advising, { quoi: 'Je réfléchis à un conseil', pourquoi: 'pour vous dire quoi faire à cette étape' });
+  useSparkyBusy(advising, { quoi: 'Je réfléchis à un conseil', pourquoi: 'pour vous dire quoi faire à cette étape' }, false); // sinon « C’est terminé ! » écraserait le conseil
 
   useEffect(() => {
     alive.current = true; // StrictMode remonte l'effet : le drapeau doit être réarmé
@@ -204,10 +218,15 @@ export default function Sparky() {
       <div className="sparky-ground" aria-hidden="true" />
       {view.ladder > 0 && <div className="sparky-ladder" style={{ left: view.x + 30, height: view.ladder }} aria-hidden="true" />}
       <div ref={box} className={`sparky ${side}${below ? ' below' : ''}${view.x > innerWidth - W - 200 ? ' menu-left' : ''}`} style={style}>
-        {bubble && (
-          <div className={`sparky-bubble ${bubble.kind}`} role={bubble.kind === 'error' ? 'alert' : 'status'}>
-            <span>{bubble.text}</span>
-            <button type="button" aria-label="Fermer le message" onClick={() => (trip.current?.abort(), sparkyDismiss(bubble.id))}>✕</button>
+        {shown && (
+          <div
+            key={shown.id}
+            className={`sparky-bubble ${shown.kind}${leaving ? ' leaving' : ''}`}
+            style={{ '--ttl': `${BUBBLE_MS[shown.kind]}ms` } as CSSProperties}
+            role={shown.kind === 'error' ? 'alert' : 'status'}
+          >
+            <span>{shown.text}</span>
+            <button type="button" aria-label="Fermer le message" onClick={() => (trip.current?.abort(), sparkyDismiss(shown.id))}>✕</button>
           </div>
         )}
         {menu && (

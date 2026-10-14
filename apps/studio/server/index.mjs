@@ -17,6 +17,7 @@ import { buildExtensionZip } from './extension.mjs';
 import { RepoError, describeRepo, downloadRepo, extractCode, fetchRepo } from './repo.mjs';
 import { improveFocus } from './improve.mjs';
 import { listModels } from './models.mjs';
+import { readQuota } from './quota.mjs';
 import { adviseUser, cleanContext } from './sparky.mjs';
 import { DEFAULT_TIER, ESTIMATE } from './pricing.mjs';
 import { createJob, getJob, hasActiveJob, jobDir, newJobDir, publicView } from './runner.mjs';
@@ -55,7 +56,16 @@ app.use('/api/*', async (c, next) => {
   await next();
 });
 
-app.get('/api/me', (c) => c.json({ login: c.get('user').login, foundry: c.get('foundryAvailable'), admin: isAdmin(c.get('user').login), engine: isFoundryToken(c.get('user').token) ? 'foundry' : 'copilot' }));
+app.get('/api/me', (c) => c.json({ login: c.get('user').login, name: c.get('user').name, foundry: c.get('foundryAvailable'), admin: isAdmin(c.get('user').login), engine: isFoundryToken(c.get('user').token) ? 'foundry' : 'copilot' }));
+
+app.get('/api/quota', async (c) => {
+  const user = c.get('user');
+  try {
+    return c.json(await readQuota(user.id, user.token));
+  } catch {
+    return c.json({ error: 'Quota indisponible, réessayez.' }, 502);
+  }
+});
 
 // Administration de la liste des comptes autorisés à utiliser Foundry.
 const adminOnly = async (c, next) => (isAdmin(c.get('user').login) ? next() : c.json({ error: 'Réservé aux administrateurs.' }, 403));

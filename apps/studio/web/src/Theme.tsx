@@ -1,11 +1,11 @@
 import { useState } from 'react';
 
 const THEMES = [
-  { id: 'ambre', label: 'Ambre' },
-  { id: 'magellan', label: 'Magellan' },
-  { id: 'magellan-sombre', label: 'Magellan sombre' },
-  { id: 'ocean', label: 'Océan' },
-  { id: 'foret', label: 'Forêt' },
+  { id: 'ambre', label: 'Ambre', color: '#f59e0b' },
+  { id: 'magellan', label: 'Magellan', color: '#000082' },
+  { id: 'magellan-sombre', label: 'Magellan sombre', color: '#6f8cff' },
+  { id: 'ocean', label: 'Océan', color: '#22d3ee' },
+  { id: 'foret', label: 'Forêt', color: '#166534' },
 ];
 const KEY = 'studio-theme';
 
@@ -17,7 +17,7 @@ const read = () => {
 // Appliqué dès l'import pour éviter un flash au chargement.
 document.documentElement.dataset.theme = read();
 
-export default function ThemeSwitcher() {
+export default function ThemePicker() {
   const [theme, setTheme] = useState(read);
 
   const change = (id: string) => {
@@ -27,15 +27,14 @@ export default function ThemeSwitcher() {
   };
 
   return (
-    <label className="theme">
-      <span>Thème</span>
-      <select value={theme} onChange={(e) => change(e.target.value)}>
-        {THEMES.map((t) => (
-          <option key={t.id} value={t.id}>
-            {t.label}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="theme-swatches" role="radiogroup" aria-label="Thème d’affichage">
+      {THEMES.map((t) => (
+        <label key={t.id} title={t.label}>
+          <input type="radio" name="theme" value={t.id} checked={theme === t.id} onChange={() => change(t.id)} />
+          <span style={{ background: t.color }} />
+          <small>{t.label}</small>
+        </label>
+      ))}
+    </div>
   );
 }

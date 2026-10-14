@@ -85,7 +85,7 @@ export function mountAuth(app) {
     if (!userRes.ok) return c.text("Impossible de lire le profil GitHub.", 502);
     const user = await userRes.json();
 
-    setCookie(c, COOKIE, seal({ token, id: user.id, login: user.login, exp: Date.now() + SESSION_MS }), {
+    setCookie(c, COOKIE, seal({ token, id: user.id, login: user.login, name: user.name || undefined, exp: Date.now() + SESSION_MS }), {
       ...cookieOpts,
       maxAge: SESSION_MS / 1000,
     });
