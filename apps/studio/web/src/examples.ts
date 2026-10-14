@@ -4,7 +4,7 @@ export const examples = [
     image: '/examples/stitch.svg',
     filename: 'google-stitch-ratemyspec.png',
     caption: 'Aperçu illustratif de RateMySpec dans Stitch',
-    duration: 30,
+    duration: 40,
     fields: {
       title: 'Google Stitch — concevoir des interfaces avec l’IA',
       description: 'Google Stitch transforme une description en interfaces web ou mobiles. On peut explorer plusieurs propositions, affiner les écrans sur un canevas et exporter le résultat.',
@@ -20,7 +20,7 @@ export const examples = [
     image: '/examples/google.svg',
     filename: 'google-homepage.png',
     caption: 'Aperçu illustratif de la page Google Search',
-    duration: 30,
+    duration: 40,
     fields: {
       title: 'Google Search — trouver une information sur le web',
       description: 'Google Search aide chacun à trouver rapidement des pages, des images et des réponses pertinentes à partir d’une requête.',
@@ -36,7 +36,7 @@ export const examples = [
     image: '/examples/magellan.svg',
     filename: 'magellan-homepage.png',
     caption: 'Aperçu illustratif de l’accueil Magellan',
-    duration: 35,
+    duration: 40,
     fields: {
       title: 'Magellan — conseil en management et technologies',
       description: 'Magellan accompagne les entreprises et les acteurs publics dans leurs transformations stratégiques, métiers et technologiques, du conseil au déploiement.',
@@ -52,7 +52,7 @@ export const examples = [
     image: '/examples/runinlyon.svg',
     filename: 'run-in-lyon-homepage.png',
     caption: 'Aperçu illustratif de l’accueil Run In Lyon',
-    duration: 30,
+    duration: 40,
     tone: 'Photographique et cinématographique, professionnel et inspirant ; électro-pop dynamique qui monte en puissance jusqu’à l’arrivée, ambiance de fête et de foule enthousiaste.',
     fields: {
       title: 'Run In Lyon — Festival de running et événement majeur de course à pied',
@@ -89,31 +89,45 @@ Scénario de la vidéo souhaité :
 export const tonePresets = [
   {
     label: 'Pro / Corporate',
+    icon: '💼',
     preview: 'corporate',
     value: 'clean Enterprise SaaS product launch, sleek minimalist design, corporate polish, trusted B2B software presentation, calm and authoritative narration',
   },
   {
     label: 'Enfantin / Ludique',
+    icon: '🧸',
     preview: 'playful',
     value: "playful and whimsical children's app launch, bright cheerful colors, friendly bouncy animations, fun, lighthearted and joyful storytelling",
   },
   {
     label: 'Rapide & visuel (High-Energy)',
+    icon: '⚡',
     preview: 'high-energy',
     value: 'high-energy fast-paced tech demo, rapid-fire feature reveals, dynamic kinetic typography, punchy modern motion design, relentless momentum',
   },
   {
     label: 'Startup Hype (Rétro 2016)',
+    icon: '🚀',
     preview: 'startup-2016',
     value: 'fake Series A launch from 2016, over-the-top startup hype, ambitious growth metrics and disruptive vision',
   },
   {
     label: 'Cyberpunk / Underground',
+    icon: '🕶️',
     preview: 'cyberpunk',
     value: 'dark cyberpunk terminal aesthetic, neon accent glows, raw developer hacker tool showcase, intense synthwave vibe',
   },
 ] as const;
 
+export const imageUsageLevels = [
+  { value: 0, icon: '🚫', label: 'Aucune', hint: 'Sans image' },
+  { value: 25, icon: '🖼️', label: 'Minimale', hint: 'Quelques images clés' },
+  { value: 50, icon: '⚖️', label: 'Équilibrée', hint: 'Équilibre naturel' },
+  { value: 75, icon: '🎞️', label: 'Importante', hint: 'Souvent présentes' },
+  { value: 100, icon: '🌄', label: 'Maximum', hint: 'Dans la plupart des scènes' },
+] as const;
+
+export const imageUsageLevel = (v: number) => imageUsageLevels[Math.min(4, Math.max(0, Math.round(v / 25)))];
 
 export async function loadExampleImage(src: string, filename: string): Promise<File> {
   const response = await fetch(src);

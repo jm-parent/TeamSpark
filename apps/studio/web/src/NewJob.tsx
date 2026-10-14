@@ -5,8 +5,8 @@ import FolderStep from './FolderStep';
 import { fetchSlide, slideUrl } from './deckApi';
 import { EMPTY, useDraft, type Draft, type Kind, type LogoMode } from './draft';
 import Err from './Err';
-import { examples, loadExampleImage, tonePresets } from './examples';
-import { CostEstimate, ModelPicker, minDurationFor, modelId, useModels } from './ModelPicker';
+import { examples, imageUsageLevel, imageUsageLevels, loadExampleImage, tonePresets } from './examples';
+import { CostEstimate, MIN_DURATION, ModelPicker, modelId, useModels } from './ModelPicker';
 import RepoStep from './RepoStep';
 import { useSparkyBusy, useSparkyStep, type Activity } from './sparkyStore';
 import Stepper, { type StepDef } from './Stepper';
@@ -376,8 +376,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   const logoLabel = { ai: 'Généré par l’IA', upload: 'Mon logo', none: 'Sans logo' }[draft.logoMode];
   const toneLabel = selectedTone?.label ?? (draft.toneChoice === 'custom' ? draft.customTone || 'Personnalisé' : 'Aucun ton imposé');
   const modelName = info?.models.find((m) => m.id === modelId(info, draft.model))?.name ?? 'Par défaut';
-  const minDuration = minDurationFor(info, draft.model);
-  const duration = Math.max(draft.duration, minDuration);
+  const duration = Math.max(draft.duration, MIN_DURATION);
 
   return (
     <form className={`ts-form ${nav.current.dir}`} onSubmit={onSubmit}>
@@ -595,14 +594,22 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
             <span className="hint">{draft.focus.length}/4000</span>
           </div>
           <Err text={improveError} />
-          <label>
-            Ton de l’animation
-            <select data-sparky="tone" value={draft.toneChoice} onChange={(e) => update({ toneChoice: e.target.value })}>
-              <option value="">Aucun ton imposé</option>
-              {tonePresets.map(({ label, value }) => <option key={value} value={value}>{label}</option>)}
-              <option value="custom">Personnalisé</option>
-            </select>
-          </label>
+          <div className="field-group">
+            <span className="field-title">Ton de l’animation</span>
+            <div className="choices wrap" role="radiogroup" aria-label="Ton de l’animation" data-sparky="tone">
+              {[
+                { value: '', icon: '🎬', label: 'Aucun ton imposé' },
+                ...tonePresets,
+                { value: 'custom', icon: '✏️', label: 'Personnalisé' },
+              ].map(({ value, icon, label }) => (
+                <label key={value} className="choice">
+                  <input type="radio" name="tone" value={value} checked={draft.toneChoice === value} onChange={() => update({ toneChoice: value })} />
+                  <span className="choice-icon" aria-hidden="true">{icon}</span>
+                  {label}
+                </label>
+              ))}
+            </div>
+          </div>
           {selectedTone && (
             <figure className="tone-preview">
               <video
@@ -625,23 +632,23 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
               <textarea rows={2} maxLength={500} value={draft.customTone} onChange={(e) => update({ customTone: e.target.value })} placeholder="Décrivez le style, le rythme ou l’ambiance souhaités" />
             </label>
           )}
-          <label>
-            <span>Présence des images dans les scènes : <b className="val">{draft.imageUsage}/100</b></span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={draft.imageUsage}
-              style={{ '--fill': `${draft.imageUsage}%` } as CSSProperties}
-              aria-valuetext={`${draft.imageUsage} sur 100`}
-              onChange={(e) => update({ imageUsage: Number(e.currentTarget.value) })}
-            />
-          </label>
-          <p className="note">0 = moins d’images · 100 = plus d’images. C’est une préférence de composition, pas un quota de scènes.</p>
+          <div className="field-group">
+            <span className="field-title">Présence des médias dans les scènes</span>
+            <div className="choices wrap narrow" role="radiogroup" aria-label="Présence des médias dans les scènes" data-sparky="imageUsage">
+              {imageUsageLevels.map(({ value, icon, label, hint }) => (
+                <label key={value} className="choice">
+                  <input type="radio" name="imageUsage" value={value} checked={imageUsageLevel(draft.imageUsage).value === value} onChange={() => update({ imageUsage: value })} />
+                  <span className="choice-icon" aria-hidden="true">{icon}</span>
+                  {label}
+                  <small>{hint}</small>
+                </label>
+              ))}
+            </div>
+          </div>
+          <p className="note">C’est une préférence de composition, pas un quota de scènes.</p>
           <label>
             <span>Durée de la vidéo : <b className="val">{duration} s</b></span>
-            <input data-sparky="duration" type="range" min={minDuration} max={120} step={5} value={duration} style={{ '--fill': `${((duration - minDuration) / (120 - minDuration)) * 100}%` } as CSSProperties} onChange={(e) => update({ duration: Number(e.target.value) })} />
+            <input data-sparky="duration" type="range" min={MIN_DURATION} max={120} step={5} value={duration} style={{ '--fill': `${((duration - MIN_DURATION) / (120 - MIN_DURATION)) * 100}%` } as CSSProperties} onChange={(e) => update({ duration: Number(e.target.value) })} />
           </label>
           <ModelPicker info={info} failed={failed} value={draft.model} onChange={(model) => update({ model })} />
           <CostEstimate info={info} model={draft.model} duration={duration} logoAi={draft.logoMode === 'ai'} />
@@ -697,7 +704,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
             <div className="recap-chips">
               <span>{draft.language === 'en' ? 'English' : 'Français'}</span>
               <span>{toneLabel}</span>
-              <span>Images : {draft.imageUsage}/100</span>
+              <span>Médias : {imageUsageLevel(draft.imageUsage).label}</span>
               <span>{duration} s</span>
               <span>{modelName}</span>
             </div>

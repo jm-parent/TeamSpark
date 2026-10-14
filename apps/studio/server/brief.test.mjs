@@ -9,10 +9,11 @@ const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a
 const base = { title: 'Mon outil', description: 'Une description', useCase: 'Je clique, ça marche' };
 
 test('champs obligatoires et durée par défaut', () => {
-  assert.equal(parseBrief(base, [], undefined).brief.duration, 20);
+  assert.equal(parseBrief(base, [], undefined).brief.duration, 40);
   assert.equal(parseBrief(base, [], undefined).brief.imageUsage, 50);
   assert.throws(() => parseBrief({ ...base, title: ' ' }, [], undefined), /titre/);
-  assert.throws(() => parseBrief({ ...base, duration: '10' }, [], undefined), /durée/);
+  assert.throws(() => parseBrief({ ...base, duration: '20' }, [], undefined), /durée/);
+  assert.throws(() => parseBrief({ ...base, duration: '39' }, [], undefined), /durée/);
   assert.throws(() => parseBrief({ ...base, duration: '121' }, [], undefined), /durée/);
   assert.throws(() => parseBrief({ ...base, link: 'ftp://x' }, [], undefined), /http/);
 });

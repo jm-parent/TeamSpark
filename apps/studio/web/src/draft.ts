@@ -39,7 +39,7 @@ export const EMPTY: Draft = {
   reached: [],
   fields: { title: '', description: '', useCase: '', audience: '', features: '', team: '', link: '', status: '' },
   logoMode: 'ai',
-  duration: 20,
+  duration: 40,
   language: 'fr',
   imageUsage: 50,
   toneChoice: '',

@@ -34,11 +34,11 @@ export const API_RATES_USD_PER_MILLION = {
   'gemini-3.1-pro': [2, 12],
 };
 
-// Les trois seuls choix proposés ; `skill` = commande lancée par spark-gen, `minDuration` en secondes.
+// Les trois seuls choix proposés ; `skill` = commande lancée par spark-gen.
 export const TIERS = [
-  { id: 'gpt-6-luna', name: 'Peu coûteux', skill: 'brag', minDuration: 20 },
-  { id: 'claude-sonnet-5.5', name: 'Moyennement coûteux', skill: 'brag', minDuration: 20 },
-  { id: 'claude-opus-5.5', name: 'Très coûteux', skill: 'brag-slim', minDuration: 40 },
+  { id: 'gpt-6-luna', name: 'Peu coûteux', skill: 'brag' },
+  { id: 'claude-sonnet-5.5', name: 'Moyennement coûteux', skill: 'brag' },
+  { id: 'claude-opus-5.5', name: 'Très coûteux', skill: 'brag-slim' },
 ];
 export const DEFAULT_TIER = 'claude-sonnet-5.5';
 export const tierFor = (model) => TIERS.find((t) => t.id === model);

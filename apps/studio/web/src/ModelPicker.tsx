@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export type ModelOption = { id: string; name: string; level: number; eurPerMillion: number; minDuration: number };
+export type ModelOption = { id: string; name: string; level: number; eurPerMillion: number };
 export type ModelsInfo = {
   models: ModelOption[];
   default: string;
@@ -25,7 +25,7 @@ export function useModels() {
 type Params = { duration: number; logoAi?: boolean; analysis?: boolean };
 
 export const modelId = (info: ModelsInfo | undefined, model: string) => (info?.models.some((m) => m.id === model) ? model : info?.default ?? '');
-export const minDurationFor = (info: ModelsInfo | undefined, model: string) => info?.models.find((m) => m.id === modelId(info, model))?.minDuration ?? 20;
+export const MIN_DURATION = 40;
 
 // Même formule que server/pricing.mjs (estimateEur), alimentée par les constantes du serveur.
 export function estimate(info: ModelsInfo | undefined, model: string, { duration, logoAi, analysis }: Params) {
@@ -55,7 +55,6 @@ export function ModelPicker({ info, failed, value, onChange }: { info?: ModelsIn
           </label>
         ))}
       </div>
-      {minDurationFor(info, value) > 20 && <small>Ce choix impose une vidéo d'au moins {minDurationFor(info, value)} s.</small>}
     </fieldset>
   );
 }

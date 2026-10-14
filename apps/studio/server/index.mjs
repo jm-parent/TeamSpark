@@ -18,7 +18,7 @@ import { RepoError, describeRepo, downloadRepo, extractCode, fetchRepo } from '.
 import { improveFocus } from './improve.mjs';
 import { listModels } from './models.mjs';
 import { adviseUser, cleanContext } from './sparky.mjs';
-import { DEFAULT_TIER, ESTIMATE, tierFor } from './pricing.mjs';
+import { DEFAULT_TIER, ESTIMATE } from './pricing.mjs';
 import { createJob, getJob, hasActiveJob, jobDir, newJobDir, publicView } from './runner.mjs';
 import { mountTourRoutes } from './tour-routes.mjs';
 import { TOUR_STEPS, prepareTourAnalysis } from './tour-analysis.mjs';
@@ -269,8 +269,6 @@ app.post(
     try {
       parsed = parseBrief(form, screens, logo);
       parsed.brief.model = (await pickModel(user, form.model)) || DEFAULT_TIER;
-      const min = tierFor(parsed.brief.model)?.minDuration ?? 0;
-      if (parsed.brief.duration < min) throw new Error(`Ce modèle impose une durée d'au moins ${min} secondes.`);
     } catch (e) {
       return c.json({ error: e.message }, 400);
     }

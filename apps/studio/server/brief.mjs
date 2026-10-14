@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const LIMITS = { screens: 40, screenBytes: 5_000_000, logoBytes: 2_000_000, minDuration: 20, maxDuration: 120 };
+export const LIMITS = { screens: 40, screenBytes: 5_000_000, logoBytes: 2_000_000, minDuration: 40, maxDuration: 120 };
 
 const MAGIC = {
   png: (b) => b.length > 8 && b.readUInt32BE(0) === 0x89504e47,
@@ -26,7 +26,7 @@ export function parseBrief(fields, screens, logo) {
   const link = text(fields.link, 500);
   if (link && !/^https?:\/\//.test(link)) throw new Error('Le lien doit commencer par http(s)://');
 
-  const duration = fields.duration === '' || fields.duration == null ? 20 : Number(fields.duration);
+  const duration = fields.duration === '' || fields.duration == null ? LIMITS.minDuration : Number(fields.duration);
   if (!Number.isInteger(duration) || duration < LIMITS.minDuration || duration > LIMITS.maxDuration)
     throw new Error(`La durée doit être un entier entre ${LIMITS.minDuration} et ${LIMITS.maxDuration} secondes.`);
 
