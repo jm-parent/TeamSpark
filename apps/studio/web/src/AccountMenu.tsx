@@ -7,7 +7,7 @@ type Quota = {
   source: 'copilot' | 'foundry';
   unknown?: boolean;
   unlimited?: boolean;
-  percentRemaining?: number;
+  percentUsed?: number;
   used?: number;
   entitlement?: number;
   unit?: string;
@@ -64,16 +64,16 @@ function QuotaGauge({ engine, retry, status, quota }: { engine: Account['engine'
   }
   if (quota.unknown) return <p className="account-quota-note">Quota Copilot non communiqué pour ce compte.</p>;
 
-  const pct = quota.percentRemaining ?? 0;
-  const level = quota.unlimited || pct >= 35 ? 'ok' : pct >= 15 ? 'low' : 'critical';
+  const pct = quota.percentUsed ?? 0;
+  const level = quota.unlimited || pct < 65 ? 'ok' : pct < 85 ? 'low' : 'critical';
   const unit = quota.unit ?? 'requêtes';
   return (
     <div className={`account-quota ${level}`}>
       <div className="account-quota-head">
-        <span>Quota Copilot restant</span>
+        <span>Quota Copilot consommé</span>
         <b>{quota.unlimited ? 'Illimité' : `${number.format(pct)} %`}</b>
       </div>
-      <div className="account-gauge" role="progressbar" aria-label="Quota Copilot restant" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+      <div className="account-gauge" role="progressbar" aria-label="Quota Copilot consommé" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
         <i style={{ width: `${pct}%` }} />
       </div>
       {!quota.unlimited && (

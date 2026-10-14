@@ -13,7 +13,7 @@ export function summarizeQuota(snapshots) {
   return {
     source: 'copilot',
     unlimited,
-    percentRemaining: unlimited ? 100 : Math.min(100, Math.max(0, Math.round(q.remainingPercentage * 10) / 10)),
+    percentUsed: unlimited ? 0 : Math.min(100, Math.max(0, Math.round((100 - q.remainingPercentage) * 10) / 10)),
     used: q.usedRequests,
     entitlement: q.entitlementRequests,
     unit: q.tokenBasedBilling ? 'crédits' : 'requêtes',
