@@ -1,6 +1,8 @@
 // Statistiques de génération pour l'administrateur : un enregistrement anonyme par job (paramètres, durées, tokens),
 // conservé un an, indépendant de l'historique de l'utilisateur (sa suppression ou l'expiration à 7 jours n'y touchent pas).
 // Aucun texte saisi (titre, description…) ni identifiant de compte n'y figure.
+import { TIERS } from './pricing.mjs';
+
 export const STATS_TTL_MS = 365 * 24 * 3600_000;
 
 const total = (u) => u?.totalTokens ?? null;
@@ -55,6 +57,9 @@ const quantile = (vs, q) => {
   return s[Math.min(s.length - 1, Math.ceil(q * s.length) - 1)];
 };
 
+// Valeur rapportée à 20 s de vidéo demandée ; NaN (ignoré par les moyennes) si la durée ou la valeur manque.
+const per20s = (r, v) => (r.duration && v != null ? v / (r.duration / 20) : NaN);
+
 // Moyennes calculées sur les générations réussies uniquement ; le taux de réussite porte sur toutes.
 export function stat(records) {
   const done = records.filter((r) => r.status === 'done');
@@ -72,7 +77,10 @@ export function stat(records) {
     outputTokens: avg(nums(done, (r) => r.outputTokens)),
     totalTokens: avg(nums(done, (r) => r.totalTokens)),
     // Comparable à ESTIMATE.tokensPer20s (pricing.mjs).
-    tokensPer20s: avg(nums(done, (r) => (r.duration ? r.totalTokens / (r.duration / 20) : NaN))),
+    tokensPer20s: avg(nums(done, (r) => per20s(r, r.totalTokens))),
+    inputPer20s: avg(nums(done, (r) => per20s(r, r.inputTokens))),
+    outputPer20s: avg(nums(done, (r) => per20s(r, r.outputTokens))),
+    eurPer20s: avg(nums(done, (r) => per20s(r, r.eur))),
     aiu: avg(nums(done, (r) => r.aiu)),
     eur: avg(nums(done, (r) => r.eur)),
     videoSeconds: avg(nums(done, (r) => r.videoSeconds)),
@@ -96,8 +104,23 @@ export const DIMENSIONS = {
   context: (r) => bucket(r.repoContextChars, [1, 5_000, 20_000], ['aucun', '< 5 ko', '5-20 ko', '≥ 20 ko']),
 };
 
+// Activité par jour (UTC) : générations lancées, réussies, coût estimé cumulé.
+export function daily(records) {
+  const days = new Map();
+  for (const r of records) {
+    const day = new Date(r.at).toISOString().slice(0, 10);
+    const d = days.get(day) ?? { day, n: 0, done: 0, eur: 0 };
+    d.n++;
+    if (r.status === 'done') (d.done++, (d.eur += r.eur ?? 0));
+    days.set(day, d);
+  }
+  return [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
+}
+
 export function aggregate(records, { kind = 'video' } = {}) {
   const rs = records.filter((r) => r.kind === kind);
+  // Les trois « modèles de coût » proposés, toujours présents et dans l'ordre, même sans donnée.
+  const tiers = TIERS.map((t, i) => ({ id: t.id, name: t.name, level: i + 1, ...stat(rs.filter((r) => r.model === t.id)) }));
   const dimensions = {};
   for (const [name, key] of Object.entries(DIMENSIONS)) {
     const groups = new Map();
@@ -106,7 +129,7 @@ export function aggregate(records, { kind = 'video' } = {}) {
       .map(([k, g]) => ({ key: k, ...stat(g) }))
       .sort((a, b) => String(a.key).localeCompare(String(b.key), 'fr', { numeric: true }));
   }
-  return { kind, overall: stat(rs), dimensions };
+  return { kind, overall: stat(rs), tiers, daily: daily(rs), dimensions };
 }
 
 const cell = (v) => (v == null ? '' : /[;"\n]/.test(String(v)) ? `"${String(v).replaceAll('"', '""')}"` : String(v));

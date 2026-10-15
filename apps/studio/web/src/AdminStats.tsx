@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { bytes, duration, eur, int, percent } from './format';
+import { bytes, duration, eur, eurFine, int, percent } from './format';
+import { Card, DailyBars, Kpi, StepDonut, TierCard, TokenBars, useReveal, type Day, type TierStat } from './StatsDashboard';
 
 type StepStat = { id: string; ms: number | null; inputTokens: number | null; outputTokens: number | null };
 type Stat = {
@@ -24,6 +25,8 @@ type Stats = {
   kind: 'video' | 'analyze';
   estimate: { tokensPer20s: number };
   overall: Stat;
+  tiers: TierStat[];
+  daily: Day[];
   dimensions: Record<string, (Stat & { key: string })[]>;
 };
 
@@ -39,14 +42,16 @@ const DIMENSIONS: Record<string, string> = {
 };
 const STEP_LABELS: Record<string, string> = { logo: 'Logo', plan: 'Scénario', 'video-compose': 'Composition', 'video-render': 'Rendu', package: 'Archive', analyse: 'Analyse' };
 const stepLabel = (id: string) => STEP_LABELS[id] ?? id;
+const PERIODS = [7, 30, 90, 365];
 
-// Moyennes de génération par paramètre, pour recalibrer les estimations (server/pricing.mjs) ; réservé aux administrateurs.
+// Tableau de bord des générations, pour recalibrer les estimations (server/pricing.mjs) ; réservé aux administrateurs.
 export default function AdminStats({ onBack }: { onBack: () => void }) {
   const [days, setDays] = useState(30);
   const [kind, setKind] = useState<'video' | 'analyze'>('video');
   const [dim, setDim] = useState('duration');
   const [stats, setStats] = useState<Stats>();
   const [error, setError] = useState('');
+  const on = useReveal(stats);
 
   useEffect(() => {
     setError('');
@@ -59,65 +64,86 @@ export default function AdminStats({ onBack }: { onBack: () => void }) {
   const o = stats?.overall;
   const stepIds = o?.steps.map((s) => s.id) ?? [];
   const gap = o?.tokensPer20s ? Math.round((o.tokensPer20s / stats!.estimate.tokensPer20s - 1) * 100) : undefined;
+  const maxEur = Math.max(0, ...(stats?.tiers.map((t) => t.eurPer20s ?? 0) ?? []));
+  const ms = (v: number | null) => duration(v);
+  const num = (v: number | null) => int(v == null ? null : Math.round(v));
 
   return (
-    <section className="card stats">
-      <h2>Statistiques de génération</h2>
-      <p className="note">
-        Enregistrements anonymes (paramètres, durées, tokens), conservés un an, indépendants de l'historique des utilisateurs. Moyennes calculées sur les générations réussies.
-      </p>
-
-      <div className="stats-bar">
-        <label>
-          Période
-          <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
-            {[7, 30, 90, 365].map((d) => <option key={d} value={d}>{d} jours</option>)}
-          </select>
-        </label>
-        <label>
-          Type
-          <select value={kind} onChange={(e) => setKind(e.target.value as 'video' | 'analyze')}>
-            <option value="video">Générations vidéo</option>
-            <option value="analyze">Analyses</option>
-          </select>
-        </label>
-        <a className="btn ghost" href={`/api/admin/stats.csv?days=${days}`} download>Exporter en CSV</a>
-      </div>
+    <section className="dash">
+      <header className="dash-head">
+        <div>
+          <h2>Statistiques de génération</h2>
+          <p>Enregistrements anonymes conservés un an, indépendants de l'historique des utilisateurs. Moyennes sur les générations réussies.</p>
+        </div>
+        <div className="dash-controls">
+          <div className="dash-seg" role="group" aria-label="Période">
+            {PERIODS.map((d) => (
+              <button key={d} type="button" className={d === days ? 'on' : ''} aria-pressed={d === days} onClick={() => setDays(d)}>{d} j</button>
+            ))}
+          </div>
+          <div className="dash-seg" role="group" aria-label="Type">
+            <button type="button" className={kind === 'video' ? 'on' : ''} aria-pressed={kind === 'video'} onClick={() => setKind('video')}>Vidéos</button>
+            <button type="button" className={kind === 'analyze' ? 'on' : ''} aria-pressed={kind === 'analyze'} onClick={() => setKind('analyze')}>Analyses</button>
+          </div>
+          <a className="btn ghost" href={`/api/admin/stats.csv?days=${days}`} download>CSV</a>
+        </div>
+      </header>
 
       {error && <p className="note" role="alert">{error}</p>}
+      {!stats && !error && <p className="note">Chargement…</p>}
       {stats && !o?.n && <p className="note">Aucune donnée sur cette période.</p>}
 
-      {o && o.n > 0 && (
+      {stats && o && o.n > 0 && (
         <>
-          <dl className="stats-kpis">
-            <div><dt>Générations</dt><dd>{o.n} <small>({percent(o.successRate)} réussies)</small></dd></div>
-            <div><dt>Durée moyenne</dt><dd>{duration(o.ms.avg)} <small>médiane {duration(o.ms.median)} · p90 {duration(o.ms.p90)}</small></dd></div>
-            <div><dt>Tokens moyens</dt><dd>{int(o.totalTokens)} <small>entrée {int(o.inputTokens)} · sortie {int(o.outputTokens)}</small></dd></div>
-            {kind === 'video' && (
-              <div>
-                <dt>Tokens / 20 s de vidéo</dt>
-                <dd>{int(o.tokensPer20s)} <small>hypothèse actuelle {int(stats!.estimate.tokensPer20s)}{gap != null ? ` (${gap > 0 ? '+' : ''}${gap} %)` : ''}</small></dd>
-              </div>
+          <div className="dash-kpis">
+            <Kpi i={0} label="Générations" value={o.n} fmt={num} sub={`${percent(o.successRate)} réussies`} ring={{ value: o.successRate, on }} />
+            <Kpi i={1} label="Durée moyenne" value={o.ms.avg} fmt={ms} sub={`médiane ${duration(o.ms.median)} · p90 ${duration(o.ms.p90)}`} />
+            <Kpi i={2} label="Coût moyen" value={o.eur} fmt={eur} sub={o.aiu != null ? `${o.aiu.toLocaleString('fr-FR', { maximumFractionDigits: 3 })} AIU` : 'estimation API'} />
+            {kind === 'video' ? (
+              <Kpi i={3} label="Tokens / 20 s" value={o.tokensPer20s} fmt={num} sub={`hypothèse ${int(stats.estimate.tokensPer20s)}${gap != null ? ` (${gap > 0 ? '+' : ''}${gap} %)` : ''}`} />
+            ) : (
+              <Kpi i={3} label="Tokens moyens" value={o.totalTokens} fmt={num} sub={`entrée ${int(o.inputTokens)} · sortie ${int(o.outputTokens)}`} />
             )}
-            <div><dt>Coût moyen (estimation API)</dt><dd>{eur(o.eur)} <small>{o.aiu != null ? `${o.aiu.toLocaleString('fr-FR', { maximumFractionDigits: 3 })} AIU` : ''}</small></dd></div>
-            {kind === 'video' && <div><dt>Poids moyen</dt><dd>zip {bytes(o.zipBytes)} <small>vidéo {bytes(o.videoBytes)}</small></dd></div>}
-          </dl>
-
-          <h3>Par étape</h3>
-          <div className="stats-scroll">
-            <table className="stats-table">
-              <thead><tr><th>Étape</th><th>Durée moy.</th><th>Tokens entrée</th><th>Tokens sortie</th></tr></thead>
-              <tbody>
-                {o.steps.map((s) => (
-                  <tr key={s.id}><td>{stepLabel(s.id)}</td><td>{duration(s.ms)}</td><td>{int(s.inputTokens)}</td><td>{int(s.outputTokens)}</td></tr>
-                ))}
-              </tbody>
-            </table>
+            {kind === 'video' && <Kpi i={4} label="Poids moyen" value={o.zipBytes} fmt={bytes} sub={`vidéo ${bytes(o.videoBytes)}`} />}
           </div>
 
           {kind === 'video' && (
-            <>
-              <h3>Par paramètre</h3>
+            <div className="dash-stack">
+              <Card i={5} title="Coût moyen par 20 s de vidéo" hint="Par modèle de coût, estimation au tarif API standard.">
+                <div className="dash-tiers">
+                  {stats.tiers.map((t, k) => <TierCard key={t.id} tier={t} max={maxEur} on={on} fmt={(v) => eurFine(v)} i={k} />)}
+                </div>
+              </Card>
+              <Card i={6} title="Tokens par 20 s de vidéo" hint="Entrée et sortie, par modèle de coût.">
+                <TokenBars tiers={stats.tiers} hypothesis={stats.estimate.tokensPer20s} on={on} fmt={num} />
+              </Card>
+            </div>
+          )}
+
+          <div className="dash-grid">
+            <Card i={7} title="Activité" hint={`Générations par jour sur ${days} jours (UTC).`}>
+              <DailyBars daily={stats.daily} days={days} on={on} />
+            </Card>
+            <Card i={8} title="Temps par étape" hint="Durée moyenne d'une génération.">
+              <StepDonut steps={o.steps} label={stepLabel} on={on} fmtMs={ms} />
+            </Card>
+          </div>
+
+          <Card i={9} title="Détail par étape">
+            <div className="stats-scroll">
+              <table className="stats-table">
+                <thead><tr><th>Étape</th><th>Durée moy.</th><th>Tokens entrée</th><th>Tokens sortie</th></tr></thead>
+                <tbody>
+                  {o.steps.map((s) => (
+                    <tr key={s.id}><td>{stepLabel(s.id)}</td><td>{duration(s.ms)}</td><td>{int(s.inputTokens)}</td><td>{int(s.outputTokens)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+
+          {kind === 'video' && (
+            <Card i={10} title="Par paramètre">
               <div className="stats-tabs" role="tablist">
                 {Object.entries(DIMENSIONS).map(([k, label]) => (
                   <button key={k} type="button" role="tab" aria-selected={dim === k} className={dim === k ? 'on' : ''} onClick={() => setDim(k)}>{label}</button>
@@ -133,7 +159,7 @@ export default function AdminStats({ onBack }: { onBack: () => void }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {stats!.dimensions[dim]?.map((g) => (
+                    {stats.dimensions[dim]?.map((g) => (
                       <tr key={g.key}>
                         <td>{g.key}</td><td>{g.n}</td><td>{percent(g.successRate)}</td>
                         <td>{duration(g.ms.avg)}</td><td>{duration(g.ms.median)}</td><td>{duration(g.ms.p90)}</td>
@@ -144,11 +170,11 @@ export default function AdminStats({ onBack }: { onBack: () => void }) {
                   </tbody>
                 </table>
               </div>
-            </>
+            </Card>
           )}
         </>
       )}
-      <button type="button" className="btn ghost" onClick={onBack}>Retour</button>
+      <div><button type="button" className="btn ghost" onClick={onBack}>Retour</button></div>
     </section>
   );
 }

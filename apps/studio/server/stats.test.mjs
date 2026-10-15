@@ -56,6 +56,20 @@ test('aggregate : moyennes sur les réussites, taux de réussite sur tout, group
   assert.equal(aggregate(rs, { kind: 'analyze' }).overall.n, 0);
 });
 
+test('aggregate : coût et tokens rapportés à 20 s, par modèle de coût, et activité par jour', () => {
+  const day = Date.UTC(2026, 9, 14, 12);
+  const rec = (id, model, duration, eur, at = day) =>
+    toRecord(job(id, { endedAt: at, brief: { model, duration }, usage: { totalTokens: 1000, inputTokens: 900, outputTokens: 100, apiEstimate: { eur } } }));
+  const { tiers, daily } = aggregate([rec('a', 'gpt-6-luna', 40, 0.4), rec('b', 'gpt-6-luna', 20, 0.1), rec('c', 'claude-opus-5.5', 40, 4), toRecord(job('d', { status: 'error', endedAt: day + 86_400_000 }))]);
+  assert.deepEqual(tiers.map((t) => [t.name, t.n, t.done]), [['Peu coûteux', 3, 2], ['Moyennement coûteux', 0, 0], ['Très coûteux', 1, 1]]);
+  assert.ok(Math.abs(tiers[0].eurPer20s - 0.15) < 1e-9); // (0,4 / 2 + 0,1 / 1) / 2
+  assert.equal(tiers[0].tokensPer20s, 750);
+  assert.equal(tiers[0].inputPer20s, 675);
+  assert.equal(tiers[1].eurPer20s, null);
+  assert.equal(tiers[2].eurPer20s, 2);
+  assert.deepEqual(daily.map((d) => [d.day, d.n, d.done]), [['2026-10-14', 3, 3], ['2026-10-15', 1, 0]]);
+});
+
 test('toCsv : en-tête avec colonnes par étape, échappement', () => {
   const csv = toCsv([toRecord(job('a', { brief: { model: 'a;b', duration: 40 } }))]);
   const [header, row] = csv.replace('\uFEFF', '').split('\r\n');
