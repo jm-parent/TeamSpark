@@ -242,7 +242,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
   const furthest = (kind: Kind) => stepsFor(kind).reduce((last, s, i) => (draft.reached.includes(s.id) ? i : last), 0);
 
   useEffect(() => {
-    if (ready && !location.hash && draft.kind) location.replace(hashFor(draft.kind, furthest(draft.kind)));
+    if (ready && location.hash === '#/studio' && draft.kind) location.replace(hashFor(draft.kind, furthest(draft.kind)));
   }, [ready]);
 
   const steps = route ? stepsFor(route.kind) : [];

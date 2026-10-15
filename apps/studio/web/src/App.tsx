@@ -4,6 +4,7 @@ import Brand from './Brand';
 import Admin from './Admin';
 import AdminStats from './AdminStats';
 import History from './History';
+import Home from './Home';
 import { clearDraft } from './draft';
 import JobScreen from './JobScreen';
 import Login from './Login';
@@ -14,6 +15,7 @@ import SparkySettings from './SparkySettings';
 
 type Auth = 'loading' | 'out' | { login: string; name?: string; admin?: boolean; foundry?: boolean; engine?: 'copilot' | 'foundry' };
 
+const homeFromHash = () => location.hash === '' || location.hash === '#' || location.hash === '#/';
 const idFromHash = () => location.hash.match(/^#\/job\/([\w-]+)$/)?.[1];
 const editFromHash = () => location.hash.match(/^#\/edit\/([\w-]+)$/)?.[1];
 const adminFromHash = () => location.hash === '#/admin';
@@ -23,6 +25,7 @@ const resumeFromHash = () => location.hash.match(/^#\/resume\/([\w-]+)$/)?.[1];
 
 export default function App() {
   const [auth, setAuth] = useState<Auth>('loading');
+  const [home, setHome] = useState(homeFromHash());
   const [jobId, setJobId] = useState(idFromHash());
   const [editId, setEditId] = useState(editFromHash());
   const [admin, setAdmin] = useState(adminFromHash());
@@ -36,7 +39,7 @@ export default function App() {
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((u: Exclude<Auth, 'loading' | 'out'>) => setAuth(u))
       .catch(() => setAuth('out'));
-    const onHash = () => (setJobId(idFromHash()), setEditId(editFromHash()), setAdmin(adminFromHash()), setStats(statsFromHash()), setHistory(historyFromHash()), setResumeId(resumeFromHash()));
+    const onHash = () => (setHome(homeFromHash()), setJobId(idFromHash()), setEditId(editFromHash()), setAdmin(adminFromHash()), setStats(statsFromHash()), setHistory(historyFromHash()), setResumeId(resumeFromHash()));
     addEventListener('hashchange', onHash);
     return () => removeEventListener('hashchange', onHash);
   }, []);
@@ -46,7 +49,7 @@ export default function App() {
       if (typeof auth === 'object') clearDraft(auth.login); // le brouillon ne reste pas sur un poste partagé
       setAuth('out');
     });
-  const reset = () => (location.hash = '');
+  const reset = () => (location.hash = '#/studio');
 
   if (auth === 'loading') return null;
   if (auth === 'out')
@@ -66,7 +69,9 @@ export default function App() {
       <SparkySettings open={dialog === 'sparky'} onClose={() => setDialog(undefined)} />
       {auth.foundry && <Settings engine={auth.engine ?? 'copilot'} open={dialog === 'engine'} onClose={() => setDialog(undefined)} />}
       <main className="app-main">
-        {stats && auth.admin ? (
+        {home ? (
+          <Home />
+        ) : stats && auth.admin ? (
           <AdminStats onBack={() => (location.hash = '#/admin')} />
         ) : admin && auth.admin ? (
           <Admin onBack={reset} />
