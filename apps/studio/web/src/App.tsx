@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import AccountMenu from './AccountMenu';
 import Brand from './Brand';
 import Admin from './Admin';
+import AdminStats from './AdminStats';
+import History from './History';
 import { clearDraft } from './draft';
 import JobScreen from './JobScreen';
 import Login from './Login';
@@ -15,12 +17,16 @@ type Auth = 'loading' | 'out' | { login: string; name?: string; admin?: boolean;
 const idFromHash = () => location.hash.match(/^#\/job\/([\w-]+)$/)?.[1];
 const editFromHash = () => location.hash.match(/^#\/edit\/([\w-]+)$/)?.[1];
 const adminFromHash = () => location.hash === '#/admin';
+const statsFromHash = () => location.hash === '#/admin/stats';
+const historyFromHash = () => location.hash === '#/history';
 
 export default function App() {
   const [auth, setAuth] = useState<Auth>('loading');
   const [jobId, setJobId] = useState(idFromHash());
   const [editId, setEditId] = useState(editFromHash());
   const [admin, setAdmin] = useState(adminFromHash());
+  const [stats, setStats] = useState(statsFromHash());
+  const [history, setHistory] = useState(historyFromHash());
   const [dialog, setDialog] = useState<'sparky' | 'engine'>();
 
   useEffect(() => {
@@ -28,7 +34,7 @@ export default function App() {
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((u: Exclude<Auth, 'loading' | 'out'>) => setAuth(u))
       .catch(() => setAuth('out'));
-    const onHash = () => (setJobId(idFromHash()), setEditId(editFromHash()), setAdmin(adminFromHash()));
+    const onHash = () => (setJobId(idFromHash()), setEditId(editFromHash()), setAdmin(adminFromHash()), setStats(statsFromHash()), setHistory(historyFromHash()));
     addEventListener('hashchange', onHash);
     return () => removeEventListener('hashchange', onHash);
   }, []);
@@ -58,8 +64,12 @@ export default function App() {
       <SparkySettings open={dialog === 'sparky'} onClose={() => setDialog(undefined)} />
       {auth.foundry && <Settings engine={auth.engine ?? 'copilot'} open={dialog === 'engine'} onClose={() => setDialog(undefined)} />}
       <main className="app-main">
-        {admin && auth.admin ? (
+        {stats && auth.admin ? (
+          <AdminStats onBack={() => (location.hash = '#/admin')} />
+        ) : admin && auth.admin ? (
           <Admin onBack={reset} />
+        ) : history ? (
+          <History onBack={reset} />
         ) : jobId ? (
           <JobScreen id={jobId} onReset={reset} />
         ) : (

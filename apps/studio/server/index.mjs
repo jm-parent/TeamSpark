@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
@@ -20,7 +21,9 @@ import { listModels } from './models.mjs';
 import { readQuota } from './quota.mjs';
 import { adviseUser, cleanContext } from './sparky.mjs';
 import { DEFAULT_TIER, ESTIMATE } from './pricing.mjs';
-import { createJob, getJob, hasActiveJob, jobDir, newJobDir, publicView } from './runner.mjs';
+import { createJob, getJob, hasActiveJob, jobDir, newJobDir, publicView, adopt, forget, setArchiver } from './runner.mjs';
+import { blobContainerStore, createHistory, fsStore } from './history.mjs';
+import { aggregate, createStats, toCsv } from './stats.mjs';
 import { mountTourRoutes } from './tour-routes.mjs';
 import { TOUR_STEPS, prepareTourAnalysis } from './tour-analysis.mjs';
 import { TourSessionError, createTourStore } from './tours.mjs';
@@ -81,6 +84,68 @@ const adminAction = (fn) => async (c) => {
 app.get('/api/admin/foundry-users', adminOnly, adminAction(() => allowlist.list()));
 app.post('/api/admin/foundry-users', adminOnly, adminBody, adminAction(async (c) => allowlist.add((await c.req.json().catch(() => ({}))).login)));
 app.delete('/api/admin/foundry-users/:login', adminOnly, adminAction((c) => allowlist.remove(c.req.param('login'))));
+
+// Historique des sessions (7 jours) et statistiques : blob Azure en production, disque en développement (non persistant sans STUDIO_HISTORY_URL).
+const archiveStore = process.env.STUDIO_HISTORY_URL
+  ? blobContainerStore(process.env.STUDIO_HISTORY_URL, azureCredential())
+  : fsStore(process.env.STUDIO_HISTORY_DIR ?? join(tmpdir(), 'teamspark-history'));
+const history = createHistory(archiveStore, { jobDir });
+const stats = createStats(archiveStore);
+setArchiver(async (job) => {
+  const zip = `${jobDir(job.id)}/result.zip`;
+  const done = await Promise.allSettled([history.save(job), stats.record(job, { zipBytes: existsSync(zip) ? statSync(zip).size : null })]);
+  const failed = done.find((r) => r.status === 'rejected');
+  if (failed) throw failed.reason;
+});
+const purgeArchives = () => Promise.all([history.purge(), stats.purge()]).catch((e) => console.error("Purge de l'historique impossible :", e.message));
+purgeArchives();
+setInterval(purgeArchives, 3600_000).unref();
+
+const guarded = (what, fn) => async (c) => {
+  try {
+    return await fn(c);
+  } catch {
+    return c.json({ error: `${what} indisponible, réessayez.` }, 502);
+  }
+};
+const SESSION_ID = /^[\w-]{1,64}$/;
+app.get('/api/history', guarded('Historique', async (c) => c.json(await history.list(c.get('user').id))));
+app.delete('/api/history/:id', guarded('Historique', async (c) => {
+  const user = c.get('user');
+  const id = c.req.param('id');
+  if (!SESSION_ID.test(id)) return c.json({ error: 'Introuvable.' }, 404);
+  await history.remove(id, user.id);
+  forget(id, user.id); // la copie restaurée sur disque disparaît aussi
+  return c.json({ ok: true });
+}));
+
+// Une session archivée se rouvre comme un job en mémoire : on la restaure à la demande, puis les routes /api/jobs/:id/* s'appliquent telles quelles.
+app.use('/api/jobs/:id/*', async (c, next) => {
+  const id = c.req.param('id');
+  const user = c.get('user');
+  if (!getJob(id, user.id)) {
+    try {
+      const job = await history.restore(id, user.id);
+      if (job) adopt(job);
+    } catch (e) {
+      console.error('Restauration de la session impossible :', e.message);
+    }
+  }
+  await next();
+});
+
+const statsDays = (c) => Math.min(365, Math.max(1, Math.round(Number(c.req.query('days'))) || 30));
+app.get('/api/admin/stats', adminOnly, guarded('Statistiques', async (c) => {
+  const days = statsDays(c);
+  const records = await stats.list({ days });
+  return c.json({ days, total: records.length, estimate: ESTIMATE, ...aggregate(records, { kind: c.req.query('kind') === 'analyze' ? 'analyze' : 'video' }) });
+}));
+app.get('/api/admin/stats.csv', adminOnly, guarded('Statistiques', async (c) =>
+  c.body(toCsv(await stats.list({ days: statsDays(c) })), 200, {
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': 'attachment; filename="teamspark-stats.csv"',
+  }),
+));
 app.post('/api/engine', bodyLimit({ maxSize: 200, onError: (c) => c.json({ error: 'Requête trop volumineuse.' }, 413) }), async (c) => {
   const { engine } = await c.req.json().catch(() => ({}));
   if (engine === 'foundry' && !c.get('foundryAvailable')) return c.json({ error: "Le modèle de l'équipe n'est pas disponible pour ce compte." }, 403);

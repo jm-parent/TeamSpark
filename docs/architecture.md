@@ -121,6 +121,31 @@ sequenceDiagram
   CI-->>U: portail à jour
 ```
 
+## Historique des sessions et statistiques
+
+Chaque job terminé (réussi, partiel, en erreur, analyse) est archivé par un hook du runner (`setArchiver`) dans un stockage Blob Azure (identité managée, rôle « Storage Blob Data Contributor ») ; en développement, repli sur un dossier disque.
+
+```
+sessions/{compte}/{job}/meta.json         brief, étapes (durée, logs, tokens par étape), usage, résultat, entrées
+sessions/{compte}/{job}/result.zip        archive livrée ; les fichiers du récap sont restaurés depuis elle
+sessions/{compte}/{job}/files/…           captures et logo d'entrée
+stats/{job}.json                          enregistrement anonyme pour l'administrateur (un an)
+```
+
+- **Réouverture** : quand `/api/jobs/:id/*` ne trouve pas le job en mémoire, un middleware le restaure depuis l'archive (`adopt`). Récap, zip et « Modifier et relancer » fonctionnent alors sans code dédié. Les analyses sont listées mais ne se rouvrent pas.
+- **Rétention** : sessions 7 jours (purge applicative horaire + règle de cycle de vie sur le préfixe `sessions/`), statistiques un an. Supprimer une session depuis l'historique n'efface pas ses statistiques.
+- **Statistiques** (`#/admin/stats`, administrateurs) : durées totales et par étape, tokens par étape, coût estimé, poids du zip et de la vidéo, groupés par durée demandée, modèle, logo, nombre de captures, contexte du dépôt, médias, langue et moteur ; export CSV. Aucun texte saisi ni identifiant de compte n'est conservé. Le champ « Tokens / 20 s » se compare à `ESTIMATE.tokensPer20s` (`server/pricing.mjs`).
+
+Mise en place côté Azure (déjà faite sur `teamsparkstudio` : container `studio-history`, règle `sessions-7j`, variable `STUDIO_HISTORY_URL` sur la Container App ; l'identité managée avait déjà le rôle sur le compte). Pour un autre environnement :
+
+```bash
+az storage container-rm create --storage-account <compte> -g <groupe> -n studio-history --public-access off
+az role assignment create --assignee <identité-managée> --role "Storage Blob Data Contributor" --scope <id-du-compte>
+# suppression à 7 jours, limitée aux sessions (les statistiques restent)
+az storage account management-policy create --account-name <compte> --policy '{"rules":[{"name":"sessions-7j","enabled":true,"type":"Lifecycle","definition":{"filters":{"blobTypes":["blockBlob"],"prefixMatch":["studio-history/sessions/"]},"actions":{"baseBlob":{"delete":{"daysAfterModificationGreaterThan":7}}}}}]}'
+# puis, sur la Container App : STUDIO_HISTORY_URL=https://<compte>.blob.core.windows.net/studio-history
+```
+
 ## Points d'attention
 
 - La page Studio ne parle à l'extension que par `postMessage` sur la même origine ; l'extension envoie ensuite la visite directement à l'API (hors cookie), avec un jeton à usage unique valable une heure.

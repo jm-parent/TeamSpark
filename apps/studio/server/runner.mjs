@@ -73,6 +73,7 @@ export const summarizeUsage = (events) => {
 };
 
 const jobs = new Map();
+let archiver = () => {};
 const queue = [];
 let running = 0;
 
@@ -81,6 +82,20 @@ export const denied = (engine, failure) => {
   if (engine === 'foundry') return /401|403|PermissionDenied|AuthenticationFailed|credential/i.test(failure) ? FOUNDRY_DENIED : undefined;
   if (!/401|Bad credentials|No GitHub OAuth token/i.test(failure)) return undefined;
   return process.env.FOUNDRY_ENDPOINT ? ACCESS_DENIED_HINT : ACCESS_DENIED;
+};
+
+// Historique : appelé quand un job est terminé (réussi ou en erreur), sans bloquer ni faire échouer le runner.
+export const setArchiver = (fn) => void (archiver = fn);
+const archive = (job) => Promise.resolve().then(() => archiver(job)).catch((e) => console.error('Archivage de la session impossible :', e.message));
+
+// Job restauré depuis l'historique : lecture seule, nettoyé du disque par le TTL habituel.
+export const adopt = (job) => void jobs.set(job.id, job);
+export const forget = (id, owner) => {
+  const job = getJob(id, owner);
+  if (job && (job.status === 'queued' || job.status === 'running')) return false;
+  jobs.delete(id);
+  rmSync(jobDir(id), { recursive: true, force: true });
+  return true;
 };
 
 export const jobDir = (id) => join(JOBS_ROOT, id);
@@ -158,9 +173,20 @@ export const getJob = (id, owner) => {
 export const hasActiveJob = (owner) =>
   [...jobs.values()].some((j) => j.owner === owner && (j.status === 'queued' || j.status === 'running'));
 
-export const publicView = ({ id, status, steps, log, error, result, analysis, brief, usage }) => ({
+// Fin de job : durée totale, fin de l'étape en cours, coût en tokens de chaque étape (les événements d'usage portent l'étape active).
+const finish = (job) => {
+  job.endedAt = Date.now();
+  job.durationMs = job.endedAt - (job.startedAt ?? job.createdAt);
+  for (const s of job.steps) {
+    if (s.startedAt && !s.endedAt) s.endedAt = job.endedAt;
+    s.usage = summarizeUsage(job.usageEvents.filter((e) => e.step === s.id));
+  }
+};
+
+export const publicView = ({ id, status, steps, log, error, result, analysis, brief, usage, durationMs }) => ({
   id,
   status,
+  durationMs,
   steps,
   log: log.slice(-50),
   error,
@@ -187,6 +213,7 @@ function pump() {
 function run(job) {
   running++;
   job.status = 'running';
+  job.startedAt = Date.now();
   setStep(job, job.steps[0].id);
   publish(job, { type: 'status', status: 'running' });
   if (!job.prepare) return start(job);
@@ -202,6 +229,9 @@ function run(job) {
       job.error = e.message;
       if (e.detail) job.log.push(e.detail);
       delete job.token;
+      finish(job);
+      delete job.usageEvents;
+      archive(job);
       publish(job, { type: 'end', job: publicView(job) });
       pump();
     },
@@ -239,7 +269,7 @@ function start(job) {
       step.log.push(text);
       if (step.log.length > STEP_LOG_MAX) step.log.shift();
       publish(job, { type: 'log', step: step.id, text });
-    } else if (ev.type === 'usage' && ev.data && typeof ev.data === 'object') job.usageEvents.push(ev.data);
+    } else if (ev.type === 'usage' && ev.data && typeof ev.data === 'object') job.usageEvents.push({ ...ev.data, step: job.steps[Math.max(job.stepIdx, 0)].id });
     else if (ev.type === 'error') failure = ev.message;
   });
 
@@ -248,7 +278,6 @@ function start(job) {
     running--;
     killTree(child, false); // ne laisse pas de rendu ou de Chrome orphelin derrière un worker terminé
     job.usage = summarizeUsage(job.usageEvents);
-    delete job.usageEvents;
     try {
       if (code !== 0 && !failure) failure = `Le processus de génération s'est arrêté (code ${code}).`;
       if (failure) throw new Error(denied(job.engine, failure) ?? failure);
@@ -267,6 +296,9 @@ function start(job) {
       if (failed) (failed.state = 'error'), (failed.endedAt = Date.now());
       if (job.kind !== 'analyze' && !denied(job.engine, failure ?? '')) salvage(job, warnings);
     }
+    finish(job);
+    delete job.usageEvents;
+    archive(job);
     publish(job, { type: 'end', job: publicView(job) });
     pump();
   });

@@ -155,6 +155,10 @@ export default function AccountMenu({ account, onLogout, onSparky, onEngine }: {
               <Icon><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></Icon>
               Personnaliser Sparky
             </button>
+            <a href="#/history" onClick={() => setOpen(false)}>
+              <Icon><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Icon>
+              Historique des sessions
+            </a>
             {account.foundry && (
               <button type="button" onClick={run(onEngine)}>
                 <Icon><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M9 9h6v6H9z" /></Icon>
@@ -166,6 +170,12 @@ export default function AccountMenu({ account, onLogout, onSparky, onEngine }: {
               <a href="#/admin" onClick={() => setOpen(false)}>
                 <Icon><path d="M12 3 4 6v6c0 4.5 3.2 8 8 9 4.8-1 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></Icon>
                 Administration &amp; Équipe
+              </a>
+            )}
+            {account.admin && (
+              <a href="#/admin/stats" onClick={() => setOpen(false)}>
+                <Icon><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></Icon>
+                Statistiques de génération
               </a>
             )}
           </nav>
