@@ -2990,9 +2990,9 @@ a.app-card {
 }
 .ach-toast {
   position: fixed;
-  top: 1rem;
+  top: 5.5rem;
   right: 1rem;
-  z-index: 60;
+  z-index: 40;
   display: flex;
   align-items: center;
   gap: 0.75rem;
