@@ -48,7 +48,7 @@ export default function Achievements({ open, onClose }: { open: boolean; onClose
   return (
     <dialog {...modal} className="sparky-dialog ach-dialog" aria-labelledby="ach-title">
       <h2 id="ach-title">Succès</h2>
-      <p className="note">{count} sur {ACHIEVEMENTS.length} débloqués</p>
+      <p className="ach-count">{count} sur {ACHIEVEMENTS.length} débloqués</p>
       <ul className="ach-grid">
         {ACHIEVEMENTS.map((a) => {
           const got = a.id in unlocked;
@@ -58,7 +58,7 @@ export default function Achievements({ open, onClose }: { open: boolean; onClose
               <span className="ach-icon" aria-hidden="true">{hidden ? '?' : a.icon}</span>
               <div>
                 <b>{hidden ? '???' : a.title}</b>
-                <small>{hidden ? 'Secret : à vous de le découvrir.' : a.hint}</small>
+                <small>{hidden ? 'Secret : à découvrir.' : a.hint}</small>
                 {got && a.reward && <small className="ach-reward">{rewardLabel(a)}</small>}
               </div>
               {got && a.reward && (

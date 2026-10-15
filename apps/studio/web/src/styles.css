@@ -2935,29 +2935,48 @@ a.app-card {
   justify-content: flex-end;
 }
 .ach-dialog {
-  width: min(520px, calc(100vw - 2rem));
+  width: min(760px, calc(100vw - 2rem));
+  padding: 1rem;
 }
 .ach-dialog[open] {
+  gap: 0.6rem;
   max-height: calc(100vh - 2rem);
   overflow: auto;
 }
+.ach-count {
+  margin: -0.3rem 0 0;
+  font-size: 13px;
+  opacity: 0.75;
+}
 .ach-grid {
   display: grid;
-  gap: 0.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+@media (max-width: 640px) {
+  .ach-grid {
+    grid-template-columns: 1fr;
+  }
 }
 .ach {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.6rem 0.75rem;
+  gap: 0.6rem;
+  padding: 0.4rem 0.6rem;
+  font-size: 13px;
+  line-height: 1.3;
   background: var(--raised);
   border: 1px solid var(--line);
   border-radius: 10px;
   opacity: 0.6;
+}
+.ach .btn {
+  padding: 0.3rem 0.6rem;
+  font-size: 12px;
 }
 .ach.got {
   opacity: 1;
@@ -2978,9 +2997,9 @@ a.app-card {
 .ach-icon {
   display: grid;
   place-items: center;
-  width: 2.4rem;
-  height: 2.4rem;
-  font-size: 1.4rem;
+  width: 2.1rem;
+  height: 2.1rem;
+  font-size: 1.2rem;
   background: var(--canvas);
   border-radius: 8px;
 }
