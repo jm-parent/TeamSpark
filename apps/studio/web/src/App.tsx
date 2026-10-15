@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import AccountMenu from './AccountMenu';
+import Achievements, { AchievementToast } from './Achievements';
+import { startAchievements, watchIdle } from './achievementsStore';
 import Brand from './Brand';
 import Admin from './Admin';
 import AdminStats from './AdminStats';
@@ -32,7 +34,14 @@ export default function App() {
   const [stats, setStats] = useState(statsFromHash());
   const [history, setHistory] = useState(historyFromHash());
   const [resumeId, setResumeId] = useState(resumeFromHash());
-  const [dialog, setDialog] = useState<'sparky' | 'engine'>();
+  const [dialog, setDialog] = useState<'sparky' | 'engine' | 'achievements'>();
+  const login = typeof auth === 'object' ? auth.login : undefined;
+
+  useEffect(() => {
+    if (!login) return;
+    void startAchievements(login);
+    return watchIdle();
+  }, [login]);
 
   useEffect(() => {
     fetch('/api/me')
@@ -64,9 +73,11 @@ export default function App() {
     <div className="app">
       <header className="bar">
         <Brand />
-        <AccountMenu account={auth} onLogout={logout} onSparky={() => setDialog('sparky')} onEngine={() => setDialog('engine')} />
+        <AccountMenu account={auth} onLogout={logout} onSparky={() => setDialog('sparky')} onAchievements={() => setDialog('achievements')} onEngine={() => setDialog('engine')} />
       </header>
       <SparkySettings open={dialog === 'sparky'} onClose={() => setDialog(undefined)} />
+      <Achievements open={dialog === 'achievements'} onClose={() => setDialog(undefined)} />
+      <AchievementToast />
       {auth.foundry && <Settings engine={auth.engine ?? 'copilot'} open={dialog === 'engine'} onClose={() => setDialog(undefined)} />}
       <main className="app-main">
         {home ? (

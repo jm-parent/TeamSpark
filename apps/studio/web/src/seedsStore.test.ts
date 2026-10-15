@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { poke, sanitizeSeeds, seedTarget, seedTotal, stepSeed, type Body } from './seedsStore.ts';
+import { poke, sanitizeSeeds, seedTarget, seedTotal, stepSeed, suckSeed, type Body } from './seedsStore.ts';
 
 const body = (p: Partial<Body> = {}): Body => ({ id: 1, x: 100, y: 0, vx: 0, vy: 0, rot: 0, rest: false, ...p });
 
@@ -40,6 +40,16 @@ test('une graine au repos ne bouge pas', () => {
   const b = body({ rest: true });
   stepSeed(b, 1 / 60, 1000);
   assert.deepEqual(b, body({ rest: true }));
+});
+
+test('l’aspirateur emporte une graine au repos hors de l’écran, du côté aspiré', () => {
+  for (const dir of [-1, 1] as const) {
+    const b = body({ x: 500, rest: true });
+    let gone = false;
+    for (let i = 0; i < 600 && !gone; i++) gone = suckSeed(b, 1 / 60, dir, 1000);
+    assert.ok(gone && !b.rest);
+    assert.ok(dir > 0 ? b.x > 1000 : b.x < 0);
+  }
 });
 
 test('un clic fait sauter la graine touchée et bouscule ses voisines proches seulement', () => {

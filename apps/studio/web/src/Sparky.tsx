@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import SparkyArt from './SparkyArt';
+import { unlock } from './achievementsStore';
 import SparkySeeds from './SparkySeeds';
-import { fetchSeedQuota, getSeedBody, markEating, nearestSeeds, removeSeeds, useSeeds, watchSeedQuota } from './seedsStore';
+import { fetchSeedQuota, getSeedBody, markEating, nearestSeeds, removeSeeds, useSeeds, vacuumSeeds, watchSeedQuota } from './seedsStore';
 import { BUBBLE_MS, findTarget, getSparkyContext, pickGear, pickMood, sparkyDismiss, sparkyFeed, sparkyReact, sparkySay, sparkyExplain, sparkyTyping, useSparky, useSparkyBusy, visibleTargets, watchSparkyActivity, type Bubble, type Gear } from './sparkyStore';
 
 const GROUND = 6;
@@ -72,7 +73,7 @@ export default function Sparky() {
   const idle = mood === 'idle' && !menu;
 
   // Graines (œuf de Pâques) : le quota est relu au démarrage, à la fin de chaque activité de Sparky, puis chaque minute.
-  const { owed } = useSeeds();
+  const { owed, ids: seedIds, vacuum } = useSeeds();
   const eatingSeeds = useRef(false);
   const working = !!busy;
   useEffect(() => {
@@ -244,6 +245,7 @@ export default function Sparky() {
       if (!r.ok || !body.text) throw new Error();
       const el = body.target && targets.includes(body.target) ? findTarget(body.target) : undefined;
       sparkySay(body.text, 'advice');
+      unlock('advice');
       if (el) void showTarget(el);
     } catch {
       sparkyReact('confused');
@@ -253,7 +255,7 @@ export default function Sparky() {
     }
   }
 
-  const feed = () => (setMenu(false), sparkyFeed());
+  const feed = () => (setMenu(false), sparkyFeed(), unlock('feed'));
 
   if (!prefs.visible) return null;
 
@@ -283,6 +285,9 @@ export default function Sparky() {
           <div className="sparky-menu" role="menu" aria-label="Sparky">
             <button type="button" role="menuitem" onClick={feed}>Nourrir Sparky</button>
             <button type="button" role="menuitem" onClick={advise}>Que dois-je faire ?</button>
+            {seedIds.length > 0 && !vacuum && (
+              <button type="button" role="menuitem" onClick={() => (setMenu(false), vacuumSeeds())}>Passer l’aspirateur</button>
+            )}
           </div>
         )}
         <button

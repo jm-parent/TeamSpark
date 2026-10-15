@@ -52,11 +52,26 @@ const HAT_MAPS: Record<string, { x: number; y: number; map: string[]; pal: Pal }
     map: ['..yy..', '..pp..', '.pbbp.', '.pppp.', 'pbbbbp', 'pppppp'],
     pal: { y: '#ffd23f', p: '#ff5db1', b: '#4cc9f0' },
   },
+  hardhat: { x: 8, y: 4, map: ['...yy...', '.yyyyyy.', 'yyhyyyyy'], pal: { y: '#ffc928', h: '#fff0a0' } },
+  beret: { x: 8, y: 4, map: ['....s...', '.bbbbbb.', 'bbbbbbbb'], pal: { b: '#3a5bd9', s: '#1d2d73' } },
+  mortar: { x: 8, y: 3, map: ['...hh...', '.hhhhhh.', 'kkkkkkky', '..kkkk.y'], pal: { k: '#2d3a5a', h: '#6a7fbd', y: '#ffd23f' } },
+  explorer: { x: 7, y: 4, map: ['..tttttt..', '.bbbbbbbb.', 'nnnnnnnnnn'], pal: { t: '#c9a36a', b: '#7a4a1e', n: '#a67c45' } },
+  miner: { x: 8, y: 3, map: ['...yy...', '..oooo..', '.oooooo.', 'oooooooo'], pal: { o: '#ff8a1f', y: '#fff3a0' } },
+  dollar: {
+    x: 7,
+    y: 0,
+    map: ['.ggggggg.', '.ggyyygg.', '.ggygggg.', '.ggyyygg.', '.ggggygg.', '.ggyyygg.', 'ddddddddd'],
+    pal: { g: '#2f9e44', d: '#1f6f30', y: '#ffe066' },
+  },
 };
 
-const GLASSES_MAPS: Record<string, { y: number; maps: string[][]; xs: number[]; pal: Pal }> = {
+// `over` : dessinées par-dessus les yeux (bandeau, cache-œil) au lieu de derrière.
+const GLASSES_MAPS: Record<string, { y: number; maps: string[][]; xs: number[]; pal: Pal; over?: boolean }> = {
   round: { y: 8, xs: [8, 12], maps: [['ffff', 'f..f', 'f..f', 'ffff'], ['ffff', 'f..f', 'f..f', 'ffff']], pal: { f: '#ffffff' } },
   sun: { y: 9, xs: [9], maps: [['dddddd', 'dd..dd']], pal: { d: INK } },
+  star: { y: 8, xs: [7, 12], maps: [['..y..', 'yyyyy', '.yyy.', '.y.y.'], ['..y..', 'yyyyy', '.yyy.', '.y.y.']], pal: { y: '#ffd23f' } },
+  sleep: { y: 9, xs: [7], maps: [['.mmmmmmmm.', 'mllmmmmllm', '.mmmmmmmm.']], pal: { m: '#3b2f7a', l: '#c3b5ff' }, over: true },
+  pirate: { y: 8, xs: [8], maps: [['ssssssss', '.ppp....', '.ppp....']], pal: { s: '#3a2a1a', p: '#15151c' }, over: true },
 };
 
 const INK_PAL: Pal = { i: INK };
@@ -104,7 +119,7 @@ export default function SparkyArt({ prefs, pose = 'idle', gear, flip, size = 4 }
         <Sprite className="sp-arm sp-arm-l" x={2} y={6} pal={{ l: 'var(--sp-light)' }} map={ARM_L} />
         <Sprite className="sp-arm sp-arm-r" x={17} y={6} pal={{ l: 'var(--sp-light)' }} map={ARM_R} />
         <g className="sp-face">
-          {glasses && glasses.xs.map((x, i) => <Sprite key={x} x={x} y={glasses.y} pal={glasses.pal} map={glasses.maps[i]} />)}
+          {glasses && !glasses.over && glasses.xs.map((x, i) => <Sprite key={x} x={x} y={glasses.y} pal={glasses.pal} map={glasses.maps[i]} />)}
           <g className="sp-eyes">
             <rect x={10} y={9} width={1} height={2} fill={INK} />
             <rect x={13} y={9} width={1} height={2} fill={INK} />
@@ -131,6 +146,7 @@ export default function SparkyArt({ prefs, pose = 'idle', gear, flip, size = 4 }
           <Sprite className="sp-brows sp-brows-flat" x={13} y={8} pal={INK_PAL} map={['ii']} />
           <rect className="sp-tear sp-tear-a" x={9} y={11} width={1} height={2} fill={TEAR} />
           <rect className="sp-tear sp-tear-b" x={14} y={11} width={1} height={2} fill={TEAR} />
+          {glasses?.over && glasses.xs.map((x, i) => <Sprite key={x} x={x} y={glasses.y} pal={glasses.pal} map={glasses.maps[i]} />)}
         </g>
         <rect className="sp-seam" x={11} y={8} width={2} height={5} fill={INK} />
         {hat && <Sprite x={hat.x} y={hat.y} pal={hat.pal} map={hat.map} />}

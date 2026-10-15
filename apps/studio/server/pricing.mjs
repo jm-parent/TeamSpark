@@ -40,6 +40,7 @@ export const TIERS = [
   { id: 'claude-sonnet-5.5', name: 'Moyennement coûteux', skill: 'brag' },
   { id: 'claude-opus-5.5', name: 'Très coûteux', skill: 'brag-slim' },
 ];
+export const TOP_TIER = TIERS.at(-1).id;
 export const DEFAULT_TIER = 'claude-sonnet-5.5';
 export const tierFor = (model) => TIERS.find((t) => t.id === model);
 

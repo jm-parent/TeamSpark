@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import ThemePicker from './Theme';
+import { ACHIEVEMENTS, unlock, useAchievements } from './achievementsStore';
 import { dropSeeds } from './seedsStore';
 import { getSparkySnap, sparkyReact } from './sparkyStore';
 
@@ -85,6 +86,7 @@ function QuotaGauge({ engine, retry, status, quota }: { engine: Account['engine'
     taps.current = [...taps.current.filter((t) => now - t < SEED_TAPS_MS), now];
     if (taps.current.length < SEED_TAPS) return;
     taps.current = [];
+    unlock('gauge');
     const r = e.currentTarget.querySelector('.account-gauge')?.getBoundingClientRect();
     if (r) dropSeeds(pct, { x: e.clientX, y: r.bottom });
   };
@@ -108,11 +110,12 @@ function QuotaGauge({ engine, retry, status, quota }: { engine: Account['engine'
   );
 }
 
-export default function AccountMenu({ account, onLogout, onSparky, onEngine }: { account: Account; onLogout: () => void; onSparky: () => void; onEngine: () => void }) {
+export default function AccountMenu({ account, onLogout, onSparky, onAchievements, onEngine }: { account: Account; onLogout: () => void; onSparky: () => void; onAchievements: () => void; onEngine: () => void }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const quota = useQuota(open);
+  const unlockedCount = Object.keys(useAchievements().unlocked).length;
 
   useEffect(() => {
     if (!open) return;
@@ -175,6 +178,11 @@ export default function AccountMenu({ account, onLogout, onSparky, onEngine }: {
             <button type="button" onClick={run(onSparky)}>
               <Icon><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></Icon>
               Personnaliser Sparky
+            </button>
+            <button type="button" onClick={run(onAchievements)}>
+              <Icon><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 13v4M8 20h8M10 17h4" /></Icon>
+              Succès
+              <small>{unlockedCount}/{ACHIEVEMENTS.length}</small>
             </button>
             <a href="#/history" onClick={() => setOpen(false)}>
               <Icon><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Icon>

@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { SEED_W, getSeedBodies, getSeedBody, onSeedsWake, pokeSeed, saveSeeds, stepSeed, useSeeds, type Body } from './seedsStore';
+import { SEED_W, getSeedBodies, getSeedBody, getVacuum, onSeedsWake, pokeSeed, removeSeeds, saveSeeds, stepSeed, suckSeed, useSeeds, type Body } from './seedsStore';
 
 const place = (el: HTMLElement, b: Body) => (el.style.transform = `translate(${b.x}px, ${-b.y}px) rotate(${b.rot}deg)`);
 
 export default function SparkySeeds() {
-  const { ids, eating } = useSeeds();
+  const { ids, eating, vacuum } = useSeeds();
   const els = useRef(new Map<number, HTMLElement>());
   const raf = useRef(0);
 
@@ -15,14 +15,21 @@ export default function SparkySeeds() {
       const dt = last ? (now - last) / 1000 : 1 / 60;
       last = now;
       const max = Math.max(0, innerWidth - SEED_W);
+      const vacuum = getVacuum();
+      const out: number[] = [];
       let moving = false;
       for (const b of getSeedBodies()) {
-        if (b.rest) continue;
-        stepSeed(b, dt, max);
-        moving = moving || !b.rest;
+        if (vacuum) {
+          if (suckSeed(b, dt, vacuum, innerWidth)) out.push(b.id);
+          moving = true;
+        } else if (!b.rest) {
+          stepSeed(b, dt, max);
+          moving = moving || !b.rest;
+        }
         const el = els.current.get(b.id);
         if (el) place(el, b);
       }
+      if (out.length) removeSeeds(out);
       if (moving) raf.current = requestAnimationFrame(tick);
       else (raf.current = 0), (last = 0), saveSeeds();
     };
@@ -55,6 +62,11 @@ export default function SparkySeeds() {
   const eaten = new Set(eating);
   return (
     <>
+      {vacuum !== 0 && (
+        <span className={`vacuum-nozzle ${vacuum > 0 ? 'right' : 'left'}`} aria-hidden="true">
+          <i />
+        </span>
+      )}
       {ids.map((id) => (
         <span
           key={id}

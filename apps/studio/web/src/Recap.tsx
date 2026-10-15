@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Confetti from './Confetti';
+import { unlock } from './achievementsStore';
 import Journal from './Journal';
 import Ticker from './Ticker';
 import type { FileInfo, JobView } from './types';
@@ -15,7 +16,7 @@ export default function Recap({ job, onReset }: { job: JobView; onReset: () => v
   const images = r.files.filter((f) => f.kind === 'image');
   const row = (f: FileInfo | { name: string; size: number }, name = f.name) => (
     <li key={name}>
-      <a href={`${url(name)}?download=1`}>{f.name}</a> <span>{size(f.size)}</span>
+      <a href={`${url(name)}?download=1`} onClick={() => unlock('download')}>{f.name}</a> <span>{size(f.size)}</span>
     </li>
   );
 
@@ -36,7 +37,7 @@ export default function Recap({ job, onReset }: { job: JobView; onReset: () => v
           Le dossier <code>{r.slug}/</code> du zip se copie tel quel dans <code>projects/</code> de TeamSpark. Les bonus sont dans <code>extras/</code>.
           {r.omitted.length > 0 && <> Champs omis faute d'information : {r.omitted.join(', ')}.</>}
         </p>
-        <a className="btn" href={`/api/jobs/${job.id}/zip`}>Télécharger le .zip</a>
+        <a className="btn" href={`/api/jobs/${job.id}/zip`} onClick={() => unlock('download')}>Télécharger le .zip</a>
       </div>
 
       {job.usage && (

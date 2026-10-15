@@ -23,6 +23,7 @@ import { adviseUser, cleanContext } from './sparky.mjs';
 import { DEFAULT_TIER, ESTIMATE } from './pricing.mjs';
 import { createJob, getJob, hasActiveJob, hasJob, activeJobs, jobDir, newJobDir, publicView, adopt, forget, setArchiver } from './runner.mjs';
 import { blobContainerStore, createHistory, fsStore } from './history.mjs';
+import { CLIENT_IDS, FLOWS, createAchievements, idsForJob } from './achievements.mjs';
 import { DraftError, createDrafts } from './drafts.mjs';
 import { aggregate, createStats, toCsv } from './stats.mjs';
 import { mountTourRoutes } from './tour-routes.mjs';
@@ -93,11 +94,12 @@ const archiveStore = process.env.STUDIO_HISTORY_URL
 const history = createHistory(archiveStore, { jobDir });
 const draftStore = createDrafts(archiveStore);
 const stats = createStats(archiveStore);
+const achievements = createAchievements(archiveStore);
 setArchiver(async (job) => {
   const zip = `${jobDir(job.id)}/result.zip`;
   // Une fois la session archivée, le brouillon dont elle est issue (même identifiant) n'a plus lieu d'être.
   const archived = history.save(job).then(() => job.kind !== 'analyze' && draftStore.remove(job.owner, job.id));
-  const done = await Promise.allSettled([archived, stats.record(job, { zipBytes: existsSync(zip) ? statSync(zip).size : null })]);
+  const done = await Promise.allSettled([achievements.unlock(job.owner, idsForJob(job)), archived, stats.record(job, { zipBytes: existsSync(zip) ? statSync(zip).size : null })]);
   const failed = done.find((r) => r.status === 'rejected');
   if (failed) throw failed.reason;
 });
@@ -131,6 +133,14 @@ app.delete('/api/history/:id', guarded('Historique', async (c) => {
   await Promise.all([history.remove(id, user.id), draftStore.remove(user.id, id)]);
   forget(id, user.id); // la copie restaurée sur disque disparaît aussi
   return c.json({ ok: true });
+}));
+
+// Succès : ceux d'une génération sont gagnés côté serveur (archiver) ; le navigateur ne peut déclarer que ceux de CLIENT_IDS.
+app.get('/api/achievements', guarded('Succès', async (c) => c.json({ unlocked: await achievements.get(c.get('user').id) })));
+app.post('/api/achievements/:id', guarded('Succès', async (c) => {
+  const id = c.req.param('id');
+  if (!CLIENT_IDS.includes(id)) return c.json({ error: 'Succès inconnu.' }, 400);
+  return c.json({ fresh: (await achievements.unlock(c.get('user').id, [id])).length > 0 });
 }));
 
 // Brouillons : enregistrés au fil de la saisie par le formulaire (état, puis captures et logo), repris depuis l'historique.
@@ -408,7 +418,7 @@ app.post(
       rmSync(jobDir(id), { recursive: true, force: true });
       throw e;
     }
-    createJob({ id, owner: user.id, token: user.token, brief: parsed.brief, input: { shots: saved.shots, logo: saved.logo, repoContext: parsed.repoContext } });
+    createJob({ id, owner: user.id, token: user.token, brief: parsed.brief, flow: FLOWS.includes(form.flow) ? form.flow : undefined, input: { shots: saved.shots, logo: saved.logo, repoContext: parsed.repoContext } });
     return c.json({ id }, 201);
   },
 );

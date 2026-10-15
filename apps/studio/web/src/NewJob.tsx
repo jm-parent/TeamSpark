@@ -15,6 +15,7 @@ import { StepBox } from './StepBox';
 import { CostEstimate, MIN_DURATION, ModelPicker, modelId, useModels } from './ModelPicker';
 import RepoStep from './RepoStep';
 import { useSparkyBusy, useSparkyStep, type Activity } from './sparkyStore';
+import { unlock } from './achievementsStore';
 import Stepper, { type StepDef } from './Stepper';
 import TourStep from './TourStep';
 import TourReview from './TourReviewStep';
@@ -169,6 +170,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
       hydrate(d);
       setSessionId(id);
       if (resumeId && d.kind) {
+        unlock('resume');
         const last = stepsFor(d.kind).reduce((n, s, i) => (d.reached.includes(s.id) ? i : n), 0);
         location.replace(hashFor(d.kind, last));
       }
@@ -371,6 +373,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
       applyShots([mkShot(file, example.caption)]);
       const tone = 'tone' in example ? example.tone : '';
       update({ logoMode: 'ai', duration: example.duration, toneChoice: tone ? 'custom' : '', customTone: tone });
+      unlock('example');
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -421,6 +424,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
       if (!r.ok) throw new Error(body.error ?? 'Amélioration impossible, réessayez.');
       setBeforeImprove(draft.focus);
       update({ focus: body.focus });
+      unlock('improve');
     } catch (err) {
       setImproveError((err as Error).message);
     } finally {
@@ -445,6 +449,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
     data.set('tone', draft.toneChoice === 'custom' ? draft.customTone : draft.toneChoice);
     data.set('focus', draft.focus);
     data.set('model', modelId(info, draft.model));
+    data.set('flow', kind);
     data.set('repoContext', kind === 'general' ? '' : draft.repoContext);
     if (sessionId) data.set('sessionId', sessionId);
     for (const s of shots) {

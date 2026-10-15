@@ -8,24 +8,39 @@ export const COLORS = [
   { id: 'violet', label: 'Violet', body: '#9b7bff', dark: '#6a4ad1', light: '#cbbcff' },
   { id: 'jaune', label: 'Jaune', body: '#ffd23f', dark: '#c9a012', light: '#ffeb99' },
 ] as const;
+// `lock` : succès à débloquer pour pouvoir porter l'accessoire (voir achievementsStore).
+export type Accessory = { id: string; label: string; lock?: string };
 export const HATS = [
   { id: 'none', label: 'Aucun' },
   { id: 'cap', label: 'Casquette' },
   { id: 'wizard', label: 'Magicien' },
   { id: 'crown', label: 'Couronne' },
   { id: 'party', label: 'Chapeau de fête' },
-] as const;
+  { id: 'hardhat', label: 'Casque de chantier', lock: 'hat-tech' },
+  { id: 'beret', label: 'Béret', lock: 'hat-general' },
+  { id: 'mortar', label: 'Mortier de diplômé', lock: 'hat-deck' },
+  { id: 'explorer', label: 'Chapeau d’explorateur', lock: 'hat-tour' },
+  { id: 'miner', label: 'Casque de mineur', lock: 'hat-folder' },
+  { id: 'dollar', label: 'Haut-de-forme dollar', lock: 'hat-dollar' },
+] as const satisfies readonly Accessory[];
 export const GLASSES = [
   { id: 'none', label: 'Aucune' },
   { id: 'round', label: 'Rondes' },
   { id: 'sun', label: 'Soleil' },
-] as const;
+  { id: 'star', label: 'Étoiles', lock: 'glasses-star' },
+  { id: 'sleep', label: 'Bandeau de sommeil', lock: 'glasses-sleep' },
+  { id: 'pirate', label: 'Cache-œil de pirate', lock: 'glasses-pirate' },
+] as const satisfies readonly Accessory[];
 
 export type Prefs = { color: string; hat: string; glasses: string; visible: boolean };
 export const DEFAULT_PREFS: Prefs = { color: 'bleu', hat: 'none', glasses: 'none', visible: true };
 export const PREFS_KEY = 'studio-sparky';
 
-const oneOf = (list: readonly { id: string }[], v: unknown, fallback: string) => (list.some((x) => x.id === v) ? (v as string) : fallback);
+// Succès débloqués ; tant qu'ils ne sont pas connus, aucun accessoire n'est retiré.
+let unlockedIds: ReadonlySet<string> | undefined;
+export const isLocked = (a: Accessory) => !!a.lock && !!unlockedIds && !unlockedIds.has(a.lock);
+
+const oneOf = (list: readonly Accessory[], v: unknown, fallback: string) => (list.some((x) => x.id === v && !isLocked(x)) ? (v as string) : fallback);
 
 // Toute valeur inconnue ou corrompue retombe sur le défaut.
 export function sanitizePrefs(raw: unknown): Prefs {
@@ -159,6 +174,13 @@ const subscribe = (l: () => void) => (listeners.add(l), () => void listeners.del
 const getSnap = () => (init(), snap);
 export const useSparky = () => useSyncExternalStore(subscribe, getSnap);
 export const getSparkySnap = getSnap;
+
+// Appelé quand la liste des succès est connue ou change : retire de Sparky ce qui est encore verrouillé (sans toucher au stockage).
+export function setUnlocked(ids: ReadonlySet<string>) {
+  unlockedIds = ids;
+  init();
+  set({ prefs: sanitizePrefs(snap.prefs) });
+}
 
 export function setPrefs(patch: Partial<Prefs>) {
   const prefs = sanitizePrefs({ ...snap.prefs, ...patch });

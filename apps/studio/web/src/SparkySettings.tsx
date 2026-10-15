@@ -1,13 +1,14 @@
 import SparkyArt from './SparkyArt';
 import useModal from './useModal';
-import { COLORS, DEFAULT_PREFS, GLASSES, HATS, setPrefs, useSparky } from './sparkyStore';
+import { unlock } from './achievementsStore';
+import { COLORS, DEFAULT_PREFS, GLASSES, HATS, isLocked, setPrefs as savePrefs, useSparky, type Accessory, type Prefs } from './sparkyStore';
 
-type AccessoryOption = { id: string; label: string };
+const setPrefs = (patch: Partial<Prefs>) => (savePrefs(patch), unlock('stylist'));
 
 export function AccessoryPicker({ legend, name, items, value, icons, onChange }: {
   legend: string;
   name: string;
-  items: readonly AccessoryOption[];
+  items: readonly Accessory[];
   value: string;
   icons: Readonly<Record<string, string>>;
   onChange: (id: string) => void;
@@ -16,13 +17,16 @@ export function AccessoryPicker({ legend, name, items, value, icons, onChange }:
     <fieldset className="sparky-accessory-picker">
       <legend>{legend}</legend>
       <div className="sparky-accessory-options">
-        {items.map((item) => (
-          <label key={item.id} className="sp-option">
-            <input type="radio" name={name} value={item.id} checked={value === item.id} onChange={() => onChange(item.id)} />
-            <span className="sp-option-icon" aria-hidden="true">{icons[item.id]}</span>
-            <span className="sp-option-label">{item.label}</span>
-          </label>
-        ))}
+        {items.map((item) => {
+          const locked = isLocked(item);
+          return (
+            <label key={item.id} className={`sp-option${locked ? ' locked' : ''}`} title={locked ? 'Secret : à débloquer avec un succès' : undefined}>
+              <input type="radio" name={name} value={item.id} checked={value === item.id} disabled={locked} onChange={() => onChange(item.id)} />
+              <span className="sp-option-icon" aria-hidden="true">{locked ? '?' : icons[item.id]}</span>
+              <span className="sp-option-label">{locked ? '???' : item.label}</span>
+            </label>
+          );
+        })}
       </div>
     </fieldset>
   );
@@ -34,11 +38,20 @@ const HAT_ICONS: Record<(typeof HATS)[number]['id'], string> = {
   wizard: '🧙',
   crown: '👑',
   party: '🎉',
+  hardhat: '⛑️',
+  beret: '🎨',
+  mortar: '🎓',
+  explorer: '🧭',
+  miner: '⛏️',
+  dollar: '💲',
 };
 const GLASSES_ICONS: Record<(typeof GLASSES)[number]['id'], string> = {
   none: '⊘',
   round: '👓',
   sun: '🕶️',
+  star: '🤩',
+  sleep: '😴',
+  pirate: '🏴‍☠️',
 };
 
 export default function SparkySettings({ open, onClose }: { open: boolean; onClose: () => void }) {

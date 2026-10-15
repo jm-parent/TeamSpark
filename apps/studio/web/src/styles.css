@@ -2551,6 +2551,55 @@ a.app-card {
     scale: 0.2;
   }
 }
+.vacuum-nozzle {
+  position: fixed;
+  bottom: 6px;
+  width: 54px;
+  height: 34px;
+  background: linear-gradient(#8b95a8, #5d6679);
+  border: 2px solid #3d4455;
+  z-index: 49;
+  pointer-events: none;
+  animation: vacuum-in 0.25s ease-out;
+}
+.vacuum-nozzle.right {
+  right: 0;
+  border-right: 0;
+  border-radius: 18px 0 0 6px;
+}
+.vacuum-nozzle.left {
+  left: 0;
+  border-left: 0;
+  border-radius: 0 18px 6px 0;
+}
+.vacuum-nozzle i {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  width: 12px;
+  background: repeating-linear-gradient(0deg, #1b2030 0 3px, #2a3042 3px 6px);
+  border-radius: 6px;
+  animation: vacuum-hum 0.12s linear infinite alternate;
+}
+.vacuum-nozzle.right i {
+  left: 8px;
+}
+.vacuum-nozzle.left i {
+  right: 8px;
+}
+@keyframes vacuum-in {
+  from {
+    transform: translateX(var(--from, 100%));
+  }
+}
+.vacuum-nozzle.left {
+  --from: -100%;
+}
+@keyframes vacuum-hum {
+  to {
+    translate: 0 1px;
+  }
+}
 .sparky {
   position: fixed;
   z-index: 50;
@@ -2867,6 +2916,13 @@ a.app-card {
   font-size: 1.35rem;
   line-height: 1;
 }
+.sp-option.locked {
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+.sp-option.locked input {
+  cursor: not-allowed;
+}
 .sp-option-label {
   max-width: 100%;
   line-height: 1.2;
@@ -2875,6 +2931,93 @@ a.app-card {
   display: flex;
   gap: 0.75rem;
   justify-content: flex-end;
+}
+.ach-dialog {
+  width: min(520px, calc(100vw - 2rem));
+}
+.ach-dialog[open] {
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+}
+.ach-grid {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ach {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  opacity: 0.6;
+}
+.ach.got {
+  opacity: 1;
+  border-color: var(--accent);
+}
+.ach div {
+  display: grid;
+  gap: 0.15rem;
+}
+.ach small {
+  color: var(--muted, inherit);
+  opacity: 0.85;
+}
+.ach .ach-reward {
+  color: var(--accent);
+  opacity: 1;
+}
+.ach-icon {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  font-size: 1.4rem;
+  background: var(--canvas);
+  border-radius: 8px;
+}
+.ach:not(.got) .ach-icon {
+  filter: grayscale(1);
+  font-weight: 700;
+}
+.ach-toast {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: min(420px, calc(100vw - 2rem));
+  padding: 0.7rem 0.9rem;
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+  animation: ach-in 0.3s ease-out;
+}
+.ach-toast div {
+  display: grid;
+  gap: 0.15rem;
+}
+.ach-close {
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+@keyframes ach-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
 }
 
 /* Pixel-art : poses */

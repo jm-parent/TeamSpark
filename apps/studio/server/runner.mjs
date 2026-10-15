@@ -140,7 +140,7 @@ const killTree = (child, force = true) => {
   if (force) setTimeout(() => send('SIGKILL'), 10_000).unref();
 };
 
-export function createJob({ id, owner, token, brief, kind = 'video', input, steps, prepare }) {
+export function createJob({ id, owner, token, brief, kind = 'video', flow, input, steps, prepare }) {
   const job = {
     id,
     owner,
@@ -149,6 +149,7 @@ export function createJob({ id, owner, token, brief, kind = 'video', input, step
     brief,
     input,
     kind,
+    flow,
     prepare,
     status: 'queued',
     steps: (steps ?? (kind === 'analyze' ? [{ id: 'analyse', label: 'Analyse du code' }] : stepsFor(brief.logoMode))).map((s) => ({ ...s, state: 'todo', log: [] })),

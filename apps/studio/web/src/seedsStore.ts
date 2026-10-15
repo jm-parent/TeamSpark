@@ -48,6 +48,20 @@ export function stepSeed(b: Body, dtRaw: number, max: number) {
   b.rest = b.y === 0 && b.vy === 0 && b.vx === 0;
 }
 
+// Aspirateur : la graine est tirée vers `dir` (-1 gauche, 1 droite), sans mur ; elle saute un peu en glissant. Renvoie vrai une fois sortie de l'écran.
+const SUCTION = 2600; // px/s²
+export function suckSeed(b: Body, dtRaw: number, dir: -1 | 1, width: number) {
+  const dt = Math.min(dtRaw, 1 / 30);
+  b.rest = false;
+  b.vx += dir * SUCTION * dt;
+  b.vy -= GRAVITY * dt;
+  b.y += b.vy * dt;
+  b.x += b.vx * dt;
+  b.rot += b.vx * dt * 3;
+  if (b.y <= 0) (b.y = 0), (b.vy = 90 + ((b.id * 31) % 5) * 40);
+  return b.x < -SEED_W * 2 || b.x > width + SEED_W;
+}
+
 // Un clic fait sauter la graine touchée (à l'opposé du pointeur) et bouscule ses voisines.
 export function poke(bodies: Body[], hitId: number, px: number, rand = Math.random) {
   const hit = bodies.find((b) => b.id === hitId);
@@ -75,8 +89,8 @@ export function sanitizeSeeds(raw: unknown): Stored {
   return seeds.length && total && remAtDrop ? { total, remAtDrop, seeds } : { total: 0, remAtDrop: 0, seeds: [] };
 }
 
-type Snap = { ids: number[]; owed: number; eating: number[] };
-let snap: Snap = { ids: [], owed: 0, eating: [] };
+type Snap = { ids: number[]; owed: number; eating: number[]; vacuum: -1 | 0 | 1 };
+let snap: Snap = { ids: [], owed: 0, eating: [], vacuum: 0 };
 let total = 0;
 let remAtDrop = 0;
 let nextId = 1;
@@ -148,8 +162,20 @@ export function dropSeeds(pctUsed: number, origin: { x: number; y: number }, flo
   }
   total = n;
   remAtDrop = n;
-  set({ ids, owed: 0, eating: [] });
+  set({ ids, owed: 0, eating: [], vacuum: 0 });
   saveSeeds();
+  wake();
+}
+
+// Sens de l'aspiration : le bord le plus proche de l'ensemble des graines.
+export const getVacuum = () => (init(), snap.vacuum);
+export function vacuumSeeds() {
+  init();
+  if (!snap.ids.length || snap.vacuum) return;
+  const xs = getSeedBodies().map((b) => b.x);
+  const dir = xs.reduce((a, b) => a + b, 0) / xs.length < maxX() / 2 ? -1 : 1;
+  if (reduced()) return removeSeeds(snap.ids);
+  set({ vacuum: dir });
   wake();
 }
 
@@ -199,6 +225,7 @@ export const markEating = (ids: number[]) => set({ eating: [...snap.eating, ...i
 export function removeSeeds(ids: number[]) {
   const gone = new Set(ids);
   ids.forEach((id) => bodies.delete(id));
-  set({ ids: snap.ids.filter((id) => !gone.has(id)), eating: snap.eating.filter((id) => !gone.has(id)), owed: Math.max(0, snap.owed - ids.length) });
+  const left = snap.ids.filter((id) => !gone.has(id));
+  set({ ids: left, eating: snap.eating.filter((id) => !gone.has(id)), owed: Math.max(0, snap.owed - ids.length), vacuum: left.length ? snap.vacuum : 0 });
   saveSeeds();
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { unlock } from './achievementsStore';
 
 const TEAMSPARK_URL = 'https://gentle-dune-0c9b64b03.2.azurestaticapps.net/';
 
@@ -71,6 +72,7 @@ export default function Home() {
               className="kind-card app-card"
               href={a.href}
               {...(a.external && { target: '_blank', rel: 'noopener noreferrer' })}
+              onClick={a.external ? () => unlock('glasses-star') : undefined}
               onPointerMove={(e) => {
                 const r = e.currentTarget.getBoundingClientRect();
                 e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`);

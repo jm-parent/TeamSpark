@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { unlock } from './achievementsStore';
 
 const THEMES = [
   { id: 'ambre', label: 'Ambre', color: '#f59e0b' },
@@ -24,6 +25,7 @@ export default function ThemePicker() {
     document.documentElement.dataset.theme = id;
     localStorage.setItem(KEY, id);
     setTheme(id);
+    unlock('theme');
   };
 
   return (

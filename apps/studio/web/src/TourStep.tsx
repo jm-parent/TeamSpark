@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Draft } from './draft';
 import Err from './Err';
+import { unlock } from './achievementsStore';
 import Journal from './Journal';
 import type { Activity } from './sparkyStore';
 import { analyzeTour, createTour, discardTour, fetchTourMarkdown, fetchTourShot, waitForTour, type TourSession, type TourView } from './tourApi';
@@ -189,7 +190,7 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots,
             : 'Extension TeamSpark introuvable : installez-la, puis rechargez cette page.'}
       </p>
       <div className="hint">
-        <a className="btn ghost with-icon" href="/api/extension.zip" download>
+        <a className="btn ghost with-icon" href="/api/extension.zip" download onClick={() => unlock('extension')}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" />
           </svg>
