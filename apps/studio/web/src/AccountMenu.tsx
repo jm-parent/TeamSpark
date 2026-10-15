@@ -110,7 +110,7 @@ function QuotaGauge({ engine, retry, status, quota }: { engine: Account['engine'
   );
 }
 
-export default function AccountMenu({ account, onLogout, onSparky, onAchievements, onEngine }: { account: Account; onLogout: () => void; onSparky: () => void; onAchievements: () => void; onEngine: () => void }) {
+export default function AccountMenu({ account, onLogout, onSparky, onAchievements, onFeedback, onEngine }: { account: Account; onLogout: () => void; onSparky: () => void; onAchievements: () => void; onFeedback: () => void; onEngine: () => void }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -188,6 +188,10 @@ export default function AccountMenu({ account, onLogout, onSparky, onAchievement
               <Icon><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Icon>
               Historique des sessions
             </a>
+            <button type="button" onClick={run(onFeedback)}>
+              <Icon><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /><path d="M12 8v4M12 16h.01" /></Icon>
+              Signaler un problème
+            </button>
             {account.foundry && (
               <button type="button" onClick={run(onEngine)}>
                 <Icon><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M9 9h6v6H9z" /></Icon>
@@ -205,6 +209,12 @@ export default function AccountMenu({ account, onLogout, onSparky, onAchievement
               <a href="#/admin/stats" onClick={() => setOpen(false)}>
                 <Icon><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></Icon>
                 Statistiques de génération
+              </a>
+            )}
+            {account.admin && (
+              <a href="#/admin/feedback" onClick={() => setOpen(false)}>
+                <Icon><path d="M4 5h16v11H8l-4 4z" /></Icon>
+                Signalements
               </a>
             )}
           </nav>

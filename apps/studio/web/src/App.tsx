@@ -5,6 +5,8 @@ import { startAchievements, watchIdle } from './achievementsStore';
 import Brand from './Brand';
 import Admin from './Admin';
 import AdminStats from './AdminStats';
+import AdminFeedback from './AdminFeedback';
+import Feedback from './Feedback';
 import History from './History';
 import Home from './Home';
 import { clearDraft } from './draft';
@@ -22,6 +24,7 @@ const idFromHash = () => location.hash.match(/^#\/job\/([\w-]+)$/)?.[1];
 const editFromHash = () => location.hash.match(/^#\/edit\/([\w-]+)$/)?.[1];
 const adminFromHash = () => location.hash === '#/admin';
 const statsFromHash = () => location.hash === '#/admin/stats';
+const feedbackFromHash = () => location.hash === '#/admin/feedback';
 const historyFromHash = () => location.hash === '#/history';
 const resumeFromHash = () => location.hash.match(/^#\/resume\/([\w-]+)$/)?.[1];
 
@@ -32,9 +35,10 @@ export default function App() {
   const [editId, setEditId] = useState(editFromHash());
   const [admin, setAdmin] = useState(adminFromHash());
   const [stats, setStats] = useState(statsFromHash());
+  const [feedbackPage, setFeedbackPage] = useState(feedbackFromHash());
   const [history, setHistory] = useState(historyFromHash());
   const [resumeId, setResumeId] = useState(resumeFromHash());
-  const [dialog, setDialog] = useState<'sparky' | 'engine' | 'achievements'>();
+  const [dialog, setDialog] = useState<'sparky' | 'engine' | 'achievements' | 'feedback'>();
   const login = typeof auth === 'object' ? auth.login : undefined;
 
   useEffect(() => {
@@ -48,7 +52,7 @@ export default function App() {
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((u: Exclude<Auth, 'loading' | 'out'>) => setAuth(u))
       .catch(() => setAuth('out'));
-    const onHash = () => (setHome(homeFromHash()), setJobId(idFromHash()), setEditId(editFromHash()), setAdmin(adminFromHash()), setStats(statsFromHash()), setHistory(historyFromHash()), setResumeId(resumeFromHash()));
+    const onHash = () => (setHome(homeFromHash()), setJobId(idFromHash()), setEditId(editFromHash()), setAdmin(adminFromHash()), setStats(statsFromHash()), setFeedbackPage(feedbackFromHash()), setHistory(historyFromHash()), setResumeId(resumeFromHash()));
     addEventListener('hashchange', onHash);
     return () => removeEventListener('hashchange', onHash);
   }, []);
@@ -73,15 +77,18 @@ export default function App() {
     <div className="app">
       <header className="bar">
         <Brand />
-        <AccountMenu account={auth} onLogout={logout} onSparky={() => setDialog('sparky')} onAchievements={() => setDialog('achievements')} onEngine={() => setDialog('engine')} />
+        <AccountMenu account={auth} onLogout={logout} onSparky={() => setDialog('sparky')}         onAchievements={() => setDialog('achievements')} onFeedback={() => setDialog('feedback')} onEngine={() => setDialog('engine')} />
       </header>
       <SparkySettings open={dialog === 'sparky'} onClose={() => setDialog(undefined)} />
       <Achievements open={dialog === 'achievements'} onClose={() => setDialog(undefined)} />
+              <Feedback open={dialog === 'feedback'} onClose={() => setDialog(undefined)} />
       <AchievementToast />
       {auth.foundry && <Settings engine={auth.engine ?? 'copilot'} open={dialog === 'engine'} onClose={() => setDialog(undefined)} />}
       <main className="app-main">
         {home ? (
           <Home />
+        ) : feedbackPage && auth.admin ? (
+          <AdminFeedback onBack={() => (location.hash = '#/admin')} />
         ) : stats && auth.admin ? (
           <AdminStats onBack={() => (location.hash = '#/admin')} />
         ) : admin && auth.admin ? (
@@ -95,7 +102,7 @@ export default function App() {
         )}
       </main>
       <div className="version">v{__APP_VERSION__}</div>
-      <Sparky />
+      <Sparky onFeedback={() => setDialog('feedback')} />
     </div>
   );
 }

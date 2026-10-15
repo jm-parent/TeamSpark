@@ -28,7 +28,7 @@ const wait = (ms: number, signal?: AbortSignal) =>
     signal?.addEventListener('abort', () => (clearTimeout(t), done()), { once: true });
   });
 
-export default function Sparky() {
+export default function Sparky({ onFeedback }: { onFeedback: () => void }) {
   const { prefs, bubble, busy, thinking, typing, eating, hungry, emotion, effort, sleeping, startled } = useSparky();
   const [view, setViewState] = useState(HOME);
   const [menu, setMenu] = useState(false);
@@ -285,6 +285,7 @@ export default function Sparky() {
           <div className="sparky-menu" role="menu" aria-label="Sparky">
             <button type="button" role="menuitem" onClick={feed}>Nourrir Sparky</button>
             <button type="button" role="menuitem" onClick={advise}>Que dois-je faire ?</button>
+            <button type="button" role="menuitem" onClick={() => (setMenu(false), onFeedback())}>Signaler un problème</button>
             {seedIds.length > 0 && !vacuum && (
               <button type="button" role="menuitem" onClick={() => (setMenu(false), vacuumSeeds())}>Passer l’aspirateur</button>
             )}

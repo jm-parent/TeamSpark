@@ -133,7 +133,10 @@ sessions/{compte}/{job}/result.zip        archive livrée ; les fichiers du réc
 sessions/{compte}/{job}/files/…           captures et logo d'entrée
 stats/{job}.json                          enregistrement anonyme pour l'administrateur (un an)
 achievements/{compte}.json                succès débloqués du compte { id: date }, sans expiration
+feedback/{horodatage}-{id}.json           signalement d'un utilisateur, supprimé par l'administrateur une fois traité
 ```
+
+- **Signalements** (`server/feedback.mjs`) : « Signaler un problème » dans le menu de Sparky et dans le menu du compte ouvre un dialogue (type + texte). Le navigateur joint la page, l'étape, la version, l'identifiant de génération et le dernier message d'erreur, jamais le contenu du formulaire. `POST /api/feedback` limite à 5 envois par compte et par 10 minutes ; les administrateurs les lisent et les suppriment sur `#/admin/feedback`.
 
 - **Succès** (`server/achievements.mjs`) : certains débloquent un chapeau ou des lunettes de Sparky (verrouillés tant que le succès manque, `lock` dans `sparkyStore.ts`). Ceux d'une génération vidéo réussie (parcours terminé, palier « Très coûteux », vidéo sans média) sont gagnés côté serveur par l'archiver (`idsForJob`, d'après le champ `flow` de `POST /api/jobs`) ; les autres sont déclarés par le navigateur (`POST /api/achievements/:id`, liste blanche `CLIENT_IDS`). Le catalogue d'affichage est `achievementsStore.ts`, dont un test vérifie l'alignement avec le serveur. Aucune règle de cycle de vie Azure ne doit viser `achievements/`.
 - **Une session suit tout le parcours** : le formulaire s'enregistre côté serveur au fil de la saisie (`PUT /api/drafts/:id`, captures et logo envoyés une fois), puis la génération reprend le même identifiant (`sessionId` de `POST /api/jobs`), puis l'archive remplace le brouillon. `GET /api/history` fusionne brouillons, générations en cours (`activeJobs`) et archives, un identifiant n'apparaissant qu'une fois. Depuis l'historique : « Reprendre » (`#/resume/:id`, rouvre le formulaire à l'étape atteinte, sur n'importe quel navigateur), « Rejoindre » (suivi d'une génération en cours) ou « Ouvrir » (récap).

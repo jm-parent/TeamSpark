@@ -24,6 +24,7 @@ import { DEFAULT_TIER, ESTIMATE } from './pricing.mjs';
 import { createJob, getJob, hasActiveJob, hasJob, activeJobs, jobDir, newJobDir, publicView, adopt, forget, setArchiver } from './runner.mjs';
 import { blobContainerStore, createHistory, fsStore } from './history.mjs';
 import { CLIENT_IDS, FLOWS, createAchievements, idsForJob } from './achievements.mjs';
+import { FeedbackError, createFeedback } from './feedback.mjs';
 import { DraftError, createDrafts } from './drafts.mjs';
 import { aggregate, createStats, toCsv } from './stats.mjs';
 import { mountTourRoutes } from './tour-routes.mjs';
@@ -141,6 +142,25 @@ app.post('/api/achievements/:id', guarded('Succès', async (c) => {
   const id = c.req.param('id');
   if (!CLIENT_IDS.includes(id)) return c.json({ error: 'Succès inconnu.' }, 400);
   return c.json({ fresh: (await achievements.unlock(c.get('user').id, [id])).length > 0 });
+}));
+
+// Signalements : envoyés par les utilisateurs (menu de Sparky), lus et supprimés par les administrateurs.
+const feedback = createFeedback(archiveStore);
+app.post('/api/feedback', bodyLimit({ maxSize: 8_000, onError: (c) => c.json({ error: 'Message trop volumineux.' }, 413) }), async (c) => {
+  const user = c.get('user');
+  try {
+    await feedback.add(user.id, user.login, await c.req.json().catch(() => ({})));
+    return c.json({ ok: true }, 201);
+  } catch (e) {
+    if (e instanceof FeedbackError) return c.json({ error: e.message }, e.status);
+    return c.json({ error: 'Envoi impossible, réessayez.' }, 502);
+  }
+});
+app.get('/api/admin/feedback', adminOnly, guarded('Signalements', async (c) => c.json(await feedback.list())));
+app.delete('/api/admin/feedback/:id', adminOnly, guarded('Signalements', async (c) => {
+  if (!SESSION_ID.test(c.req.param('id'))) return c.json({ error: 'Introuvable.' }, 404);
+  await feedback.remove(c.req.param('id'));
+  return c.json({ ok: true });
 }));
 
 // Brouillons : enregistrés au fil de la saisie par le formulaire (état, puis captures et logo), repris depuis l'historique.

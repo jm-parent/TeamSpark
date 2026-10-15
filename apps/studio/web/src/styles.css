@@ -4184,6 +4184,83 @@ a.app-card {
 .stats-scroll {
   overflow-x: auto;
 }
+.feedback-dialog form {
+  display: grid;
+  gap: 0.9rem;
+}
+.feedback-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.feedback-types legend {
+  margin-bottom: 0.3rem;
+  padding: 0;
+  font-size: 13px;
+}
+.feedback-text {
+  display: grid;
+  gap: 0.4rem;
+  font-size: 13px;
+}
+.feedback-text textarea {
+  padding: 0.6rem 0.75rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line-hi);
+  border-radius: 10px;
+  resize: vertical;
+}
+.feedback-text textarea:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+.feedback-badge {
+  display: inline-block;
+  margin-right: 0.4rem;
+  padding: 0.1rem 0.55rem;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+}
+.feedback-item.bug .feedback-badge {
+  color: var(--danger);
+}
+.feedback-body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.feedback-ctx {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.feedback-ctx li {
+  padding: 0.2rem 0.55rem;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.feedback-ctx .err {
+  color: var(--danger);
+}
+.feedback-ctx .ua {
+  opacity: 0.7;
+}
 .stats-table {
   width: 100%;
   border-collapse: collapse;
