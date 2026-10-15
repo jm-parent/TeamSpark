@@ -3231,6 +3231,18 @@ pre {
   color: var(--warn);
   border-color: currentColor;
 }
+.badge.info {
+  color: var(--accent-text);
+  border-color: currentColor;
+}
+.draft-status {
+  margin: 0.2rem 0 0;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.draft-status.error {
+  color: var(--danger);
+}
 .badge.ko {
   color: var(--danger);
   border-color: currentColor;

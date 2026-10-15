@@ -21,8 +21,9 @@ import { listModels } from './models.mjs';
 import { readQuota } from './quota.mjs';
 import { adviseUser, cleanContext } from './sparky.mjs';
 import { DEFAULT_TIER, ESTIMATE } from './pricing.mjs';
-import { createJob, getJob, hasActiveJob, jobDir, newJobDir, publicView, adopt, forget, setArchiver } from './runner.mjs';
+import { createJob, getJob, hasActiveJob, hasJob, activeJobs, jobDir, newJobDir, publicView, adopt, forget, setArchiver } from './runner.mjs';
 import { blobContainerStore, createHistory, fsStore } from './history.mjs';
+import { DraftError, createDrafts } from './drafts.mjs';
 import { aggregate, createStats, toCsv } from './stats.mjs';
 import { mountTourRoutes } from './tour-routes.mjs';
 import { TOUR_STEPS, prepareTourAnalysis } from './tour-analysis.mjs';
@@ -90,32 +91,81 @@ const archiveStore = process.env.STUDIO_HISTORY_URL
   ? blobContainerStore(process.env.STUDIO_HISTORY_URL, azureCredential())
   : fsStore(process.env.STUDIO_HISTORY_DIR ?? join(tmpdir(), 'teamspark-history'));
 const history = createHistory(archiveStore, { jobDir });
+const draftStore = createDrafts(archiveStore);
 const stats = createStats(archiveStore);
 setArchiver(async (job) => {
   const zip = `${jobDir(job.id)}/result.zip`;
-  const done = await Promise.allSettled([history.save(job), stats.record(job, { zipBytes: existsSync(zip) ? statSync(zip).size : null })]);
+  // Une fois la session archivée, le brouillon dont elle est issue (même identifiant) n'a plus lieu d'être.
+  const archived = history.save(job).then(() => job.kind !== 'analyze' && draftStore.remove(job.owner, job.id));
+  const done = await Promise.allSettled([archived, stats.record(job, { zipBytes: existsSync(zip) ? statSync(zip).size : null })]);
   const failed = done.find((r) => r.status === 'rejected');
   if (failed) throw failed.reason;
 });
-const purgeArchives = () => Promise.all([history.purge(), stats.purge()]).catch((e) => console.error("Purge de l'historique impossible :", e.message));
+const purgeArchives = () => Promise.all([history.purge(), draftStore.purge(), stats.purge()]).catch((e) => console.error("Purge de l'historique impossible :", e.message));
 purgeArchives();
 setInterval(purgeArchives, 3600_000).unref();
 
 const guarded = (what, fn) => async (c) => {
   try {
     return await fn(c);
-  } catch {
+  } catch (e) {
+    if (e instanceof DraftError) return c.json({ error: e.message }, e.status);
     return c.json({ error: `${what} indisponible, réessayez.` }, 502);
   }
 };
 const SESSION_ID = /^[\w-]{1,64}$/;
-app.get('/api/history', guarded('Historique', async (c) => c.json(await history.list(c.get('user').id))));
+
+// Une session = brouillon, génération en cours ou archive ; un même identifiant n'apparaît qu'une fois (la génération prime sur le brouillon dont elle est issue).
+app.get('/api/history', guarded('Historique', async (c) => {
+  const owner = c.get('user').id;
+  const [finished, drafts] = await Promise.all([history.list(owner), draftStore.list(owner)]);
+  const live = activeJobs(owner);
+  const seen = new Set([...live, ...finished].map((s) => s.id));
+  const all = [...live, ...finished.map((s) => ({ ...s, updatedAt: s.createdAt })), ...drafts.filter((d) => !seen.has(d.id))];
+  return c.json(all.sort((a, b) => b.updatedAt - a.updatedAt));
+}));
 app.delete('/api/history/:id', guarded('Historique', async (c) => {
   const user = c.get('user');
   const id = c.req.param('id');
   if (!SESSION_ID.test(id)) return c.json({ error: 'Introuvable.' }, 404);
-  await history.remove(id, user.id);
+  await Promise.all([history.remove(id, user.id), draftStore.remove(user.id, id)]);
   forget(id, user.id); // la copie restaurée sur disque disparaît aussi
+  return c.json({ ok: true });
+}));
+
+// Brouillons : enregistrés au fil de la saisie par le formulaire (état, puis captures et logo), repris depuis l'historique.
+const draftId = (c) => {
+  const id = c.req.param('id');
+  return SESSION_ID.test(id) ? id : undefined;
+};
+const notFound = (c) => c.json({ error: 'Introuvable.' }, 404);
+app.put('/api/drafts/:id', bodyLimit({ maxSize: 700_000, onError: (c) => c.json({ error: 'Brouillon trop volumineux.' }, 413) }), guarded('Enregistrement du brouillon', async (c) => {
+  const id = draftId(c);
+  if (!id) return notFound(c);
+  const body = await c.req.json().catch(() => ({}));
+  return c.json(await draftStore.save(c.get('user').id, id, body));
+}));
+app.get('/api/drafts/:id', guarded('Brouillon', async (c) => {
+  const id = draftId(c);
+  const found = id && (await draftStore.get(c.get('user').id, id));
+  return found ? c.json(found) : notFound(c);
+}));
+app.put('/api/drafts/:id/files/:name', bodyLimit({ maxSize: LIMITS.screenBytes + 100_000, onError: (c) => c.json({ error: 'Fichier trop volumineux.' }, 413) }), guarded('Enregistrement du brouillon', async (c) => {
+  const id = draftId(c);
+  if (!id) return notFound(c);
+  await draftStore.putFile(c.get('user').id, id, c.req.param('name'), Buffer.from(await c.req.arrayBuffer()));
+  return c.json({ ok: true });
+}));
+app.get('/api/drafts/:id/files/:name', guarded('Brouillon', async (c) => {
+  const id = draftId(c);
+  const file = id && (await draftStore.getFile(c.get('user').id, id, c.req.param('name')));
+  if (!file) return notFound(c);
+  return c.body(file.buf, 200, { 'Content-Type': file.type, 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'" });
+}));
+app.delete('/api/drafts/:id/files/:name', guarded('Brouillon', async (c) => {
+  const id = draftId(c);
+  if (!id) return notFound(c);
+  await draftStore.removeFile(c.get('user').id, id, c.req.param('name'));
   return c.json({ ok: true });
 }));
 
@@ -348,7 +398,9 @@ app.post(
       return c.json({ error: e.message }, 400);
     }
 
-    const id = randomUUID();
+    // Le brouillon d'où vient la génération donne son identifiant : l'historique suit la même session du formulaire jusqu'à l'archive.
+    const sid = String(form.sessionId ?? '');
+    const id = SESSION_ID.test(sid) && sid.length >= 8 && !hasJob(sid) && !(await history.exists(sid, user.id)) ? sid : randomUUID();
     let saved;
     try {
       saved = writeWorkspace(newJobDir(id), parsed);

@@ -126,23 +126,27 @@ sequenceDiagram
 Chaque job terminé (réussi, partiel, en erreur, analyse) est archivé par un hook du runner (`setArchiver`) dans un stockage Blob Azure (identité managée, rôle « Storage Blob Data Contributor ») ; en développement, repli sur un dossier disque.
 
 ```
+drafts/{compte}/{id}/draft.json           brouillon en cours : état du formulaire, étape atteinte, analyse
+drafts/{compte}/{id}/files/…              captures et logo du brouillon
 sessions/{compte}/{job}/meta.json         brief, étapes (durée, logs, tokens par étape), usage, résultat, entrées
 sessions/{compte}/{job}/result.zip        archive livrée ; les fichiers du récap sont restaurés depuis elle
 sessions/{compte}/{job}/files/…           captures et logo d'entrée
 stats/{job}.json                          enregistrement anonyme pour l'administrateur (un an)
 ```
 
-- **Réouverture** : quand `/api/jobs/:id/*` ne trouve pas le job en mémoire, un middleware le restaure depuis l'archive (`adopt`). Récap, zip et « Modifier et relancer » fonctionnent alors sans code dédié. Les analyses sont listées mais ne se rouvrent pas.
-- **Rétention** : sessions 7 jours (purge applicative horaire + règle de cycle de vie sur le préfixe `sessions/`), statistiques un an. Supprimer une session depuis l'historique n'efface pas ses statistiques.
+- **Une session suit tout le parcours** : le formulaire s'enregistre côté serveur au fil de la saisie (`PUT /api/drafts/:id`, captures et logo envoyés une fois), puis la génération reprend le même identifiant (`sessionId` de `POST /api/jobs`), puis l'archive remplace le brouillon. `GET /api/history` fusionne brouillons, générations en cours (`activeJobs`) et archives, un identifiant n'apparaissant qu'une fois. Depuis l'historique : « Reprendre » (`#/resume/:id`, rouvre le formulaire à l'étape atteinte, sur n'importe quel navigateur), « Rejoindre » (suivi d'une génération en cours) ou « Ouvrir » (récap).
+- **Brouillons** : 20 par compte, supprimés 7 jours après la dernière modification et au plus 30 jours après leur création ; un parcours choisi mais encore vide n'est pas enregistré. Le navigateur ne garde que l'identifiant de la session en cours (`teamspark-session:{login}`). Les analyses de visite, de présentation ou de dossier qui tournaient au moment de la fermeture ne sont pas reprises : il suffit de les relancer.
+- **Réouverture d'une archive** : quand `/api/jobs/:id/*` ne trouve pas le job en mémoire, un middleware le restaure depuis l'archive (`adopt`). Récap, zip et « Modifier et relancer » fonctionnent alors sans code dédié. Les analyses sont listées mais ne se rouvrent pas.
+- **Rétention** : sessions 7 jours (purge applicative horaire + règle de cycle de vie sur `sessions/`), brouillons 7 jours d'inactivité (purge applicative, règle de secours à 31 jours sur `drafts/`), statistiques un an. Supprimer une session depuis l'historique n'efface pas ses statistiques.
 - **Statistiques** (`#/admin/stats`, administrateurs) : durées totales et par étape, tokens par étape, coût estimé, poids du zip et de la vidéo, groupés par durée demandée, modèle, logo, nombre de captures, contexte du dépôt, médias, langue et moteur ; export CSV. Aucun texte saisi ni identifiant de compte n'est conservé. Le champ « Tokens / 20 s » se compare à `ESTIMATE.tokensPer20s` (`server/pricing.mjs`).
 
-Mise en place côté Azure (déjà faite sur `teamsparkstudio` : container `studio-history`, règle `sessions-7j`, variable `STUDIO_HISTORY_URL` sur la Container App ; l'identité managée avait déjà le rôle sur le compte). Pour un autre environnement :
+Mise en place côté Azure (déjà faite sur `teamsparkstudio` : container `studio-history`, règles `sessions-7j` et `drafts-31j`, variable `STUDIO_HISTORY_URL` sur la Container App ; l'identité managée avait déjà le rôle sur le compte). Pour un autre environnement :
 
 ```bash
 az storage container-rm create --storage-account <compte> -g <groupe> -n studio-history --public-access off
 az role assignment create --assignee <identité-managée> --role "Storage Blob Data Contributor" --scope <id-du-compte>
 # suppression à 7 jours, limitée aux sessions (les statistiques restent)
-az storage account management-policy create --account-name <compte> --policy '{"rules":[{"name":"sessions-7j","enabled":true,"type":"Lifecycle","definition":{"filters":{"blobTypes":["blockBlob"],"prefixMatch":["studio-history/sessions/"]},"actions":{"baseBlob":{"delete":{"daysAfterModificationGreaterThan":7}}}}}]}'
+az storage account management-policy create --account-name <compte> --policy '{"rules":[{"name":"sessions-7j","enabled":true,"type":"Lifecycle","definition":{"filters":{"blobTypes":["blockBlob"],"prefixMatch":["studio-history/sessions/"]},"actions":{"baseBlob":{"delete":{"daysAfterModificationGreaterThan":7}}}}},{"name":"drafts-31j","enabled":true,"type":"Lifecycle","definition":{"filters":{"blobTypes":["blockBlob"],"prefixMatch":["studio-history/drafts/"]},"actions":{"baseBlob":{"delete":{"daysAfterCreationGreaterThan":31}}}}}]}'
 # puis, sur la Container App : STUDIO_HISTORY_URL=https://<compte>.blob.core.windows.net/studio-history
 ```
 

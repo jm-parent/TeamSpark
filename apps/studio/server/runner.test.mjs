@@ -44,6 +44,23 @@ test('createJob : un prepare qui échoue met le job en erreur sans lancer le wor
   assert.deepEqual(job.steps.map((s) => s.id), ['convert', 'analyse']);
 });
 
+test('activeJobs : une génération vidéo en cours est listée pour son propriétaire seulement', async () => {
+  const job = runner.createJob({
+    id: 'live-1',
+    owner: 'u1',
+    token: 'secret',
+    brief: { title: 'En cours', logoMode: 'none' },
+    prepare: () => new Promise((_, reject) => setTimeout(() => reject(new Error('stop')), 150)),
+  });
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(runner.activeJobs('u1').map((j) => [j.id, j.status, j.title]), [['live-1', 'running', 'En cours']]);
+  assert.deepEqual(runner.activeJobs('autre'), []);
+  assert.equal(runner.hasJob('live-1'), true);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(job.status, 'error');
+  assert.deepEqual(runner.activeJobs('u1'), []);
+});
+
 test('summarizeUsage aggregates tokens, Copilot AIUs, and API estimates by model', () => {
   assert.equal(typeof runner.summarizeUsage, 'function');
 

@@ -170,6 +170,23 @@ export const getJob = (id, owner) => {
   return job && job.owner === owner ? job : undefined;
 };
 
+export const hasJob = (id) => jobs.has(id);
+
+// Générations vidéo en cours d'un compte, pour les retrouver dans l'historique après avoir fermé l'onglet.
+export const activeJobs = (owner) =>
+  [...jobs.values()]
+    .filter((j) => j.owner === owner && j.kind !== 'analyze' && (j.status === 'queued' || j.status === 'running'))
+    .map((j) => ({
+      id: j.id,
+      kind: 'video',
+      status: j.status,
+      title: j.brief.title,
+      step: j.steps[Math.max(j.stepIdx, 0)]?.label,
+      createdAt: j.startedAt ?? j.createdAt,
+      updatedAt: Date.now(),
+      expiresAt: null,
+    }));
+
 export const hasActiveJob = (owner) =>
   [...jobs.values()].some((j) => j.owner === owner && (j.status === 'queued' || j.status === 'running'));
 

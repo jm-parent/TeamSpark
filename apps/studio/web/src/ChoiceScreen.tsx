@@ -70,13 +70,20 @@ const CARDS: { kind: Kind; logo: ReactNode; text: string; points: string[] }[] =
   },
 ];
 
-export default function ChoiceScreen({ onChoose, hasDraft }: { onChoose: (k: Kind) => void; hasDraft: boolean }) {
+export default function ChoiceScreen({ onChoose, onFresh, hasDraft }: { onChoose: (k: Kind) => void; onFresh: () => void; hasDraft: boolean }) {
   return (
     <div className="ts-form">
       <div>
         <h1>Quelle est votre initiative ?</h1>
         <p className="lead">
-          Choisissez le parcours adapté.{hasDraft && ' Les informations déjà saisies sont effacées si vous changez de parcours.'}
+          Choisissez le parcours adapté.
+          {hasDraft && (
+            <>
+              {' '}
+              Votre session en cours est enregistrée : choisir le même parcours la reprend, un autre parcours la laisse dans l’historique.{' '}
+              <button type="button" className="link" onClick={onFresh}>Repartir de zéro</button>
+            </>
+          )}
         </p>
       </div>
       <div className="kind-cards">

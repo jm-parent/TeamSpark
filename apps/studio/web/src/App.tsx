@@ -19,6 +19,7 @@ const editFromHash = () => location.hash.match(/^#\/edit\/([\w-]+)$/)?.[1];
 const adminFromHash = () => location.hash === '#/admin';
 const statsFromHash = () => location.hash === '#/admin/stats';
 const historyFromHash = () => location.hash === '#/history';
+const resumeFromHash = () => location.hash.match(/^#\/resume\/([\w-]+)$/)?.[1];
 
 export default function App() {
   const [auth, setAuth] = useState<Auth>('loading');
@@ -27,6 +28,7 @@ export default function App() {
   const [admin, setAdmin] = useState(adminFromHash());
   const [stats, setStats] = useState(statsFromHash());
   const [history, setHistory] = useState(historyFromHash());
+  const [resumeId, setResumeId] = useState(resumeFromHash());
   const [dialog, setDialog] = useState<'sparky' | 'engine'>();
 
   useEffect(() => {
@@ -34,7 +36,7 @@ export default function App() {
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((u: Exclude<Auth, 'loading' | 'out'>) => setAuth(u))
       .catch(() => setAuth('out'));
-    const onHash = () => (setJobId(idFromHash()), setEditId(editFromHash()), setAdmin(adminFromHash()), setStats(statsFromHash()), setHistory(historyFromHash()));
+    const onHash = () => (setJobId(idFromHash()), setEditId(editFromHash()), setAdmin(adminFromHash()), setStats(statsFromHash()), setHistory(historyFromHash()), setResumeId(resumeFromHash()));
     addEventListener('hashchange', onHash);
     return () => removeEventListener('hashchange', onHash);
   }, []);
@@ -73,7 +75,7 @@ export default function App() {
         ) : jobId ? (
           <JobScreen id={jobId} onReset={reset} />
         ) : (
-          <NewJob login={auth.login} editId={editId} onStarted={(id) => (location.hash = `#/job/${id}`)} />
+          <NewJob login={auth.login} editId={editId} resumeId={resumeId} onStarted={(id) => (location.hash = `#/job/${id}`)} />
         )}
       </main>
       <div className="version">v{__APP_VERSION__}</div>

@@ -1,28 +1,51 @@
 import { useEffect, useState } from 'react';
+import { FLOW_NAMES } from './ChoiceScreen';
 import { duration, eur } from './format';
 
 type Item = {
   id: string;
   kind: 'video' | 'analyze';
-  status: 'done' | 'error';
+  status: 'draft' | 'queued' | 'running' | 'done' | 'error';
   title: string;
   createdAt: number;
-  expiresAt: number;
-  partial: boolean;
-  hasResult: boolean;
+  updatedAt: number;
+  expiresAt: number | null;
+  partial?: boolean;
+  hasResult?: boolean;
   videoSeconds?: number;
   durationMs?: number;
-  costEur: number | null;
+  costEur?: number | null;
+  flow?: keyof typeof FLOW_NAMES;
+  step?: string;
 };
 
 const when = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const statusOf = (i: Item) => (i.status === 'done' ? ['Terminée', 'ok'] : i.hasResult ? ['Partielle', 'warn'] : ['Échec', 'ko']);
+const STEPS: Record<string, string> = { repo: 'Dépôt', deck: 'Présentation', folder: 'Dossier', tour: 'Visite', review: 'Revue', essential: 'Essentiel', media: 'Médias', style: 'Style & durée', recap: 'Récapitulatif' };
+const statusOf = (i: Item) =>
+  i.status === 'draft' ? ['Brouillon', 'info']
+  : i.status === 'running' ? ['En cours', 'info']
+  : i.status === 'queued' ? ['En attente', 'info']
+  : i.status === 'done' ? ['Terminée', 'ok']
+  : i.hasResult ? ['Partielle', 'warn']
+  : ['Échec', 'ko'];
 const expiresIn = (at: number) => {
   const days = Math.ceil((at - Date.now()) / 86_400_000);
   return days <= 1 ? "expire aujourd'hui" : `expire dans ${days} j`;
 };
+const details = (i: Item) =>
+  i.status === 'draft'
+    ? `${i.flow ? `${FLOW_NAMES[i.flow]} · ` : ''}étape « ${STEPS[i.step ?? ''] ?? 'Début'} » · modifié ${when.format(i.updatedAt)}`
+    : i.status === 'running' || i.status === 'queued'
+      ? `${i.step ?? 'Démarrage'} · lancé ${when.format(i.createdAt)}`
+      : `${when.format(i.createdAt)} · durée ${duration(i.durationMs)}${i.videoSeconds ? ` · vidéo ${Math.round(i.videoSeconds)} s` : ''}${i.costEur != null ? ` · ≈ ${eur(i.costEur)}` : ''}`;
+// Lien principal de la ligne : reprendre le formulaire, rejoindre le suivi, ou rouvrir le récap.
+const openOf = (i: Item) =>
+  i.status === 'draft' ? ['Reprendre', `#/resume/${i.id}`]
+  : i.status === 'running' || i.status === 'queued' ? ['Rejoindre', `#/job/${i.id}`]
+  : i.kind === 'video' ? ['Ouvrir', `#/job/${i.id}`]
+  : undefined;
 
-// Générations des 7 derniers jours : chaque session se rouvre (récap, zip, « Modifier et relancer ») ou se supprime.
+// Sessions : brouillons à reprendre, générations en cours à rejoindre, générations des 7 derniers jours à rouvrir.
 export default function History({ onBack }: { onBack: () => void }) {
   const [items, setItems] = useState<Item[]>();
   const [error, setError] = useState('');
@@ -35,6 +58,12 @@ export default function History({ onBack }: { onBack: () => void }) {
       .then((list: Item[]) => (setItems(list), setError('')))
       .catch(() => setError("L'historique est indisponible pour le moment."));
   useEffect(() => void load(), []);
+  const live = items?.some((i) => i.status === 'running' || i.status === 'queued');
+  useEffect(() => {
+    if (!live) return;
+    const t = setInterval(load, 5000);
+    return () => clearInterval(t);
+  }, [live]);
 
   const remove = async (id: string) => {
     setBusy(true);
@@ -53,29 +82,29 @@ export default function History({ onBack }: { onBack: () => void }) {
   return (
     <section className="card history">
       <h2>Historique des sessions</h2>
-      <p className="note">Vos générations sont conservées 7 jours : vidéo, fiche, zip et paramètres. Passé ce délai elles sont supprimées automatiquement.</p>
+      <p className="note">Brouillons à reprendre, générations en cours à rejoindre, générations terminées à rouvrir (vidéo, fiche, zip, paramètres). Une session est supprimée automatiquement 7 jours après sa dernière activité.</p>
       {error && <p className="note" role="alert">{error}</p>}
       {items && !items.length && <p className="note">Aucune session pour le moment.</p>}
       <ul className="hist-list">
         {items?.map((i) => {
           const [label, tone] = statusOf(i);
+          const open = openOf(i);
           return (
             <li key={i.id} className="hist-item">
               <div className="hist-main">
                 <b>{i.title || 'Sans titre'}</b>
                 <span className="hist-badges">
-                  <span className="badge">{i.kind === 'video' ? 'Vidéo' : 'Analyse'}</span>
+                  <span className="badge">{i.status === 'draft' ? 'Formulaire' : i.kind === 'video' ? 'Vidéo' : 'Analyse'}</span>
                   <span className={`badge ${tone}`}>{label}</span>
                 </span>
                 <small>
-                  {when.format(i.createdAt)} · durée {duration(i.durationMs)}
-                  {i.videoSeconds ? ` · vidéo ${Math.round(i.videoSeconds)} s` : ''}
-                  {i.costEur != null ? ` · ≈ ${eur(i.costEur)}` : ''} · {expiresIn(i.expiresAt)}
+                  {details(i)}
+                  {i.expiresAt ? ` · ${expiresIn(i.expiresAt)}` : ''}
                 </small>
               </div>
               <div className="hist-actions">
-                {i.kind === 'video' && <a className="btn" href={`#/job/${i.id}`}>Ouvrir</a>}
-                {confirm === i.id ? (
+                {open && <a className="btn" href={open[1]}>{open[0]}</a>}
+                {i.status === 'running' || i.status === 'queued' ? null : confirm === i.id ? (
                   <>
                     <button type="button" className="btn ghost" disabled={busy} onClick={() => remove(i.id)}>Confirmer</button>
                     <button type="button" className="link" onClick={() => setConfirm(undefined)}>Annuler</button>

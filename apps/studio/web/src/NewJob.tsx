@@ -4,7 +4,9 @@ import ChoiceScreen, { FLOW_NAMES } from './ChoiceScreen';
 import DeckStep from './DeckStep';
 import FolderStep from './FolderStep';
 import { fetchSlide, slideUrl } from './deckApi';
-import { EMPTY, useDraft, type Draft, type Kind, type LogoMode } from './draft';
+import { EMPTY, useDraft, clearDraft, type Draft, type Kind, type LogoMode } from './draft';
+import { fetchDraftFile, loadDraft, newFileName } from './draftApi';
+import { useDraftSync } from './useDraftSync';
 import Err from './Err';
 import { examples, imageUsageLevel, loadExampleImage, statusPresets, tonePresets } from './examples';
 import { DurationPicker } from './DurationPicker';
@@ -19,7 +21,9 @@ import TourReview from './TourReviewStep';
 import { discardTour } from './tourApi';
 import type { TourAnalysis } from './tourFlow';
 
-type Shot = { id: number; file: File; caption: string; url: string };
+type Shot = { id: number; name: string; file: File; caption: string; url: string };
+type Logo = { name: string; file: File };
+const mkShot = (file: File, caption: string): Shot => ({ id: nextId++, name: newFileName('s'), file, caption, url: URL.createObjectURL(file) });
 
 const ALL_STEPS: StepDef[] = [
   { id: 'repo', label: 'Dépôt' },
@@ -97,13 +101,20 @@ const Flag = ({ lang }: { lang: 'fr' | 'en' }) => (
   </svg>
 );
 
-export default function NewJob({ login, editId, onStarted }: { login: string; editId?: string; onStarted: (id: string) => void }) {
-  const { draft, update, clear } = useDraft(login);
+export default function NewJob({ login, editId, resumeId, onStarted }: { login: string; editId?: string; resumeId?: string; onStarted: (id: string) => void }) {
+  const { draft, update, clear, hydrate, sessionId, setSessionId } = useDraft(login);
   const { info, failed } = useModels();
   const [route, setRoute] = useState(parseHash);
   const imported = useRef<Record<string, string>>({});
   const [shots, setShots] = useState<Shot[]>([]);
-  const [logoFile, setLogoFile] = useState<File>();
+  const [logo, setLogo] = useState<Logo>();
+  const logoFile = logo?.file;
+  const setLogoFile = (file?: File) => setLogo(file && { name: newFileName('logo'), file });
+  const uploaded = useRef(new Set<string>());
+  const hydrated = useRef<string | undefined>(undefined);
+  // Tant qu'une session enregistrée est en cours de chargement, on n'affiche ni ne redirige rien (l'étape atteinte n'est pas encore connue).
+  const [ready, setReady] = useState(() => !resumeId && !sessionId);
+  const [resumeError, setResumeError] = useState('');
   const [repoBusy, setRepoBusy] = useState(false);
   const [repoActivity, setRepoActivity] = useState<Activity>();
   const [announceRepoCompletion, setAnnounceRepoCompletion] = useState(true);
@@ -120,9 +131,63 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   const [beforeImprove, setBeforeImprove] = useState<string>();
   const [tourAnalysis, setTourAnalysis] = useState<TourAnalysis>();
 
+  const sync = useDraftSync({
+    enabled: ready && !editId && !resumeId,
+    draft,
+    shots,
+    logo,
+    tourAnalysis,
+    sessionId,
+    setSessionId,
+    uploaded,
+    onSaved: () => clearDraft(login),
+  });
+
+  // Reprend une session enregistrée (depuis l'historique ou au rechargement) : formulaire, étape atteinte, captures, logo et analyse.
+  useEffect(() => {
+    const id = resumeId ?? sessionId;
+    if (editId || !id) return void setReady(true);
+    if (hydrated.current === id) return;
+    hydrated.current = id;
+    let cancelled = false;
+    (async () => {
+      const saved = await loadDraft(id);
+      if (cancelled) return;
+      if (!saved) {
+        if (resumeId) setResumeError('Ce brouillon a expiré ou a été supprimé.');
+        else setSessionId(undefined);
+        return setReady(true);
+      }
+      const { draft: d, shots: metas, logo: logoName, tourAnalysis: analysis } = saved.state;
+      const [files, logoBlob] = await Promise.all([Promise.all(metas.map((m) => fetchDraftFile(id, m.name))), logoName ? fetchDraftFile(id, logoName) : undefined]);
+      if (cancelled) return;
+      uploaded.current = new Set(saved.files);
+      shots.forEach((s) => URL.revokeObjectURL(s.url));
+      setShots(files.map((file, i) => ({ id: nextId++, name: metas[i].name, file, caption: metas[i].caption, url: URL.createObjectURL(file) })));
+      setLogo(logoBlob && logoName ? { name: logoName, file: logoBlob } : undefined);
+      setTourAnalysis(analysis as TourAnalysis | undefined);
+      hydrate(d);
+      setSessionId(id);
+      if (resumeId && d.kind) {
+        const last = stepsFor(d.kind).reduce((n, s, i) => (d.reached.includes(s.id) ? i : n), 0);
+        location.replace(hashFor(d.kind, last));
+      }
+      setReady(true);
+    })().catch(() => {
+      if (cancelled) return;
+      hydrated.current = undefined;
+      if (!resumeId) setSessionId(undefined); // ne jamais écraser une session qu'on n'a pas pu relire
+      setResumeError('Impossible de charger cette session pour le moment.');
+      setReady(true);
+    });
+    return () => void (cancelled = true);
+  }, [resumeId, editId]);
+
   // Rouvre une génération terminée : formulaire, captures et logo d'origine, directement au récapitulatif.
   useEffect(() => {
     if (!editId) return;
+    setSessionId(undefined); // une nouvelle session démarre : le brouillon précédent n'est pas écrasé
+    uploaded.current = new Set();
     const get = (path: string) => fetch(`/api/jobs/${editId}/${path}`).then((r) => (r.ok ? r : Promise.reject(new Error('Cette génération a expiré : ses données ne sont plus disponibles.'))));
     const file = async (name: string) => {
       const blob = await (await get(`input/${name}`)).blob();
@@ -131,12 +196,12 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
     (async () => {
       const data: SavedInput = await (await get('input')).json();
       const files = await Promise.all(data.shots.map((s) => file(s.file)));
-      const logo = data.logo ? await file(data.logo) : undefined;
+      const logoFromJob = data.logo ? await file(data.logo) : undefined;
       const b = data.brief;
       const kind: Kind = data.repoContext ? 'tech' : 'general';
       const preset = tonePresets.some(({ value }) => value === b.tone);
-      setShots(files.map((f, i) => ({ id: nextId++, file: f, caption: data.shots[i].caption, url: URL.createObjectURL(f) })));
-      setLogoFile(logo);
+      setShots(files.map((f, i) => mkShot(f, data.shots[i].caption)));
+      setLogoFile(logoFromJob);
       imported.current = {};
       update({
         ...EMPTY,
@@ -177,8 +242,8 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   const furthest = (kind: Kind) => stepsFor(kind).reduce((last, s, i) => (draft.reached.includes(s.id) ? i : last), 0);
 
   useEffect(() => {
-    if (!location.hash && draft.kind) location.replace(hashFor(draft.kind, furthest(draft.kind)));
-  }, []);
+    if (ready && !location.hash && draft.kind) location.replace(hashFor(draft.kind, furthest(draft.kind)));
+  }, [ready]);
 
   const steps = route ? stepsFor(route.kind) : [];
   const idx = route ? route.n - 1 : -1;
@@ -213,28 +278,46 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   const nav = useRef({ idx, dir: 'to-next' });
   if (nav.current.idx !== idx) nav.current = { idx, dir: idx > nav.current.idx ? 'to-next' : 'to-prev' };
   useEffect(() => {
-    if (!route) return;
+    if (!route || !ready) return;
     if (!step || (idx > 0 && !draft.reached.includes(step.id))) {
       location.replace(hashFor(route.kind, furthest(route.kind)));
       return;
     }
     update((d) => ({ kind: route.kind, reached: d.reached.includes(step.id) ? d.reached : [...d.reached, step.id] }));
-  }, [route?.kind, route?.n]);
+  }, [route?.kind, route?.n, ready]);
 
+  const resetForm = () => {
+    clear();
+    shots.forEach((s) => URL.revokeObjectURL(s.url));
+    setShots([]);
+    setLogoFile(undefined);
+    setTourAnalysis(undefined);
+    uploaded.current = new Set();
+    imported.current = {};
+  };
+  // Le brouillon laissé derrière reste dans l'historique : on peut le reprendre plus tard.
   const choose = (k: Kind) => {
     if (draft.kind && draft.kind !== k) {
-      if (draft.tourId) void discardTour(draft.tourId);
-      clear();
-      shots.forEach((s) => URL.revokeObjectURL(s.url));
-      setShots([]);
-      setLogoFile(undefined);
-      imported.current = {};
+      resetForm();
       location.hash = hashFor(k, 0);
       return;
     }
     location.hash = hashFor(k, furthest(k));
   };
 
+  if (resumeError)
+    return (
+      <section className="job">
+        <Err text={resumeError} />
+        <button type="button" className="btn" onClick={() => ((location.hash = '#/new'), setResumeError(''))}>Nouveau formulaire</button>
+      </section>
+    );
+  if (resumeId || !ready)
+    return (
+      <section className="job">
+        <p className="hint">Chargement de votre session…</p>
+      </section>
+    );
   if (editId)
     return (
       <section className="job">
@@ -242,7 +325,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
         {editError && <button type="button" className="btn" onClick={() => (location.hash = '#/new')}>Nouveau formulaire</button>}
       </section>
     );
-  if (!route) return <ChoiceScreen hasDraft={draft.reached.length > 0} onChoose={choose} />;
+  if (!route) return <ChoiceScreen hasDraft={draft.reached.length > 0} onChoose={choose} onFresh={() => resetForm()} />;
   if (!step) return null;
 
   const { kind } = route;
@@ -275,7 +358,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   const applyShots = (next: Shot[]) => (setShots(next), update({ shotCount: next.length }));
   const replaceShots = (items: { file: File; caption: string }[]) => {
     shots.forEach((s) => URL.revokeObjectURL(s.url));
-    applyShots(items.map(({ file, caption }) => ({ id: nextId++, file, caption, url: URL.createObjectURL(file) })));
+    applyShots(items.map(({ file, caption }) => mkShot(file, caption)));
   };
 
   async function applyExample(example: (typeof examples)[number]) {
@@ -285,7 +368,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
       const file = await loadExampleImage(example.image, example.filename);
       fill(example.fields, true);
       shots.forEach((s) => URL.revokeObjectURL(s.url));
-      applyShots([{ id: nextId++, file, caption: example.caption, url: URL.createObjectURL(file) }]);
+      applyShots([mkShot(file, example.caption)]);
       const tone = 'tone' in example ? example.tone : '';
       update({ logoMode: 'ai', duration: example.duration, toneChoice: tone ? 'custom' : '', customTone: tone });
     } catch (err) {
@@ -296,7 +379,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
   }
 
   const addShots = (files: File[]) =>
-    files.length && applyShots([...shots, ...files.map((file) => ({ id: nextId++, file, caption: '', url: URL.createObjectURL(file) }))].slice(0, MAX_IMAGES));
+    files.length && applyShots([...shots, ...files.map((file) => mkShot(file, ''))].slice(0, MAX_IMAGES));
   const move = (i: number, d: -1 | 1) => {
     const a = [...shots];
     [a[i], a[i + d]] = [a[i + d], a[i]];
@@ -363,6 +446,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
     data.set('focus', draft.focus);
     data.set('model', modelId(info, draft.model));
     data.set('repoContext', kind === 'general' ? '' : draft.repoContext);
+    if (sessionId) data.set('sessionId', sessionId);
     for (const s of shots) {
       data.append('screens', s.file);
       data.append('captions', s.caption);
@@ -374,6 +458,7 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
       const body = await r.json();
       if (!r.ok) throw new Error(body.error ?? 'Échec de l’envoi.');
       if (draft.tourId) void discardTour(draft.tourId);
+      sync.cancel(); // la génération prend le relais de la session : plus d'enregistrement du brouillon
       clear();
       onStarted(body.id);
     } catch (err) {
@@ -404,6 +489,11 @@ export default function NewJob({ login, editId, onStarted }: { login: string; ed
         <p className="lead">
           {FLOW_NAMES[kind]} ·{' '}
           <button type="button" className="link" onClick={() => (location.hash = '#/new')}>Changer de type</button>
+        </p>
+        <p className={`draft-status ${sync.status}`} role="status" aria-live="polite">
+          {sync.status === 'saving' && 'Enregistrement de la session…'}
+          {sync.status === 'saved' && 'Session enregistrée : retrouvez-la dans l’historique pour la reprendre.'}
+          {sync.status === 'error' && `Session non enregistrée (${sync.error}). Vos saisies restent dans cet onglet.`}
         </p>
       </div>
 

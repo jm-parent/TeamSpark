@@ -10,7 +10,7 @@ export const HISTORY_TTL_MS = 7 * 24 * 3600_000;
 const ID = /^[\w-]{1,64}$/;
 const safeRel = (p) => typeof p === 'string' && !p.startsWith('/') && !p.includes('\\') && p.split('/').every((s) => s && s !== '.' && s !== '..');
 const toRel = (from, to) => relative(from, to).split(sep).join('/');
-const asKey = (v) => {
+export const asKey = (v) => {
   const s = String(v);
   if (!ID.test(s)) throw new Error('Identifiant invalide.');
   return s;
@@ -53,7 +53,7 @@ export const blobContainerStore = (url, credential) => {
   const container = new ContainerClient(url, credential);
   const list = async (prefix) => {
     const out = [];
-    for await (const b of container.listBlobsFlat({ prefix })) out.push({ key: b.name, at: Number(b.properties.createdOn) });
+    for await (const b of container.listBlobsFlat({ prefix })) out.push({ key: b.name, at: Number(b.properties.lastModified) });
     return out;
   };
   return {
@@ -214,6 +214,8 @@ export function createHistory(store, { jobDir, now = Date.now, ttlMs = HISTORY_T
     async remove(id, owner) {
       await store.del(`sessions/${asKey(owner)}/${asKey(id)}/`);
     },
+
+    exists: async (id, owner) => Boolean(await readMeta(asKey(owner), asKey(id))),
 
     // Supprime les sessions plus vieilles que la rétention (la règle de cycle de vie Azure fait de même côté stockage).
     async purge() {
