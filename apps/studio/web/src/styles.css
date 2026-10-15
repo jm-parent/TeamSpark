@@ -213,7 +213,7 @@ pre {
 }
 .btn:disabled {
   opacity: 0.6;
-  cursor: wait;
+  cursor: default;
 }
 .btn.with-icon {
   display: inline-flex;
@@ -1185,7 +1185,7 @@ pre {
 }
 .preset:disabled {
   opacity: 0.6;
-  cursor: wait;
+  cursor: default;
 }
 .fields {
   display: grid;
@@ -2923,7 +2923,7 @@ a.app-card {
   filter: grayscale(1);
 }
 .sp-option.locked input {
-  cursor: not-allowed;
+  cursor: default;
 }
 .sp-option-label {
   max-width: 100%;
