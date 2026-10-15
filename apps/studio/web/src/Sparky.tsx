@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import SparkyArt from './SparkyArt';
+import SparkySeeds from './SparkySeeds';
+import { fetchSeedQuota, getSeedBody, markEating, nearestSeeds, removeSeeds, useSeeds, watchSeedQuota } from './seedsStore';
 import { BUBBLE_MS, findTarget, getSparkyContext, pickGear, pickMood, sparkyDismiss, sparkyFeed, sparkySay, sparkyExplain, sparkyTyping, useSparky, useSparkyBusy, visibleTargets, watchSparkyActivity, type Bubble, type Gear } from './sparkyStore';
 
 const GROUND = 6;
@@ -16,6 +18,7 @@ const HOME: View = { x: 24, y: 0, dx: 0, dy: 0, flip: false, ladder: 0, walk: fa
 const WALK_PX_S = 520;
 const CLIMB_PX_S = 220;
 const FLY_PX_S = 640;
+const EAT_MS = 2400; // durée de l'animation « eating » (sparkyFeed)
 
 // Attente interrompue par `signal` (Échap, clic sur Sparky, fermeture de la bulle).
 const wait = (ms: number, signal?: AbortSignal) =>
@@ -67,6 +70,19 @@ export default function Sparky() {
 
   const mood = pickMood({ trip: !!view.pose, eating, cheer, talking: !!bubble, thinking, startled, typing, sleeping });
   const idle = mood === 'idle' && !menu;
+
+  // Graines (œuf de Pâques) : le quota est relu au démarrage, à la fin de chaque activité de Sparky, puis chaque minute.
+  const { owed } = useSeeds();
+  const eatingSeeds = useRef(false);
+  const working = !!busy;
+  useEffect(() => {
+    if (!working) void fetchSeedQuota();
+  }, [working]);
+  useEffect(() => watchSeedQuota(), []);
+  // Il mange sa part dès qu'il est libre et réveillé.
+  useEffect(() => {
+    if (owed > 0 && !eatingSeeds.current && !trip.current && !working && !sleeping) void eatSeeds(owed);
+  }, [owed, working, sleeping, view.pose]);
 
   // Une promenade en cours s'arrête net dès qu'il a autre chose à faire (dormir, travailler, taper…).
   useEffect(() => {
@@ -178,6 +194,35 @@ export default function Sparky() {
     }
   }
 
+  async function eatSeeds(n: number) {
+    const picks = nearestSeeds(n, viewRef.current.x + W / 2);
+    if (!picks.length) return;
+    const ctl = new AbortController();
+    trip.current = ctl;
+    eatingSeeds.current = true;
+    try {
+      if (!prefs.visible) return;
+      if (!noMotion()) {
+        // ponytail: il vise le centre du groupe de graines ; elles ne sont pas mangées une à une
+        const xs = picks.map((id) => getSeedBody(id)?.x ?? 0);
+        const x = clamp(xs.reduce((a, b) => a + b, 0) / xs.length - W / 2, 8, innerWidth - W - 8);
+        const secs = Math.abs(x - viewRef.current.x) / WALK_PX_S + 0.1;
+        setView({ x, dx: secs, flip: x < viewRef.current.x, pose: 'walk' });
+        await wait(secs * 1000 + 50, ctl.signal);
+        setView({ pose: undefined, dx: 0, walk: false });
+      }
+      if (ctl.signal.aborted) return;
+      sparkyFeed();
+      markEating(picks);
+      await wait(EAT_MS, ctl.signal);
+    } finally {
+      if (alive.current && ctl.signal.aborted) setView({ x: box.current?.getBoundingClientRect().left ?? viewRef.current.x, dx: 0, pose: undefined, walk: false });
+      trip.current = undefined;
+      eatingSeeds.current = false;
+      removeSeeds(picks);
+    }
+  }
+
   async function advise() {
     setMenu(false);
     if (advising || trip.current) return;
@@ -216,6 +261,7 @@ export default function Sparky() {
   return (
     <>
       <div className="sparky-ground" aria-hidden="true" />
+      <SparkySeeds />
       {view.ladder > 0 && <div className="sparky-ladder" style={{ left: view.x + 30, height: view.ladder }} aria-hidden="true" />}
       <div ref={box} className={`sparky ${side}${below ? ' below' : ''}${view.x > innerWidth - W - 200 ? ' menu-left' : ''}`} style={style}>
         {shown && (

@@ -43,6 +43,10 @@ Le serveur ne reçoit que : l'étape (liste blanche), les identifiants des champ
 - `prefers-reduced-motion` : pas de promenade ni de trajet ; surbrillance et bulle uniquement. Sommeil, sursaut et travail restent des poses fixes (zZz, « ! », halo sans animation).
 - Le conseil nomme toujours l'élément montré ; le focus n'est jamais déplacé de force.
 
+## Œuf de Pâques : les graines
+
+5 clics en moins de 2 s sur la jauge de quota (menu du compte) font tomber sur le sol de Sparky 1 graine par % de quota **restant** (rien pour un compte illimité, Foundry ou sans quota connu). Les graines ont une mini-physique (gravité, rebonds, friction ; un clic les fait sauter et bouscule leurs voisines) et persistent dans `localStorage` (`studio-sparky-seeds`). Le quota est relu au démarrage, à la fin de chaque activité de Sparky puis chaque minute : Sparky marche jusqu'aux graines en trop et les mange pour que leur nombre reste proportionnel au quota restant (à 100 % consommé, plus aucune). Un nouveau déclenchement remplace les graines ; avec `prefers-reduced-motion` elles sont posées directement. Code : `seedsStore.ts`, `SparkySeeds.tsx`.
+
 ## Hors périmètre
 
 Sauvegarde serveur des préférences, faim ou humeur persistante, sons, textes générés par l'IA hors conseil, question libre, envoi du contenu saisi, Sparky sur la page de connexion.

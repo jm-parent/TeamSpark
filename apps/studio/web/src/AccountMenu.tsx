@@ -1,5 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import ThemePicker from './Theme';
+import { dropSeeds } from './seedsStore';
+import { getSparkySnap } from './sparkyStore';
+
+const SEED_TAPS = 5;
+const SEED_TAPS_MS = 2000;
 
 export type Account = { login: string; name?: string; admin?: boolean; foundry?: boolean; engine?: 'copilot' | 'foundry' };
 
@@ -51,6 +56,7 @@ function Icon({ children }: { children: ReactNode }) {
 }
 
 function QuotaGauge({ engine, retry, status, quota }: { engine: Account['engine'] } & ReturnType<typeof useQuota>) {
+  const taps = useRef<number[]>([]);
   if (engine === 'foundry' || quota?.source === 'foundry')
     return <p className="account-quota-note">Quota géré par l’équipe (modèle Foundry) : rien à surveiller ici.</p>;
   if (!quota) {
@@ -67,8 +73,18 @@ function QuotaGauge({ engine, retry, status, quota }: { engine: Account['engine'
   const pct = quota.percentUsed ?? 0;
   const level = quota.unlimited || pct < 65 ? 'ok' : pct < 85 ? 'low' : 'critical';
   const unit = quota.unit ?? 'requêtes';
+  // Œuf de Pâques : 5 clics en moins de 2 s sur la jauge font tomber des graines pour Sparky.
+  const tap = (e: MouseEvent<HTMLDivElement>) => {
+    if (quota.unlimited || !getSparkySnap().prefs.visible) return;
+    const now = Date.now();
+    taps.current = [...taps.current.filter((t) => now - t < SEED_TAPS_MS), now];
+    if (taps.current.length < SEED_TAPS) return;
+    taps.current = [];
+    const r = e.currentTarget.querySelector('.account-gauge')?.getBoundingClientRect();
+    if (r) dropSeeds(pct, { x: e.clientX, y: r.bottom });
+  };
   return (
-    <div className={`account-quota ${level}`}>
+    <div className={`account-quota ${level}`} onClick={tap}>
       <div className="account-quota-head">
         <span>Quota Copilot consommé</span>
         <b>{quota.unlimited ? 'Illimité' : `${number.format(pct)} %`}</b>

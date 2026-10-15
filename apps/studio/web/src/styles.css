@@ -2475,6 +2475,33 @@ pre {
   pointer-events: none;
   z-index: 48;
 }
+.seed {
+  position: fixed;
+  left: 0;
+  bottom: 6px;
+  width: 10px;
+  height: 6px;
+  background: #8a5a2b;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  box-shadow: inset -1px -1px 0 #5c3a17;
+  cursor: pointer;
+  z-index: 49;
+}
+.seed::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+.seed.eaten {
+  pointer-events: none;
+  animation: seed-eaten 0.5s ease-in forwards;
+}
+@keyframes seed-eaten {
+  to {
+    opacity: 0;
+    scale: 0.2;
+  }
+}
 .sparky {
   position: fixed;
   z-index: 50;
