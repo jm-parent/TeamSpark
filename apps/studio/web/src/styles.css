@@ -2855,7 +2855,23 @@ pre {
 .sp-closed,
 .sp-snot,
 .sp-z,
-.sp-bang {
+.sp-bang,
+.sp-e-happy,
+.sp-blush,
+.sp-e-dot,
+.sp-m,
+.sp-brows,
+.sp-tear,
+.sp-sweat,
+.sp-steam,
+.sp-qmark,
+.sp-crave,
+.sp-drool,
+.sp-facepalm,
+.sp-cape,
+.sp-arm,
+.sp-confetti,
+.sp-sparkles {
   display: none;
 }
 .sp-bob {
@@ -2876,7 +2892,12 @@ pre {
 .sp-thinking .sp-laptop,
 .sp-thinking .sp-hands,
 .sp-thinking .sp-dots,
-.sp-thinking .sp-gear {
+.sp-thinking .sp-gear,
+.sp-grinding .sp-laptop,
+.sp-grinding .sp-hands,
+.sp-grinding .sp-gear,
+.sp-tired .sp-laptop,
+.sp-tired .sp-hands {
   display: inline;
 }
 /* Saisie : Sparky se met de profil, face à son portable. */
@@ -2890,13 +2911,19 @@ pre {
   opacity: 0.3;
 }
 /* Occupé : Sparky travaille de profil sur son portable, éclairé par l'écran. */
-.sp-thinking .sp-face {
+.sp-thinking .sp-face,
+.sp-grinding .sp-face,
+.sp-tired .sp-face {
   transform: translateX(2px);
 }
-.sp-thinking .sp-spill {
+.sp-thinking .sp-spill,
+.sp-grinding .sp-spill,
+.sp-tired .sp-spill {
   opacity: 0.25;
 }
-.sp-thinking .sp-halo {
+.sp-thinking .sp-halo,
+.sp-grinding .sp-halo,
+.sp-tired .sp-halo {
   display: inline;
   opacity: 0.18;
   animation: sp-glow 1.6s ease-in-out infinite alternate;
@@ -2963,11 +2990,13 @@ pre {
 .sp-startled .sp-bang {
   display: inline;
 }
-.sp-thinking .sp-ant-l {
+.sp-thinking .sp-ant-l,
+.sp-grinding .sp-ant-l {
   transform-origin: 100% 100%;
   animation: sp-wobble 0.7s ease-in-out infinite alternate;
 }
-.sp-thinking .sp-ant-r {
+.sp-thinking .sp-ant-r,
+.sp-grinding .sp-ant-r {
   transform-origin: 0 100%;
   animation: sp-wobble 0.7s ease-in-out infinite alternate-reverse;
 }
@@ -2994,21 +3023,21 @@ pre {
   animation: sp-drop 0.7s linear forwards;
 }
 .sp-eating .sp-heart,
-.sp-cheer .sp-heart {
+.sp-joy .sp-heart {
   display: inline;
   animation: sp-rise 1s ease-out 0.9s both;
 }
-.sp-cheer .sp-heart {
+.sp-joy .sp-heart {
   animation-delay: 0s;
   animation-iteration-count: infinite;
 }
 .sp-eating .sp-heart-b {
   animation-delay: 1.05s;
 }
-.sp-cheer .sp-heart-b {
+.sp-joy .sp-heart-b {
   animation-delay: 0.15s;
 }
-.sp-cheer .sp-bob {
+.sp-joy .sp-bob {
   animation: sp-hop 0.5s ease-out infinite;
 }
 .sp-point .sp-bob {
@@ -3032,6 +3061,232 @@ pre {
 .sp-fire {
   transform-origin: 50% 0;
   animation: sp-fire 0.15s steps(1) infinite;
+}
+/* Humeurs : une expression par résultat (visage, accessoires, mouvement) */
+.sp-joy .sp-eyes,
+.sp-content .sp-eyes,
+.sp-joy .sp-mouth,
+.sp-content .sp-mouth,
+.sp-proud .sp-mouth,
+.sp-sad .sp-mouth,
+.sp-frustrated .sp-mouth,
+.sp-worried .sp-mouth,
+.sp-confused .sp-mouth,
+.sp-angry .sp-mouth,
+.sp-tired .sp-mouth,
+.sp-hungry .sp-mouth,
+.sp-frustrated .sp-eyes,
+.sp-tired .sp-eyes,
+.sp-sad .sp-eyes,
+.sp-angry .sp-eyes,
+.sp-grinding .sp-eyes {
+  display: none;
+}
+.sp-sad .sp-e-dot,
+.sp-angry .sp-e-dot,
+.sp-grinding .sp-e-dot,
+.sp-joy .sp-e-happy,
+.sp-content .sp-e-happy,
+.sp-frustrated .sp-closed,
+.sp-tired .sp-closed,
+.sp-content .sp-blush,
+.sp-angry .sp-blush,
+.sp-joy .sp-m-big,
+.sp-content .sp-m-smile,
+.sp-proud .sp-m-smile,
+.sp-sad .sp-m-frown,
+.sp-frustrated .sp-m-wave,
+.sp-worried .sp-m-wave,
+.sp-confused .sp-m-wave,
+.sp-angry .sp-m-grit,
+.sp-tired .sp-m-o,
+.sp-hungry .sp-m-o,
+.sp-angry .sp-brows-angry,
+.sp-grinding .sp-brows-angry,
+.sp-sad .sp-brows-sad,
+.sp-worried .sp-brows-sad,
+.sp-frustrated .sp-brows-flat,
+.sp-sad .sp-tear,
+.sp-frustrated .sp-sweat,
+.sp-worried .sp-sweat,
+.sp-grinding .sp-sweat,
+.sp-tired .sp-sweat,
+.sp-angry .sp-steam,
+.sp-confused .sp-qmark,
+.sp-hungry .sp-crave,
+.sp-hungry .sp-drool,
+.sp-frustrated .sp-facepalm,
+.sp-proud .sp-cape,
+.sp-joy .sp-arm,
+.sp-proud .sp-arm-r,
+.sp-joy .sp-confetti,
+.sp-proud .sp-sparkles,
+.sp-content .sp-heart-a {
+  display: inline;
+}
+.sp-hungry .sp-eyes {
+  animation: none;
+  transform: scale(1.5, 1.2);
+}
+.sp-sad .sp-ant-l,
+.sp-tired .sp-ant-l,
+.sp-frustrated .sp-ant-l {
+  transform-origin: 100% 100%;
+  transform: rotate(-30deg);
+}
+.sp-sad .sp-ant-r,
+.sp-tired .sp-ant-r,
+.sp-frustrated .sp-ant-r {
+  transform-origin: 0 100%;
+  transform: rotate(30deg);
+}
+.sp-confused .sp-ant-r {
+  transform-origin: 0 100%;
+  transform: rotate(50deg);
+}
+.sp-sad .sp-bob {
+  transform-origin: 12px 15px;
+  animation: sp-sag 2.4s ease-in-out infinite;
+}
+.sp-tired .sp-bob,
+.sp-frustrated .sp-bob {
+  animation: sp-breathe 2.6s ease-in-out infinite;
+}
+.sp-angry .sp-bob {
+  animation: sp-shake 0.12s steps(1) infinite;
+}
+.sp-worried .sp-bob {
+  animation: sp-shake 0.16s steps(1) infinite;
+}
+.sp-hungry .sp-bob {
+  animation: sp-shake 0.3s steps(1) infinite;
+}
+.sp-grinding .sp-bob {
+  animation-duration: 0.5s;
+}
+.sp-confused .sp-bob {
+  transform-origin: 12px 15px;
+  animation: sp-tilt 1.2s ease-in-out infinite alternate;
+}
+.sp-content .sp-heart-a {
+  animation: sp-rise 1.6s ease-out infinite;
+}
+.sp-proud .sp-cape {
+  animation: sp-flutter 0.5s steps(1) infinite;
+}
+.sp-arm {
+  animation: sp-wave 0.5s steps(1) infinite;
+}
+.sp-arm-r {
+  animation-delay: -0.25s;
+}
+.sp-tear {
+  animation: sp-fall-short 1.2s ease-in infinite;
+}
+.sp-tear-b {
+  animation-delay: -0.6s;
+}
+.sp-sweat {
+  animation: sp-fall-short 1.6s ease-in infinite;
+}
+.sp-steam {
+  animation: sp-puff 0.9s ease-out infinite;
+}
+.sp-steam-r {
+  animation-delay: -0.45s;
+}
+.sp-qmark {
+  animation: sp-hop 1s ease-in-out infinite;
+}
+.sp-drool {
+  animation: sp-fall-short 1.4s ease-in infinite;
+}
+.sp-confetti rect {
+  animation: sp-fall 1.2s linear infinite;
+}
+.sp-confetti rect:nth-child(2n) {
+  animation-delay: -0.4s;
+}
+.sp-confetti rect:nth-child(3n) {
+  animation-delay: -0.8s;
+}
+.sp-sparkles > * {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sp-twinkle 1s ease-in-out infinite;
+}
+.sp-sparkles > :nth-child(2) {
+  animation-delay: -0.35s;
+}
+.sp-sparkles > :nth-child(3) {
+  animation-delay: -0.7s;
+}
+@keyframes sp-sag {
+  50% {
+    transform: scaleY(0.92);
+  }
+}
+@keyframes sp-tilt {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(-3deg);
+  }
+}
+@keyframes sp-wave {
+  50% {
+    transform: translateY(-1px);
+  }
+}
+@keyframes sp-flutter {
+  50% {
+    transform: translateX(1px);
+  }
+}
+@keyframes sp-fall-short {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(3px);
+    opacity: 0;
+  }
+}
+@keyframes sp-puff {
+  0% {
+    transform: translateY(1px);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(-4px);
+    opacity: 0;
+  }
+}
+@keyframes sp-fall {
+  0% {
+    transform: translateY(-2px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(9px);
+    opacity: 0;
+  }
+}
+@keyframes sp-twinkle {
+  0%,
+  100% {
+    transform: scale(0.4);
+    opacity: 0.3;
+  }
+  50% {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
 @keyframes sp-bob {
   50% {
@@ -3198,8 +3453,24 @@ pre {
   .sp-z,
   .sp-gear,
   .sp-halo,
-  .sp-sleeping .sp-mouth {
+  .sp-sleeping .sp-mouth,
+  .sp-arm,
+  .sp-cape,
+  .sp-tear,
+  .sp-sweat,
+  .sp-steam,
+  .sp-qmark,
+  .sp-drool,
+  .sp-confetti rect,
+  .sp-sparkles > *,
+  .sp-content .sp-heart-a {
     animation: none !important;
+  }
+  .sp-confused .sp-bob {
+    transform: rotate(-5deg);
+  }
+  .sp-sad .sp-bob {
+    transform: scaleY(0.92);
   }
 }
 

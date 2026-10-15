@@ -38,25 +38,39 @@ export function sanitizePrefs(raw: unknown): Prefs {
   };
 }
 
-export type Mood = 'idle' | 'sleeping' | 'startled' | 'typing' | 'thinking' | 'talking' | 'cheer' | 'eating' | 'trip';
-export const pickMood = (f: Partial<Record<'trip' | 'eating' | 'cheer' | 'talking' | 'thinking' | 'startled' | 'typing' | 'sleeping', boolean>>): Mood =>
+// Émotions déclenchées par un résultat ; elles passent devant l'activité, puis Sparky reprend son travail.
+export type Emotion = 'joy' | 'content' | 'proud' | 'sad' | 'frustrated' | 'angry' | 'worried' | 'confused';
+export type Effort = 'grinding' | 'tired';
+export type Mood = 'idle' | 'sleeping' | 'startled' | 'typing' | 'thinking' | 'talking' | 'eating' | 'trip' | 'hungry' | Emotion | Effort;
+type MoodFlags = Partial<Record<'trip' | 'eating' | 'hungry' | 'talking' | 'thinking' | 'startled' | 'typing' | 'sleeping', boolean>> & { emotion?: Emotion; effort?: Effort };
+export const pickMood = (f: MoodFlags): Mood =>
   f.trip
     ? 'trip'
     : f.eating
       ? 'eating'
-      : f.cheer
-        ? 'cheer'
-        : f.thinking
-          ? 'thinking' // occupé, il garde sa pose de travail même quand il parle
-          : f.talking
-            ? 'talking'
-            : f.startled
-              ? 'startled'
-              : f.typing
-                ? 'typing'
-                : f.sleeping
-                  ? 'sleeping'
-                  : 'idle';
+      : f.emotion
+        ? f.emotion
+        : f.hungry
+          ? 'hungry'
+          : f.thinking
+            ? (f.effort ?? 'thinking') // occupé, il garde sa pose de travail même quand il parle
+            : f.talking
+              ? 'talking'
+              : f.startled
+                ? 'startled'
+                : f.typing
+                  ? 'typing'
+                  : f.sleeping
+                    ? 'sleeping'
+                    : 'idle';
+
+// Séries de résultats : 1re erreur triste, 2e frustré, 3e et suivantes énervé ; 3 succès d'affilée font un héros.
+export const errorMood = (streak: number): Emotion => (streak <= 1 ? 'sad' : streak === 2 ? 'frustrated' : 'angry');
+export const successMood = (wins: number): Emotion => (wins >= 3 ? 'proud' : 'joy');
+const STREAK_RESET = 120_000; // une erreur isolée oubliée depuis 2 min ne compte plus dans la série
+const GRIND_AFTER = 45_000;
+const TIRED_AFTER = 180_000;
+const EMOTION_MS: Record<Emotion, number> = { joy: 2400, content: 1500, proud: 3000, sad: 12_000, frustrated: 12_000, angry: 12_000, worried: 3500, confused: 3000 };
 
 export const SLEEP_AFTER = 30_000;
 const TURN_BACK_AFTER = 600; // évite de se retourner pour un appel quasi instantané
@@ -78,12 +92,14 @@ type Snap = {
   thinking: boolean;
   typing: boolean;
   eating: boolean;
-  cheer: boolean;
+  hungry: boolean;
+  emotion?: Emotion;
+  effort?: Effort;
   sleeping: boolean;
   startled: boolean;
 };
 
-let snap: Snap = { prefs: DEFAULT_PREFS, thinking: false, typing: false, eating: false, cheer: false, sleeping: false, startled: false };
+let snap: Snap = { prefs: DEFAULT_PREFS, thinking: false, typing: false, eating: false, hungry: false, sleeping: false, startled: false };
 let ready = false;
 const activities = new Map<symbol, Activity>();
 let bubbleId = 0;
@@ -95,10 +111,16 @@ const set = (patch: Partial<Snap>) => {
   listeners.forEach((l) => l());
 };
 // Pose un drapeau booléen puis le retire après `ms`.
-const pulse = (flag: 'typing' | 'eating' | 'cheer' | 'startled', ms: number) => {
+const pulse = (flag: 'typing' | 'eating' | 'startled' | 'hungry', ms: number) => {
   clearTimeout(timers[flag]);
   set({ [flag]: true });
   timers[flag] = setTimeout(() => set({ [flag]: false }), ms);
+};
+const ERROR_EMOTIONS: Emotion[] = ['sad', 'frustrated', 'angry'];
+const feel = (emotion: Emotion) => {
+  clearTimeout(timers.emotion);
+  set({ emotion });
+  timers.emotion = setTimeout(() => set({ emotion: undefined }), EMOTION_MS[emotion]);
 };
 
 // Toute activité (de l'utilisateur ou de Studio) repousse le sommeil ; si Sparky dormait, il se réveille en sursaut.
@@ -155,6 +177,7 @@ export function sparkySay(text: string, kind: BubbleKind): number {
   clearTimeout(timers.bubble);
   const id = ++bubbleId;
   sparkyActivity();
+  if (kind === 'error') sparkyReact('error');
   set({ bubble: { id, text, kind } });
   timers.bubble = setTimeout(() => sparkyDismiss(id), BUBBLE_MS[kind]); // comme un toast : le message s'efface tout seul
   return id;
@@ -162,12 +185,43 @@ export function sparkySay(text: string, kind: BubbleKind): number {
 export function sparkyDismiss(id?: number) {
   if (snap.bubble && (id === undefined || snap.bubble.id === id)) {
     clearTimeout(timers.bubble);
+    if (snap.bubble.kind === 'error' && snap.emotion && ERROR_EMOTIONS.includes(snap.emotion)) {
+      clearTimeout(timers.emotion);
+      set({ emotion: undefined });
+    }
     set({ bubble: undefined });
   }
 }
 export const sparkyFeed = () => (sparkyActivity(), pulse('eating', 2400));
-export const sparkyCheer = () => (sparkyActivity(), pulse('cheer', 1500));
 export const sparkyTyping = () => (sparkyActivity(), pulse('typing', 1500));
+
+export type Reaction = 'success' | 'stepOk' | 'error' | 'warning' | 'confused' | 'hungry';
+let errorStreak = 0;
+let winStreak = 0;
+let lastErrorAt = 0;
+// Fait réagir Sparky à un résultat ; l'émotion dépend de la série en cours (erreurs ou succès d'affilée).
+export function sparkyReact(kind: Reaction) {
+  sparkyActivity();
+  clearTimeout(timers.relief);
+  if (kind === 'hungry') return pulse('hungry', 1600);
+  if (kind === 'error') {
+    errorStreak = Date.now() - lastErrorAt > STREAK_RESET ? 1 : errorStreak + 1;
+    lastErrorAt = Date.now();
+    winStreak = 0;
+    return feel(errorMood(errorStreak));
+  }
+  if (kind === 'success') {
+    const relieved = errorStreak > 0;
+    errorStreak = 0;
+    winStreak++;
+    if (!relieved) return feel(successMood(winStreak));
+    feel('content'); // soulagé, puis très heureux
+    timers.relief = setTimeout(() => feel(successMood(winStreak)), EMOTION_MS.content);
+    return;
+  }
+  if (snap.emotion && (kind === 'stepOk' || ERROR_EMOTIONS.includes(snap.emotion))) return; // une émotion en cours (l'erreur affichée, un succès) garde la main
+  feel(kind === 'stepOk' ? 'content' : kind === 'warning' ? 'worried' : kind);
+}
 
 const GENERIC: Activity = { quoi: 'Je travaille sur votre demande', pourquoi: 'pour avancer le plus vite possible' };
 
@@ -176,16 +230,25 @@ function refreshBusy(announceCompletion = true) {
   const previous = snap.busy;
   const busy = [...activities.values()].at(-1);
   if (!busy) {
-    set({ busy, thinking: false });
+    clearTimeout(timers.grind);
+    clearTimeout(timers.tire);
+    set({ busy, thinking: false, effort: undefined });
     if (previous) {
-      if (announceCompletion) sparkySay('C’est terminé !', 'hint');
-      else if (snap.bubble?.kind === 'hint' && snap.bubble.text === activityText(previous)) sparkyDismiss(snap.bubble.id);
+      if (announceCompletion) {
+        sparkySay('C’est terminé !', 'hint');
+        if (snap.bubble?.kind !== 'error') sparkyReact('stepOk');
+      } else if (snap.bubble?.kind === 'hint' && snap.bubble.text === activityText(previous)) sparkyDismiss(snap.bubble.id);
     }
     return sparkyActivity(); // fin du travail : le décompte du sommeil repart
   }
   set({ busy });
   if (!previous || activityText(previous) !== activityText(busy)) sparkySay(activityText(busy), 'hint');
   if (!snap.thinking) timers.think = setTimeout(() => set({ thinking: activities.size > 0 }), TURN_BACK_AFTER);
+  if (!previous) {
+    // Un travail qui dure le fatigue : concentré, puis épuisé.
+    timers.grind = setTimeout(() => set({ effort: 'grinding' }), GRIND_AFTER);
+    timers.tire = setTimeout(() => set({ effort: 'tired' }), TIRED_AFTER);
+  }
 }
 
 export function sparkySetBusy(id: symbol, activity?: Activity, announceCompletion = true) {
@@ -237,7 +300,7 @@ export function useSparkyStep(step: string, filled: string[]) {
   useEffect(() => {
     ctx = { step, filled };
     if (STEP_TIPS[step] && !seen.has(step)) {
-      if (seen.size) sparkyCheer();
+      if (seen.size) sparkyReact('stepOk');
       seen.add(step);
       sparkySay(STEP_TIPS[step], 'hint');
     }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import ThemePicker from './Theme';
 import { dropSeeds } from './seedsStore';
-import { getSparkySnap } from './sparkyStore';
+import { getSparkySnap, sparkyReact } from './sparkyStore';
 
 const SEED_TAPS = 5;
 const SEED_TAPS_MS = 2000;
@@ -32,7 +32,12 @@ function useQuota(open: boolean) {
     setState((s) => ({ ...s, status: 'loading' }));
     fetch('/api/quota')
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((quota: Quota) => live && ((loadedAt.current = Date.now()), setState({ status: 'ok', quota })))
+      .then((quota: Quota) => {
+        if (!live) return;
+        loadedAt.current = Date.now();
+        setState({ status: 'ok', quota });
+        if (!quota.unlimited && !quota.unknown && (quota.percentUsed ?? 0) >= 90) sparkyReact('warning'); // quota presque épuisé
+      })
       .catch(() => live && setState((s) => ({ ...s, status: 'error' })));
     return () => void (live = false);
   }, [open]);

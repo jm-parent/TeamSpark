@@ -59,6 +59,16 @@ const GLASSES_MAPS: Record<string, { y: number; maps: string[][]; xs: number[]; 
   sun: { y: 9, xs: [9], maps: [['dddddd', 'dd..dd']], pal: { d: INK } },
 };
 
+const INK_PAL: Pal = { i: INK };
+const TEAR = '#5ec8ff';
+const CONFETTI = ['#ff5db1', '#4cc9f0', '#ffd23f', '#7ee081', '#b28dff'];
+const CONFETTI_AT: [number, number][] = [[3, 2], [6, 0], [9, 1], [12, 0], [15, 1], [18, 0], [21, 2], [4, 5], [20, 5]];
+// Cape de héros, dessinée derrière le corps.
+const CAPE_MAP = ['..rrrrrrrrrr..', '.rrrrrrrrrrrr.', 'rrrrrrrrrrrrrr', 'rrrrrrrrrrrrrr', 'rrrrrrrrrrrrrr', '.rddddddddddr.'];
+// Bras levés : main de 2×2 puis un trait diagonal jusqu'au flanc du corps.
+const ARM_L = ['ll...', 'll...', '.l...', '..l..', '...l.', '....l'];
+const ARM_R = ['...ll', '...ll', '...l.', '..l..', '.l...', 'l....'];
+
 export default function SparkyArt({ prefs, pose = 'idle', gear, flip, size = 4 }: { prefs: Prefs; pose?: string; gear?: Gear; flip?: boolean; size?: number }) {
   const color = COLORS.find((c) => c.id === prefs.color) ?? COLORS[0];
   const hat = HAT_MAPS[prefs.hat];
@@ -87,9 +97,12 @@ export default function SparkyArt({ prefs, pose = 'idle', gear, flip, size = 4 }
       )}
       <ellipse className="sp-halo" cx={12} cy={10} rx={10} ry={6} fill="#9fd0ff" />
       <g className="sp-bob">
+        <Sprite className="sp-cape" x={5} y={9} pal={{ r: '#d6334a', d: '#9c1f33' }} map={CAPE_MAP} />
         <Sprite className="sp-ant sp-ant-l" x={8} y={4} pal={BODY} map={['l.', '.l']} />
         <Sprite className="sp-ant sp-ant-r" x={14} y={4} pal={BODY} map={['.l', 'l.']} />
         <Sprite x={6} y={6} pal={BODY} map={BODY_MAP} />
+        <Sprite className="sp-arm sp-arm-l" x={2} y={6} pal={{ l: 'var(--sp-light)' }} map={ARM_L} />
+        <Sprite className="sp-arm sp-arm-r" x={17} y={6} pal={{ l: 'var(--sp-light)' }} map={ARM_R} />
         <g className="sp-face">
           {glasses && glasses.xs.map((x, i) => <Sprite key={x} x={x} y={glasses.y} pal={glasses.pal} map={glasses.maps[i]} />)}
           <g className="sp-eyes">
@@ -100,10 +113,34 @@ export default function SparkyArt({ prefs, pose = 'idle', gear, flip, size = 4 }
             <rect x={9} y={10} width={2} height={1} />
             <rect x={13} y={10} width={2} height={1} />
           </g>
+          <Sprite className="sp-e-happy" x={8} y={9} pal={INK_PAL}           map={['.i....i.', 'i.i..i.i']} />
+                    <Sprite className="sp-blush" x={8} y={11} pal={{ r: '#ff6b6b' }} map={['rr....rr']} />
+          <Sprite className="sp-e-dot" x={10} y={10} pal={INK_PAL} map={['i..i']} />
           <rect className="sp-mouth" x={11} y={12} width={2} height={1} fill={INK} />
+          <Sprite className="sp-m sp-m-smile" x={10} y={12} pal={INK_PAL} map={['i..i', '.ii.']} />
+          <Sprite className="sp-m sp-m-big" x={10} y={12} pal={{ i: INK, r: '#ff6b81' }} map={['iiii', 'irri']} />
+          <Sprite className="sp-m sp-m-frown" x={10} y={12} pal={INK_PAL} map={['.ii.', 'i..i']} />
+          <Sprite className="sp-m sp-m-wave" x={10} y={12} pal={INK_PAL} map={['i.i.', '.i.i']} />
+          <Sprite className="sp-m sp-m-grit" x={10} y={12} pal={{ i: INK, w: '#ffffff' }} map={['iiii', 'wwww']} />
+          <Sprite className="sp-m sp-m-o" x={11} y={12} pal={INK_PAL} map={['ii', 'ii']} />
+          <Sprite className="sp-brows sp-brows-angry" x={9} y={7} pal={INK_PAL} map={['i..', '.ii']} />
+          <Sprite className="sp-brows sp-brows-angry" x={12} y={7} pal={INK_PAL} map={['..i', 'ii.']} />
+          <Sprite className="sp-brows sp-brows-sad" x={9} y={7} pal={INK_PAL} map={['..i', 'ii.']} />
+          <Sprite className="sp-brows sp-brows-sad" x={12} y={7} pal={INK_PAL} map={['i..', '.ii']} />
+          <Sprite className="sp-brows sp-brows-flat" x={9} y={8} pal={INK_PAL} map={['ii']} />
+          <Sprite className="sp-brows sp-brows-flat" x={13} y={8} pal={INK_PAL} map={['ii']} />
+          <rect className="sp-tear sp-tear-a" x={9} y={11} width={1} height={2} fill={TEAR} />
+          <rect className="sp-tear sp-tear-b" x={14} y={11} width={1} height={2} fill={TEAR} />
         </g>
         <rect className="sp-seam" x={11} y={8} width={2} height={5} fill={INK} />
         {hat && <Sprite x={hat.x} y={hat.y} pal={hat.pal} map={hat.map} />}
+        <Sprite className="sp-facepalm" x={13} y={8} pal={{ l: 'var(--sp-light)', d: 'var(--sp-dark)' }} map={['lll', 'lll', 'dll']} />
+        <Sprite className="sp-sweat" x={16} y={6} pal={{ s: '#9fd8ff' }} map={['.s', 'ss', 'ss']} />
+        <Sprite className="sp-steam sp-steam-l" x={4} y={5} pal={{ w: '#e8f4ff' }} map={['.w.', 'www', '.w.']} />
+        <Sprite className="sp-steam sp-steam-r" x={18} y={5} pal={{ w: '#e8f4ff' }} map={['.w.', 'www', '.w.']} />
+        <Sprite className="sp-qmark" x={18} y={1} pal={{ y: '#ffd23f' }} map={['yyy', '..y', '.yy', '...', '.y.']} />
+        <Sprite className="sp-crave" x={17} y={0} pal={{ w: '#ffffff', y: '#ffd23f', o: '#ff9a3c' }} map={['.wwww.', 'wwyyww', 'wyoyyw', 'wwyyww', '.wwww.', '.....w']} />
+        <rect className="sp-drool" x={13} y={13} width={1} height={2} fill="#9fd8ff" />
         <g className="sp-dots" fill="#ffffff">
           <rect x={17} y={3} width={1} height={1} />
           <rect x={19} y={3} width={1} height={1} />
@@ -133,6 +170,16 @@ export default function SparkyArt({ prefs, pose = 'idle', gear, flip, size = 4 }
       <Sprite className="sp-food" x={11} y={-5} pal={{ y: '#ffd23f', o: '#ff9a3c' }} map={['.y', 'yy', 'oy', 'o.']} />
       <Sprite className="sp-heart sp-heart-a" x={7} y={3} pal={{ h: '#ff4d6d' }} map={['h.h', 'hhh', '.h.']} />
       <Sprite className="sp-heart sp-heart-b" x={15} y={3} pal={{ h: '#ff4d6d' }} map={['h.h', 'hhh', '.h.']} />
+      <g className="sp-confetti">
+        {CONFETTI_AT.map(([x, y], i) => (
+          <rect key={i} x={x} y={y} width={1} height={1} fill={CONFETTI[i % CONFETTI.length]} />
+        ))}
+      </g>
+      <g className="sp-sparkles">
+        {[[2, 3], [20, 2], [21, 9]].map(([x, y]) => (
+          <Sprite key={`${x}-${y}`} x={x} y={y} pal={{ y: '#fff3a0' }} map={['.y.', 'yyy', '.y.']} />
+        ))}
+      </g>
     </svg>
   );
 }

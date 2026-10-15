@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import SparkyArt from './SparkyArt';
 import SparkySeeds from './SparkySeeds';
 import { fetchSeedQuota, getSeedBody, markEating, nearestSeeds, removeSeeds, useSeeds, watchSeedQuota } from './seedsStore';
-import { BUBBLE_MS, findTarget, getSparkyContext, pickGear, pickMood, sparkyDismiss, sparkyFeed, sparkySay, sparkyExplain, sparkyTyping, useSparky, useSparkyBusy, visibleTargets, watchSparkyActivity, type Bubble, type Gear } from './sparkyStore';
+import { BUBBLE_MS, findTarget, getSparkyContext, pickGear, pickMood, sparkyDismiss, sparkyFeed, sparkyReact, sparkySay, sparkyExplain, sparkyTyping, useSparky, useSparkyBusy, visibleTargets, watchSparkyActivity, type Bubble, type Gear } from './sparkyStore';
 
 const GROUND = 6;
 const W = 96;
@@ -28,7 +28,7 @@ const wait = (ms: number, signal?: AbortSignal) =>
   });
 
 export default function Sparky() {
-  const { prefs, bubble, busy, thinking, typing, eating, cheer, sleeping, startled } = useSparky();
+  const { prefs, bubble, busy, thinking, typing, eating, hungry, emotion, effort, sleeping, startled } = useSparky();
   const [view, setViewState] = useState(HOME);
   const [menu, setMenu] = useState(false);
   const [advising, setAdvising] = useState(false);
@@ -68,7 +68,7 @@ export default function Sparky() {
   // Sans activité pendant 30 s, Sparky s'endort ; il se réveille en sursaut dès qu'on revient.
   useEffect(() => watchSparkyActivity(), []);
 
-  const mood = pickMood({ trip: !!view.pose, eating, cheer, talking: !!bubble, thinking, startled, typing, sleeping });
+  const mood = pickMood({ trip: !!view.pose, eating, hungry, emotion, effort, talking: !!bubble, thinking, startled, typing, sleeping });
   const idle = mood === 'idle' && !menu;
 
   // Graines (œuf de Pâques) : le quota est relu au démarrage, à la fin de chaque activité de Sparky, puis chaque minute.
@@ -203,6 +203,9 @@ export default function Sparky() {
     try {
       if (!prefs.visible) return;
       if (!noMotion()) {
+        sparkyReact('hungry'); // il a faim : son ventre gargouille avant d'aller manger
+        await wait(1400, ctl.signal);
+        if (ctl.signal.aborted) return;
         // ponytail: il vise le centre du groupe de graines ; elles ne sont pas mangées une à une
         const xs = picks.map((id) => getSeedBody(id)?.x ?? 0);
         const x = clamp(xs.reduce((a, b) => a + b, 0) / xs.length - W / 2, 8, innerWidth - W - 8);
@@ -243,6 +246,7 @@ export default function Sparky() {
       sparkySay(body.text, 'advice');
       if (el) void showTarget(el);
     } catch {
+      sparkyReact('confused');
       sparkySay('Je n’arrive pas à réfléchir, réessayez dans un instant.', 'hint');
     } finally {
       setAdvising(false);

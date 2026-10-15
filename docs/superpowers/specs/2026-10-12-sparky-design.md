@@ -7,7 +7,14 @@ Donner un visage aux retours de Studio : un petit personnage pixel-art, **Sparky
 ## Expérience
 
 - Sparky vit dans une bande en bas de la page et s'y promène seul. Son design reprend la créature bleue à antennes de la maquette fournie, redessinée en SVG pixel-art (aucun asset distant, aucune dépendance).
-- **Humeurs** (priorité décroissante) : déplacement > nourrissage > joie > parole > réflexion > sursaut > saisie > sommeil > repos.
+- **Humeurs** (priorité décroissante) : déplacement > nourrissage > émotion > faim > réflexion > parole > sursaut > saisie > sommeil > repos.
+  - **Émotions de résultat** (`sparkyReact`, durée courte, passent devant l'activité puis il reprend son travail ; l'émotion d'une erreur dure autant que sa bulle) :
+    - `joy` (vidéo prête : bras levés, confettis, cœurs), `content` (étape ou travail terminé : yeux ^ ^, sourire, joues roses), `proud` (3 succès d'affilée : cape, poing levé, étincelles) ;
+    - `sad` (1re erreur : larmes, antennes tombantes, sourcils tristes), `frustrated` (2e d'affilée : facepalm, yeux fermés, goutte), `angry` (3e et suivantes : sourcils en V, joues rouges, dents serrées, vapeur, tremblement) ;
+    - `worried` (quota ≥ 90 % : sourcils inquiets, sueur, tremblement), `confused` (conseil IA en échec : tête penchée, « ? »).
+  - Escalade par série, en mémoire de session : erreur 1 = triste, 2 = frustré, 3+ = énervé ; un succès après des échecs le soulage (`content`) puis le rend heureux ; une erreur isolée oubliée depuis 2 min ne compte plus. Une étape validée ne masque pas une émotion en cours.
+  - **Faim** : quand des graines lui sont dues, il a faim (ventre qui gargouille, bulle de nourriture, bave) avant d'aller manger.
+  - **Effort** : en plus de `typing` et `thinking`, un travail de plus de 45 s le rend concentré (`grinding` : sourcils, sueur), de plus de 3 min épuisé (`tired` : yeux clos, bâillement, antennes tombantes).
   - Saisie : un écouteur global `input` le fait taper sur un petit ordinateur portable ; il se met de profil, face à l'écran, les mains sur le clavier.
   - Réflexion : les états « occupé » existants (import, analyses, amélioration, job en cours) le font se retourner (~600 ms après le début) : il nous tourne le dos, éclairé par son écran, avec rouages et points de réflexion. Chaque occupation porte un `{ quoi, pourquoi }` fixe (`useSparkyBusy(on, activité)`). Un clic sur Sparky occupé ne propose pas le menu : il se retourne et dit en bulle ce qu'il fait et pourquoi (`sparkyExplain`), puis retourne travailler.
   - Sommeil : après 30 s sans activité (souris, clavier, défilement, tactile), s'il est au repos, il s'endort (yeux fermés, bulle au nez, « zZz »). Il ne dort jamais en plein travail. Toute activité le réveille en sursaut (saut, yeux écarquillés, « ! ») avant qu'il reprenne son humeur.

@@ -3,7 +3,7 @@ import type { JobView, Step } from './types';
 import Err from './Err';
 import Journal from './Journal';
 import Recap from './Recap';
-import { sparkyCheer, sparkySay, useSparkyBusy, useSparkyStep } from './sparkyStore';
+import { sparkyReact, sparkySay, useSparkyBusy, useSparkyStep } from './sparkyStore';
 import Ticker from './Ticker';
 
 // Suit le bas du journal tant que l'utilisateur n'a pas remonté la page.
@@ -83,7 +83,7 @@ export default function JobScreen({ id, onReset }: { id: string; onReset: () => 
   });
   const wasRunning = useRef(false);
   useEffect(() => {
-    if (job?.status === 'done') (sparkySay('La vidéo est prête !', 'hint'), sparkyCheer());
+    if (job?.status === 'done') (sparkySay('La vidéo est prête !', 'hint'), sparkyReact('success'));
     // Notification navigateur uniquement à la transition en cours -> terminé, pas au rechargement d'un job déjà fini.
     if (running) wasRunning.current = true;
     else if (wasRunning.current && (job?.status === 'done' || job?.status === 'error') && 'Notification' in window && Notification.permission === 'granted') {

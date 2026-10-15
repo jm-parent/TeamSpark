@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BUBBLE_MS, DEFAULT_PREFS, SLEEP_AFTER, activityText, getSparkySnap, pickGear, pickMood, sanitizePrefs, sparkyActivity, sparkyDismiss, sparkySay, sparkySetBusy } from './sparkyStore.ts';
+import { BUBBLE_MS, DEFAULT_PREFS, SLEEP_AFTER, activityText, errorMood, getSparkySnap, pickGear, pickMood, sanitizePrefs, sparkyActivity, sparkyDismiss, sparkyReact, sparkySay, sparkySetBusy, successMood } from './sparkyStore.ts';
 
 test("l'humeur suit la priorité déplacement > nourrissage > joie > réflexion > parole > sursaut > saisie > sommeil", () => {
   assert.equal(pickMood({}), 'idle');
@@ -12,8 +12,12 @@ test("l'humeur suit la priorité déplacement > nourrissage > joie > réflexion 
   assert.equal(pickMood({ typing: true, thinking: true }), 'thinking');
   assert.equal(pickMood({ thinking: true, talking: true }), 'thinking');
   assert.equal(pickMood({ talking: true, startled: true }), 'talking');
-  assert.equal(pickMood({ thinking: true, cheer: true }), 'cheer');
-  assert.equal(pickMood({ cheer: true, eating: true }), 'eating');
+  assert.equal(pickMood({ thinking: true, emotion: 'joy' }), 'joy');
+  assert.equal(pickMood({ emotion: 'joy', eating: true }), 'eating');
+  assert.equal(pickMood({ thinking: true, hungry: true }), 'hungry');
+  assert.equal(pickMood({ thinking: true, effort: 'tired' }), 'tired');
+  assert.equal(pickMood({ effort: 'tired' }), 'idle'); // la fatigue ne se voit que pendant un travail
+  assert.equal(pickMood({ talking: true, emotion: 'sad' }), 'sad'); // l'erreur garde son visage pendant que la bulle parle
   assert.equal(pickMood({ eating: true, trip: true, talking: true }), 'trip');
 });
 
@@ -101,6 +105,65 @@ test("l'accessoire dépend de la hauteur et de la distance", () => {
   assert.equal(pickGear(100, 300), 'wings');
   assert.equal(pickGear(100, 500), 'jetpack');
   assert.equal(pickGear(900, 150), 'jetpack');
+});
+
+test("l'humeur suit la série d'erreurs puis de succès", (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  assert.deepEqual([1, 2, 3, 9].map(errorMood), ['sad', 'frustrated', 'angry', 'angry']);
+  assert.deepEqual([1, 2, 3].map(successMood), ['joy', 'joy', 'proud']);
+
+  sparkyReact('success');
+  t.mock.timers.tick(5000); // repart d'une série vide
+  for (const mood of ['sad', 'frustrated', 'angry', 'angry']) {
+    sparkyReact('error');
+    assert.equal(getSparkySnap().emotion, mood);
+  }
+  sparkyReact('stepOk');
+  assert.equal(getSparkySnap().emotion, 'angry'); // une étape validée ne masque pas l'erreur
+
+  sparkyReact('success'); // soulagé, puis très heureux
+  assert.equal(getSparkySnap().emotion, 'content');
+  t.mock.timers.tick(1500);
+  assert.equal(getSparkySnap().emotion, 'joy');
+  t.mock.timers.tick(2400);
+  assert.equal(getSparkySnap().emotion, undefined);
+
+  sparkyReact('success');
+  sparkyReact('success');
+  assert.equal(getSparkySnap().emotion, 'proud'); // 3 succès d'affilée
+  t.mock.timers.tick(3000);
+  assert.equal(getSparkySnap().emotion, undefined);
+});
+
+test("l'émotion d'une erreur dure autant que sa bulle", (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  sparkySay('Échec', 'error');
+  assert.equal(getSparkySnap().emotion, 'sad');
+  sparkyDismiss();
+  assert.equal(getSparkySnap().emotion, undefined);
+  sparkyReact('success'); // remet la série d'erreurs à zéro
+  t.mock.timers.tick(5000);
+});
+
+test('la faim est un état bref', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  sparkyReact('hungry');
+  assert.equal(getSparkySnap().hungry, true);
+  t.mock.timers.tick(1600);
+  assert.equal(getSparkySnap().hungry, false);
+});
+
+test("un long travail fatigue Sparky, la fin du travail le repose", (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const id = Symbol();
+  sparkySetBusy(id, { quoi: 'Je génère la vidéo', pourquoi: 'pour vous la livrer' });
+  t.mock.timers.tick(45_000);
+  assert.equal(getSparkySnap().effort, 'grinding');
+  t.mock.timers.tick(135_000);
+  assert.equal(getSparkySnap().effort, 'tired');
+  sparkySetBusy(id, undefined, false);
+  assert.equal(getSparkySnap().effort, undefined);
+  sparkyDismiss();
 });
 
 test('les préférences invalides retombent sur les défauts', () => {
