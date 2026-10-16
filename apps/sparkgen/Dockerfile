@@ -1,0 +1,33 @@
+# TeamSpark SparkGen : API + front + rendu vidéo, sur l'image de base commune (docker/base.Dockerfile).
+# Build depuis la racine du dépôt :
+#   docker build -f docker/base.Dockerfile -t teamspark-base docker
+#   docker build -f apps/sparkgen/Dockerfile -t teamspark-sparkgen .
+ARG BASE_IMAGE=teamspark-base
+FROM ${BASE_IMAGE}
+
+# HOME=/root pour les étapes root : l'image de base fixe HOME pour l'utilisateur `sparks`, dont le cache npm ne doit pas appartenir à root.
+# npm ci exige les manifestes de tous les workspaces.
+COPY package.json package-lock.json ./
+COPY apps/teamspark/package.json apps/teamspark/
+COPY apps/studio/package.json apps/studio/
+COPY apps/extension/package.json apps/extension/
+COPY apps/sparkgen/package.json apps/sparkgen/
+COPY apps/sparks/package.json apps/sparks/
+COPY packages/auth/package.json packages/auth/
+COPY packages/ui/package.json packages/ui/
+RUN HOME=/root npm ci
+
+COPY packages packages
+COPY apps/sparkgen apps/sparkgen
+RUN HOME=/root npm run sparkgen:build
+
+USER sparks
+ENV NODE_ENV=production \
+    SPARKGEN_PORT=3002 \
+    SPARKGEN_JOBS_DIR=/data/jobs \
+    SPARKGEN_SKILLS_DIR=/home/sparks/.agents/skills
+
+RUN test -f "$SPARKGEN_SKILLS_DIR/hyperframes/SKILL.md"
+
+EXPOSE 3002
+CMD ["node", "apps/sparkgen/server/index.mjs"]

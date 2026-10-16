@@ -1,0 +1,217 @@
+:root {
+  font-family: var(--font-body);
+  color: var(--text);
+  background: var(--canvas);
+}
+
+body {
+  margin: 0;
+  background: var(--canvas);
+}
+
+.app {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.app-header h1 {
+  font-family: var(--font-title);
+}
+
+.app-header .back {
+  color: var(--text-2);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.app-header .back:hover {
+  color: var(--text);
+}
+
+.app-header-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+h1 {
+  font-size: 1.6rem;
+}
+
+.panel,
+.card,
+.editor > .toolbar {
+  position: relative;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.toolbar h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.scenes {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.card-header h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.card-buttons,
+.actions,
+.regenerate {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.grid .wide,
+.regenerate .wide {
+  grid-column: 1 / -1;
+}
+
+.regenerate {
+  margin-top: 12px;
+}
+
+.regenerate .wide {
+  flex: 1;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+  padding: 6px 8px;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+button {
+  font: inherit;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  cursor: pointer;
+}
+
+button.secondary {
+  background: var(--raised);
+  color: var(--text);
+}
+
+button.danger {
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+  color: var(--danger);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.duration {
+  flex: 1;
+  min-width: 240px;
+}
+
+.duration-track {
+  height: 8px;
+  background: var(--raised);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.duration-fill {
+  height: 100%;
+  background: var(--accent);
+}
+
+.duration.over .duration-fill {
+  background: var(--danger);
+}
+
+.alert {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+
+.alert ul {
+  margin: 4px 0 0;
+}
+
+.scene-errors {
+  color: var(--danger);
+  margin: 8px 0 0;
+}
+
+.events {
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+.validate .grid {
+  margin-bottom: 12px;
+}
+
+.validate button {
+  margin-top: 4px;
+}

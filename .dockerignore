@@ -4,5 +4,7 @@ node_modules
 .git
 .github
 **/.skills
+**/.env
+apps/sparkgen/.jobs
 apps/teamspark/public/projects
 apps/teamspark/public/manifest.json

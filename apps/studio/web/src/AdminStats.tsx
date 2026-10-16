@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { withBase } from './base';
 import { bytes, duration, eur, eurFine, int, percent } from './format';
 import { Card, DailyBars, Kpi, RenderTierBars, StepDonut, TierCard, TokenBars, useReveal, type Day, type TierStat } from './StatsDashboard';
 
@@ -85,7 +86,7 @@ export default function AdminStats({ onBack }: { onBack: () => void }) {
             <button type="button" className={kind === 'video' ? 'on' : ''} aria-pressed={kind === 'video'} onClick={() => setKind('video')}>Vidéos</button>
             <button type="button" className={kind === 'analyze' ? 'on' : ''} aria-pressed={kind === 'analyze'} onClick={() => setKind('analyze')}>Analyses</button>
           </div>
-          <a className="btn ghost" href={`/api/admin/stats.csv?days=${days}`} download>CSV</a>
+          <a className="btn ghost" href={withBase(`/api/admin/stats.csv?days=${days}`)} download>CSV</a>
         </div>
       </header>
 

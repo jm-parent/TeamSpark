@@ -1,0 +1,23 @@
+sparks:
+  - apps/sparks/**
+  - packages/**
+  - package.json
+  - package-lock.json
+  - .dockerignore
+studio:
+  - apps/studio/**
+  - apps/extension/**
+  - apps/teamspark/scripts/**
+  - apps/teamspark/package.json
+  - packages/**
+  - docker/**
+  - package.json
+  - package-lock.json
+  - .dockerignore
+sparkgen:
+  - apps/sparkgen/**
+  - packages/**
+  - docker/**
+  - package.json
+  - package-lock.json
+  - .dockerignore

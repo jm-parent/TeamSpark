@@ -1,0 +1,143 @@
+name: Deploy app
+
+# Déploie une app (sparks, studio ou sparkgen) dans un environnement.
+# - dev        : construit l'image du commit (ACR) puis la déploie.
+# - production : ne construit rien, promeut l'image déjà construite et validée en dev.
+on:
+  workflow_call:
+    inputs:
+      app:
+        description: sparks | studio | sparkgen
+        type: string
+        required: true
+      environment:
+        description: dev | production
+        type: string
+        required: true
+      sha:
+        description: Commit à déployer
+        type: string
+        required: true
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  RESOURCE_GROUP: jeanmarie.parent_rg-00
+  ACR_NAME: teamsparkacr
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # L'environnement GitHub porte la validation manuelle (production), l'identité Azure (sujet OIDC) et la variable SPARKS_URL.
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: deploy-${{ inputs.app }}-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      APP: ${{ inputs.app }}
+      TARGET: ${{ inputs.environment }}
+      SHA: ${{ inputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Resolve names
+        run: |
+          case "$APP" in
+            sparks)   dockerfile=apps/sparks/Dockerfile;   base=false; path=/healthz ;;
+            studio)   dockerfile=apps/studio/Dockerfile;   base=true;  path=/studio/ ;;
+            sparkgen) dockerfile=apps/sparkgen/Dockerfile; base=true;  path=/gen/ ;;
+            *) echo "::error::App inconnue : $APP"; exit 1 ;;
+          esac
+          case "$TARGET" in
+            dev) suffix=-dev ;;
+            production) suffix= ;;
+            *) echo "::error::Environnement inconnu : $TARGET"; exit 1 ;;
+          esac
+          {
+            echo "REPO=teamspark-$APP"
+            echo "APP_NAME=teamspark-$APP$suffix"
+            echo "DOCKERFILE=$dockerfile"
+            echo "NEEDS_BASE=$base"
+            echo "SMOKE_PATH=$path"
+          } >> "$GITHUB_ENV"
+
+      # Image de base commune à Studio et Gen : reconstruite seulement si docker/base.Dockerfile change (tag = hash du fichier).
+      - name: Ensure base image
+        if: env.TARGET == 'dev' && env.NEEDS_BASE == 'true'
+        run: |
+          hash="${{ hashFiles('docker/base.Dockerfile') }}"
+          tag="base-${hash:0:12}"
+          echo "BASE_IMAGE=$ACR_NAME.azurecr.io/teamspark-base:$tag" >> "$GITHUB_ENV"
+          if az acr repository show -n "$ACR_NAME" --image "teamspark-base:$tag" >/dev/null 2>&1; then
+            echo "Image de base déjà présente : $tag"
+          else
+            az acr build -r "$ACR_NAME" -t "teamspark-base:$tag" -f docker/base.Dockerfile docker
+          fi
+
+      - name: Build image
+        if: env.TARGET == 'dev'
+        run: |
+          if az acr repository show -n "$ACR_NAME" --image "$REPO:$SHA" >/dev/null 2>&1; then
+            echo "Image déjà construite : $REPO:$SHA"
+          else
+            args=(--build-arg "GIT_SHA=$SHA")
+            [ "$NEEDS_BASE" = true ] && args+=(--build-arg "BASE_IMAGE=$BASE_IMAGE")
+            az acr build -r "$ACR_NAME" -t "$REPO:$SHA" "${args[@]}" -f "$DOCKERFILE" .
+          fi
+          echo "IMAGE_SHA=$SHA" >> "$GITHUB_ENV"
+
+      # Version de l'app = dernière image construite en dev à ce commit ou avant : un commit qui ne touche pas l'app n'en change pas la version.
+      - name: Resolve image to promote
+        if: env.TARGET == 'production'
+        run: |
+          az acr repository show-tags -n "$ACR_NAME" --repository "$REPO" --orderby time_desc --top 1000 -o tsv > tags.txt
+          found=
+          for c in $(git rev-list --first-parent "$SHA" | head -500); do
+            if grep -qx "$c" tags.txt; then found=$c; break; fi
+          done
+          if [ -z "$found" ]; then
+            echo "::error::Aucune image $REPO construite pour $SHA ou ses ancêtres : ce commit n'est pas passé par le déploiement dev."
+            exit 1
+          fi
+          echo "IMAGE_SHA=$found" >> "$GITHUB_ENV"
+
+      - name: Deploy revision
+        run: |
+          image="$ACR_NAME.azurecr.io/$REPO:$IMAGE_SHA"
+          current=$(az containerapp show -g "$RESOURCE_GROUP" -n "$APP_NAME" --query "properties.template.containers[0].image" -o tsv)
+          if [ "$current" = "$image" ]; then
+            echo "$APP_NAME exécute déjà $image : rien à déployer."
+          else
+            echo "$APP_NAME : $current -> $image"
+            az containerapp update -g "$RESOURCE_GROUP" -n "$APP_NAME" --image "$image"
+          fi
+
+      # Test de fumée par le gateway : c'est le chemin réel des utilisateurs (Studio et Gen n'ont pas d'ingress public).
+      - name: Smoke test
+        env:
+          SPARKS_URL: ${{ vars.SPARKS_URL }}
+        run: |
+          if [ -z "$SPARKS_URL" ]; then
+            echo "::warning::Variable SPARKS_URL absente de l'environnement $TARGET : test de fumée ignoré."
+            exit 0
+          fi
+          url="${SPARKS_URL%/}$SMOKE_PATH"
+          for _ in $(seq 1 18); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$url" || true)
+            echo "$url -> $code"
+            [ "$code" = 200 ] && exit 0
+            sleep 10
+          done
+          echo "::error::$url ne répond pas 200 après le déploiement."
+          exit 1

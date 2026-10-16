@@ -1,4 +1,5 @@
 import { waitForAnalysis } from './deckApi';
+import { withBase } from './base';
 import type { TourAnalysis, TourEvent, TourStepView } from './tourFlow';
 
 export type TourSession = { id: string; token: string; target: string; tokenExpiresAt: number };
@@ -73,4 +74,4 @@ export async function fetchTourShot(id: string, shotId: string, signal?: AbortSi
   return new File([blob], `${shotId}.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`, { type: blob.type });
 }
 
-export const shotUrl = (id: string, shotId: string) => `/api/tours/${id}/shots/${shotId}`;
+export const shotUrl = (id: string, shotId: string) => withBase(`/api/tours/${id}/shots/${shotId}`);
