@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { unlock } from './achievementsStore';
 
 const TEAMSPARK_URL = 'https://gentle-dune-0c9b64b03.2.azurestaticapps.net/';
-// Variable de build Vite (lue depuis apps/studio/web/.env ou l'environnement du build)
-const SPARKGEN_URL = (import.meta.env.VITE_SPARKGEN_URL as string | undefined) || 'http://localhost:5174';
+// Gen est servi sur la même origine, sous /gen/ (gateway Sparks).
+const GEN_URL = '/gen/';
 
 const art = (children: ReactNode) => (
   <svg viewBox="0 0 160 90" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -15,7 +15,7 @@ const APPS: { name: string; text: string; image: ReactNode; href?: string; exter
   {
     name: 'TeamSpark',
     text: 'Vitrine des initiatives de l’équipe : découvrez les projets, leurs fonctionnalités et les personnes derrière.',
-    image: <img src="/teamspark-logo.png" alt="" />,
+    image: <img src={`${import.meta.env.BASE_URL}teamspark-logo.png`} alt="" />,
     href: TEAMSPARK_URL,
     external: true,
     cta: 'Ouvrir TeamSpark ↗',
@@ -34,7 +34,7 @@ const APPS: { name: string; text: string; image: ReactNode; href?: string; exter
     cta: 'Ouvrir Studio →',
   },
   {
-    name: 'SparkGen',
+    name: 'Gen',
     text: 'Générez un storyboard puis une vidéo à partir d’un PowerPoint, d’un Word ou d’un contenu saisi à la main.',
     image: art(
       <>
@@ -44,9 +44,8 @@ const APPS: { name: string; text: string; image: ReactNode; href?: string; exter
         <path d="M34 60v8m46-8v8m46-8v8M24 72h112" />
       </>,
     ),
-    href: SPARKGEN_URL,
-    external: true,
-    cta: 'Ouvrir SparkGen ↗',
+    href: GEN_URL,
+    cta: 'Ouvrir Gen →',
   },
 ];
 

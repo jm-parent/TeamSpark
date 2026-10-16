@@ -6,7 +6,7 @@ import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { mountAuth, session } from './auth.mjs';
+import { requireSession } from '@sparks/auth';
 import { createJob, endJob, getJob, readStoryboard, writeDraft, validateJob } from './jobs.mjs';
 import { validateStoryboard, applyEdit } from './storyboard.mjs';
 import { extractPptx, extractDocx, ExtractError } from './extract.mjs';
@@ -108,13 +108,8 @@ export function createApp({
     return job;
   };
 
-  mountAuth(app);
-  app.use('/api/*', async (c, next) => {
-    const s = session(c);
-    if (!s) return c.json({ error: 'Connexion GitHub requise.' }, 401);
-    c.set('user', { ...s, account: String(s.id) });
-    await next();
-  });
+  // La connexion GitHub est faite par l'app `sparks` ; ici on ne lit que le cookie de session partagé.
+  app.use('/api/*', requireSession);
 
   api.use(
     '*',

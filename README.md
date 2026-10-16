@@ -71,15 +71,15 @@ npm run dev
 
 `npm run dev` démarre le portail ; son manifeste est généré à chaque démarrage.
 
-Pour Studio, copiez [`apps/studio/.env.example`](apps/studio/.env.example) vers `apps/studio/.env`. Renseignez les identifiants d’une application OAuth GitHub, une clé `SESSION_SECRET` aléatoire d’au moins 32 caractères et `PUBLIC_URL` avec l’adresse affichée par Vite. L’URL de callback de l’application OAuth doit correspondre à `PUBLIC_URL` et se terminer par `/auth/callback`.
-
-Dans un autre terminal :
+Studio et Gen se lancent derrière **Sparks**, qui porte la connexion GitHub unique. Copiez [`apps/sparks/.env.example`](apps/sparks/.env.example) vers `apps/sparks/.env` (identifiants de l’application OAuth GitHub, `SESSION_SECRET` aléatoire d’au moins 32 caractères, `PUBLIC_URL=http://localhost:5170`) et [`apps/studio/.env.example`](apps/studio/.env.example) vers `apps/studio/.env` (mêmes `SESSION_SECRET` et `PUBLIC_URL`, sans identifiants OAuth). Gen utilise le même `SESSION_SECRET` (`apps/sparkgen/.env`). L’URL de callback de l’application OAuth est `http://localhost:5170/auth/callback`.
 
 ```sh
-npm run studio:dev
+npm run sparks:dev
 ```
 
-Studio démarre son interface Vite et son API (port 3001 par défaut). Si le port web 5173 est déjà pris, Vite en choisit un autre : mettez alors à jour `PUBLIC_URL` et l’URL de callback OAuth. La génération utilise votre session GitHub Copilot.
+Cette commande démarre le gateway Sparks (API sur le port 3000), Studio (API 3001, Vite 5173) et Gen (API 3002, Vite 5174). Ouvrez **http://localhost:5170** : l’accueil Sparks relaie `/studio/` et `/gen/` vers leurs interfaces. La génération utilise votre session GitHub Copilot.
+
+Chaque app se lance aussi seule (`npm run studio:dev`, `npm run sparkgen:dev`), mais la connexion passe toujours par Sparks.
 
 **Repli sans Copilot (Azure AI Foundry).** Si `FOUNDRY_ENDPOINT` est défini, les comptes autorisés voient un bouton « Paramètres » avec l’option « Utiliser le modèle de l’équipe (Foundry) » ; activée, elle s’applique à toutes les utilisations de l’IA de Studio. Tout tourne alors sur le déploiement `gpt-6-luna`, authentifié par l’identité managée de la Container App (rôle `Cognitive Services OpenAI User` sur la ressource Foundry), sans clé. Seuls les administrateurs (`STUDIO_ADMINS`) et les comptes ajoutés sur la page `#/admin` (liste JSON dans un blob, `FOUNDRY_ALLOWLIST_URL`) voient l’option ; une liste vide n’autorise personne.
 
@@ -92,7 +92,7 @@ npm run extension:build
 npm run extension:test
 ```
 
-Par défaut en développement, `STUDIO_ORIGINS` vaut `http://localhost:5173,http://localhost:3001`. Sous PowerShell, configurez-la avec `$env:STUDIO_ORIGINS='https://studio.exemple.com'` avant le build. Après une modification, reconstruisez et rechargez l’extension.
+Par défaut en développement, `STUDIO_ORIGINS` vaut `http://localhost:5170` (l’origine de Sparks). En production, c’est l’URL publique de Sparks : l’extension dépose ses captures sur `/ext/tours/:id`, relayé par le gateway vers Studio. Sous PowerShell, configurez-la avec `$env:STUDIO_ORIGINS='https://sparks.exemple.com'` avant le build. Après une modification, reconstruisez et rechargez l’extension.
 
 ## Ajouter un projet au portail
 
@@ -124,12 +124,27 @@ npm run build -w apps/studio
 npm test -w apps/studio
 npm run extension:build
 npm run extension:test
+npm run sparks:build
+npm run sparks:test
+npm run sparkgen:test
 ```
 
-Le conteneur Studio peut être construit depuis la racine :
+Les conteneurs se construisent depuis la racine. Studio et Gen partagent l’image de base `docker/base.Dockerfile` (Chrome headless, ffmpeg, Hyperframes et ses skills) :
 
 ```sh
+docker build -f docker/base.Dockerfile -t teamspark-base docker
+docker build -f apps/sparks/Dockerfile -t teamspark-sparks .
 docker build -f apps/studio/Dockerfile -t teamspark-studio .
+docker build -f apps/sparkgen/Dockerfile -t teamspark-sparkgen .
 ```
 
-L’image Docker inclut LibreOffice et Poppler pour la conversion des présentations PowerPoint.
+L’image Studio inclut LibreOffice et Poppler pour la conversion des présentations PowerPoint.
+
+## Déploiement
+
+Deux environnements (dev et production), trois Container Apps chacun, et une seule image par version : chaque merge sur `main` est déployé en dev, et publier une GitHub Release `vX.Y.Z` promeut les mêmes images en production après approbation. Détails, mise en place et retour arrière : [`docs/release.md`](docs/release.md).
+
+La CI (`ci.yml`, sur chaque pull request et sur `main`) exécute les tests de tous les workspaces, le typecheck de l’extension et les builds. Les apps se déploient indépendamment (`deploy-app.yml`) ; un changement dans `packages/**` les concerne toutes. Studio et Gen partagent l’image de base `docker/base.Dockerfile`, reconstruite seulement quand ce fichier change.
+- **Sparks** (`teamspark-sparks`) : seule app avec l’ingress public. Elle porte `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `SESSION_SECRET`, `PUBLIC_URL` (son URL publique), `STUDIO_URL` et `GEN_URL` (URL interne des deux autres apps).
+- **Studio** et **Gen** : ingress interne à l’environnement Container Apps. Elles ne reçoivent que `SESSION_SECRET` (identique à Sparks) ; plus aucun identifiant OAuth. `PUBLIC_URL` de Studio est l’URL publique de Sparks.
+- L’URL de callback de l’application OAuth GitHub est `<PUBLIC_URL de Sparks>/auth/callback`.

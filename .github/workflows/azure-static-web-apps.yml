@@ -1,20 +1,14 @@
-name: Deploy to Azure Static Web Apps
+name: Portal preview (Azure Static Web Apps)
 
+# Dev du portail : un environnement de preview par pull request. La production passe par release.yml.
 on:
-  push:
-    branches: [main]
-    paths:
-      - apps/teamspark/**
-      - package.json
-      - package-lock.json
-      - .github/workflows/azure-static-web-apps.yml
   pull_request:
     types: [opened, synchronize, reopened, closed]
     branches: [main]
 
 jobs:
   deploy:
-    if: github.event_name == 'push' || github.event.action != 'closed'
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

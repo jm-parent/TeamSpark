@@ -1,4 +1,5 @@
 import type { Draft } from './draft';
+import { withBase } from './base';
 
 // Ce qui est sauvegardé côté serveur pour reprendre une session : le brouillon, l'ordre et les légendes des captures, le logo.
 export type DraftState = {
@@ -13,7 +14,7 @@ const check = async (r: Response) => {
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? 'Enregistrement du brouillon impossible.');
   return r;
 };
-const url = (id: string, name?: string) => `/api/drafts/${encodeURIComponent(id)}${name ? `/files/${encodeURIComponent(name)}` : ''}`;
+const url = (id: string, name?: string) => withBase(`/api/drafts/${encodeURIComponent(id)}${name ? `/files/${encodeURIComponent(name)}` : ''}`);
 
 // 16 caractères en minuscules : le serveur impose ce format (aucun nom n'est le préfixe d'un autre).
 export const newFileName = (prefix: 's' | 'logo') => `${prefix}-${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`;

@@ -2,7 +2,8 @@ import type { Storyboard } from './editor.ts';
 
 export type { Options, Scene, Storyboard, Visual } from './editor.ts';
 
-const BASE = '/api/sparkgen';
+// Gen est servi sous /gen/ derrière le gateway Sparks, qui retire le préfixe avant d'atteindre l'API.
+const BASE = `${import.meta.env?.BASE_URL ?? '/'}api/sparkgen`;
 
 // Erreur métier renvoyée par l'API : `errors` porte les règles violées (PUT storyboard).
 export class ApiError extends Error {
@@ -37,9 +38,9 @@ async function request<T>(path: string, init: RequestInit, fallback: string): Pr
   } catch {
     throw new ApiError('Serveur SparkGen injoignable.');
   }
-  // Pas de session GitHub : connexion via OAuth (le compte déjà connecté dans le navigateur est réutilisé).
+  // Pas de session : la connexion GitHub se fait sur Sparks, qui nous ramène ici ensuite.
   if (response.status === 401) {
-    window.location.assign('/auth/login');
+    window.location.assign(`/auth/login?next=${encodeURIComponent(window.location.pathname)}`);
     throw new ApiError('Connexion GitHub requise.');
   }
   const body = await response.json().catch(() => ({}));

@@ -1,11 +1,12 @@
 :root {
-  font-family: system-ui, sans-serif;
-  color: #1d1d1f;
-  background: #f5f5f7;
+  font-family: var(--font-body);
+  color: var(--text);
+  background: var(--canvas);
 }
 
 body {
   margin: 0;
+  background: var(--canvas);
 }
 
 .app {
@@ -14,10 +15,32 @@ body {
   padding: 24px;
 }
 
-header {
+.app-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.app-header h1 {
+  font-family: var(--font-title);
+}
+
+.app-header .back {
+  color: var(--text-2);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.app-header .back:hover {
+  color: var(--text);
+}
+
+.app-header-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 h1 {
@@ -27,8 +50,9 @@ h1 {
 .panel,
 .card,
 .editor > .toolbar {
-  background: #fff;
-  border: 1px solid #d2d2d7;
+  position: relative;
+  background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 16px;
   margin-bottom: 16px;
@@ -103,7 +127,9 @@ textarea,
 select {
   font: inherit;
   padding: 6px 8px;
-  border: 1px solid #c7c7cc;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line);
   border-radius: 6px;
 }
 
@@ -112,19 +138,19 @@ button {
   padding: 8px 14px;
   border: none;
   border-radius: 6px;
-  background: #0071e3;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   cursor: pointer;
 }
 
 button.secondary {
-  background: #e8e8ed;
-  color: #1d1d1f;
+  background: var(--raised);
+  color: var(--text);
 }
 
 button.danger {
-  background: #ffe5e5;
-  color: #b00020;
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+  color: var(--danger);
 }
 
 button:disabled {
@@ -139,23 +165,23 @@ button:disabled {
 
 .duration-track {
   height: 8px;
-  background: #e8e8ed;
+  background: var(--raised);
   border-radius: 4px;
   overflow: hidden;
 }
 
 .duration-fill {
   height: 100%;
-  background: #0071e3;
+  background: var(--accent);
 }
 
 .duration.over .duration-fill {
-  background: #b00020;
+  background: var(--danger);
 }
 
 .alert {
-  color: #b00020;
-  background: #ffe5e5;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
   border-radius: 6px;
   padding: 8px 12px;
 }
@@ -165,17 +191,17 @@ button:disabled {
 }
 
 .scene-errors {
-  color: #b00020;
+  color: var(--danger);
   margin: 8px 0 0;
 }
 
 .events {
-  color: #515154;
+  color: var(--text-2);
   font-size: 0.9rem;
 }
 
 .muted {
-  color: #6e6e73;
+  color: var(--muted);
 }
 
 .small {

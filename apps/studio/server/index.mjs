@@ -9,7 +9,7 @@ import { Hono } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
 import { bodyLimit } from 'hono/body-limit';
 import { streamSSE } from 'hono/streaming';
-import { mountAuth } from './auth.mjs';
+import { requireSession } from '@sparks/auth';
 import { FOUNDRY_MODEL, FOUNDRY_TOKEN, authOptions, azureCredential, foundryEnabled, isFoundryToken } from './foundry.mjs';
 import { blobStore, createAllowlist, memoryStore, parseLogins } from './allowlist.mjs';
 import { LIMITS, parseBrief, writeWorkspace } from './brief.mjs';
@@ -44,7 +44,8 @@ const MIME = {
 };
 
 const app = new Hono();
-mountAuth(app);
+// La connexion GitHub est faite par l'app `sparks` ; ici on ne lit que le cookie de session partagé.
+app.use('/api/*', requireSession);
 
 // Moteur choisi par l'utilisateur (cookie, sans état serveur). Foundry : le « jeton » devient un marqueur, toutes les routes en aval s'adaptent.
 // Autorisés : les administrateurs (STUDIO_ADMINS) et la liste gérée sur /#/admin (blob), sans quoi personne.

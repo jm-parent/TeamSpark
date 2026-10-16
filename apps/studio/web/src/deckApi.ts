@@ -1,3 +1,5 @@
+import { withBase } from './base';
+
 export type DeckAnalysis = {
   description: string;
   audience: string;
@@ -11,7 +13,7 @@ export type DeckAnalysis = {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export const slideUrl = (id: string, n: number) => `/api/jobs/${id}/slides/${String(n).padStart(2, '0')}.png`;
+export const slideUrl = (id: string, n: number) => withBase(`/api/jobs/${id}/slides/${String(n).padStart(2, '0')}.png`);
 
 export async function startDeckAnalysis(file: File): Promise<string> {
   const data = new FormData();

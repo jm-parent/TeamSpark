@@ -6,14 +6,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './index.mjs';
 import { endJob } from './jobs.mjs';
-import { seal } from './auth.mjs';
+import { COOKIE, seal } from '@sparks/auth';
 
 process.env.SESSION_SECRET = 'test-secret';
 const here = dirname(fileURLToPath(import.meta.url));
 const jobsDir = mkdtempSync(join(here, '.index-test-'));
 after(() => rmSync(jobsDir, { recursive: true, force: true }));
 
-const sessionCookie = (id) => `sg_session=${seal({ token: `token-${id}`, id, login: `user${id}`, exp: Date.now() + 60_000 })}`;
+const sessionCookie = (id) => `${COOKIE}=${seal({ token: `token-${id}`, id, login: `user${id}`, exp: Date.now() + 60_000 })}`;
 const withSession = (app, id = 1) => ({
   request: (path, init = {}) => app.request(path, { ...init, headers: { cookie: sessionCookie(id), ...init.headers } }),
 });

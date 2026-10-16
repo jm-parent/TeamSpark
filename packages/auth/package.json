@@ -1,0 +1,14 @@
+{
+  "name": "@sparks/auth",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "index.mjs",
+  "exports": "./index.mjs",
+  "scripts": {
+    "test": "node --test *.test.mjs"
+  },
+  "dependencies": {
+    "hono": "^4.6.0"
+  }
+}

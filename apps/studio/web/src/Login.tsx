@@ -1,4 +1,5 @@
 import Brand from './Brand';
+import { loginUrl } from './base';
 import ThemeSwitcher from './Theme';
 
 const FEATURES = ['Fiche project.md', 'Logo et vidéo', 'Connexion sécurisée'];
@@ -21,7 +22,7 @@ export default function Login() {
             l'écran d'équipe. La génération utilise votre accès GitHub Copilot.
           </p>
 
-          <a className="auth-btn" href="/auth/login">
+          <a className="auth-btn" href={loginUrl()}>
             <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true">
               <path
                 fill="currentColor"

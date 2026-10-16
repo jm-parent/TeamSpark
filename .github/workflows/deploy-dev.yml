@@ -1,0 +1,61 @@
+name: Deploy dev
+
+# Chaque merge sur main est déployé en dev. Les apps non touchées par le commit ne sont pas redéployées.
+# Les PR doivent avoir passé ci.yml avant le merge (protection de branche) : main reste vert.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Déployer les trois apps (premier déploiement, ou reprise)
+        type: boolean
+        default: false
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      sparks: ${{ inputs.all || steps.filter.outputs.sparks }}
+      studio: ${{ inputs.all || steps.filter.outputs.studio }}
+      sparkgen: ${{ inputs.all || steps.filter.outputs.sparkgen }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: .github/filters.yml
+
+  sparks:
+    needs: changes
+    if: needs.changes.outputs.sparks == 'true'
+    uses: ./.github/workflows/deploy-app.yml
+    secrets: inherit
+    with:
+      app: sparks
+      environment: dev
+      sha: ${{ github.sha }}
+
+  studio:
+    needs: changes
+    if: needs.changes.outputs.studio == 'true'
+    uses: ./.github/workflows/deploy-app.yml
+    secrets: inherit
+    with:
+      app: studio
+      environment: dev
+      sha: ${{ github.sha }}
+
+  sparkgen:
+    needs: changes
+    if: needs.changes.outputs.sparkgen == 'true'
+    uses: ./.github/workflows/deploy-app.yml
+    secrets: inherit
+    with:
+      app: sparkgen
+      environment: dev
+      sha: ${{ github.sha }}

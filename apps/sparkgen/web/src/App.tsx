@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import BorderBeam from '@sparks/ui/BorderBeam';
+import ShimmerButton from '@sparks/ui/ShimmerButton';
+import ThemePicker from '@sparks/ui/ThemePicker';
 import { startRender, errorMessage, videoUrl, type Job, type JobEvent } from './api.ts';
 import { InputForm } from './InputForm.tsx';
 import { Editor } from './Editor.tsx';
@@ -75,14 +78,15 @@ function RenderPanel({ jobId }: { jobId: string }) {
           {render?.status === 'error' && <p className="alert" role="alert">{render.error ?? 'Le rendu a échoué.'}</p>}
           {render?.status === 'done' && (
             <p>
-              <a href={videoUrl(renderId)} download="video.mp4">
+              <ShimmerButton href={videoUrl(renderId)} download="video.mp4">
                 Télécharger la vidéo
-              </a>
+              </ShimmerButton>
             </p>
           )}
           {pollError && <p className="alert" role="alert">{pollError}</p>}
         </>
       )}
+      {render?.status === 'done' && <BorderBeam size={120} duration={10} />}
     </section>
   );
 }
@@ -140,13 +144,19 @@ export function App() {
 
   return (
     <main className="app">
-      <header>
-        <h1>SparkGen</h1>
-        {jobId && (
-          <button type="button" className="secondary" onClick={() => setJobId(null)}>
-            Nouvelle présentation
-          </button>
-        )}
+      <header className="app-header">
+        <div>
+          <a className="back" href="/">← Sparks</a>
+          <h1>Gen</h1>
+        </div>
+        <div className="app-header-tools">
+          {jobId && (
+            <button type="button" className="secondary" onClick={() => setJobId(null)}>
+              Nouvelle présentation
+            </button>
+          )}
+          <ThemePicker />
+        </div>
       </header>
       {jobId ? (
         <Workspace key={jobId} jobId={jobId} onReset={() => setJobId(null)} />

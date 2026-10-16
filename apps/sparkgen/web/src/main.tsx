@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { StrictMode } from 'react';
+import '@sparks/ui/sparks.css';
 import { App } from './App.tsx';
 import './styles.css';
 
