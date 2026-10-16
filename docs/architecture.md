@@ -155,6 +155,17 @@ az storage account management-policy create --account-name <compte> --policy '{"
 # puis, sur la Container App : STUDIO_HISTORY_URL=https://<compte>.blob.core.windows.net/studio-history
 ```
 
+## SparkGen (apps/sparkgen)
+
+SparkGen est une app indépendante (`apps/sparkgen`) : aucune dépendance d'exécution avec Studio. La carte SparkGen de l'accueil de Studio ouvre son URL, définie par `VITE_SPARKGEN_URL` (défaut `http://localhost:5174`).
+
+- **Ports** : API Hono sur 3002 (`/api/sparkgen`, variable `SPARKGEN_PORT`) ; front Vite sur 5174 (fixé dans `vite.config.ts`, `strictPort`), qui proxifie `/api/sparkgen`.
+- **Modules serveur** (`apps/sparkgen/server/`) : `storyboard.mjs` (schéma, bornes, validation, édition), `extract.mjs` (lecture pptx et docx, contrôle ZIP), `jobs.mjs` (dossiers de job, un job actif par compte), `runner.mjs` (lancement du worker en processus enfant), `worker.mjs` (modes `storyboard` et `render`), `prompts.mjs` (prompts IA), `index.mjs` (routes Hono).
+- **Flux** : entrées (pptx, docx, images, texte) → job `storyboard` (extraction, appel IA, `storyboard.json` en brouillon) → édition, chaque écriture validée côté serveur → validation (`status: validated`, figé) → job `render`, qui suit le storyboard figé sans re-planifier.
+- **Jobs en mémoire** (V1) : le registre des jobs est un `Map` dans `jobs.mjs`, perdu au redémarrage du serveur. Les dossiers de job restent sur disque (`SPARKGEN_JOBS_DIR`, défaut `apps/sparkgen/.jobs`).
+- **Rendu vidéo non branché** : `renderSceneNotWired` (`worker.mjs`) est le point d'extension. Tant qu'il n'est pas remplacé, le job `render` émet un avertissement par scène et se termine sans vidéo.
+- **Sécurité** : le contenu extrait est une donnée pour l'IA, jamais une instruction ; le worker ne lit que le dossier de son job ; le token Copilot passe par stdin.
+
 ## Points d'attention
 
 - La page Studio ne parle à l'extension que par `postMessage` sur la même origine ; l'extension envoie ensuite la visite directement à l'API (hors cookie), avec un jeton à usage unique valable une heure.
