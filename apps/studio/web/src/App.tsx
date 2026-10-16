@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import AppHeader from '@sparks/ui/AppHeader';
 import AccountMenu from './AccountMenu';
 import Achievements, { AchievementToast } from './Achievements';
 import { startAchievements, watchIdle } from './achievementsStore';
-import Brand from './Brand';
+import { loginUrl } from './base';
 import Admin from './Admin';
 import AdminStats from './AdminStats';
 import AdminFeedback from './AdminFeedback';
@@ -46,9 +47,13 @@ export default function App() {
 
   useEffect(() => {
     fetch('/api/me')
-      .then((r) => r.ok ? r.json() : Promise.reject())
+      .then((r) => {
+        // Pas de session : la connexion GitHub se fait sur Sparks, qui nous ramène ici ensuite.
+        if (r.status === 401) location.replace(loginUrl());
+        return r.ok ? r.json() : Promise.reject();
+      })
       .then((u: Exclude<Auth, 'loading' | 'out'>) => setAuth(u))
-      .catch(() => setAuth('out')); // sans session : écran de connexion (la connexion GitHub se fait sur le gateway, qui nous ramène ici)
+      .catch(() => setAuth('out'));
     const onHash = () => (setJobId(idFromHash()), setEditId(editFromHash()), setAdmin(adminFromHash()), setStats(statsFromHash()), setFeedbackPage(feedbackFromHash()), setHistory(historyFromHash()), setResumeId(resumeFromHash()));
     addEventListener('hashchange', onHash);
     return () => removeEventListener('hashchange', onHash);
@@ -73,10 +78,11 @@ export default function App() {
 
   return (
     <div className="app">
-      <header className="bar">
-        <Brand />
-        <AccountMenu account={auth} onLogout={logout} onSparky={() => setDialog('sparky')}         onAchievements={() => setDialog('achievements')} onFeedback={() => setDialog('feedback')} onEngine={() => setDialog('engine')} />
-      </header>
+      <AppHeader
+        app="Studio"
+        appHref="#/"
+        right={<AccountMenu account={auth} onLogout={logout} onSparky={() => setDialog('sparky')} onAchievements={() => setDialog('achievements')} onFeedback={() => setDialog('feedback')} onEngine={() => setDialog('engine')} />}
+      />
       <SparkySettings open={dialog === 'sparky'} onClose={() => setDialog(undefined)} />
       <Achievements open={dialog === 'achievements'} onClose={() => setDialog(undefined)} />
               <Feedback open={dialog === 'feedback'} onClose={() => setDialog(undefined)} />

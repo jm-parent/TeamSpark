@@ -1,17 +1,21 @@
 import { fileURLToPath } from 'node:url';
+import { relative } from 'node:path';
 import { serve } from '@hono/node-server';
+import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { proxy } from 'hono/proxy';
 import { requireSession } from '@sparks/auth';
 import { mountOAuth } from './oauth.mjs';
 
+const WEB_DIST = fileURLToPath(new URL('../web/dist', import.meta.url));
+
 // Chaque app est déployée à part ; le gateway ne fait que les exposer sous une même origine (cookie de session partagé).
 export const targets = (env = process.env) => ({
-  studio: env.STUDIO_URL ?? 'http://localhost:3001',
-  gen: env.GEN_URL ?? 'http://localhost:3002',
+  '/studio': env.STUDIO_URL ?? 'http://localhost:3001',
+  '/gen': env.GEN_URL ?? 'http://localhost:3002',
 });
 
-export function createApp({ env = process.env, fetchImpl } = {}) {
+export function createApp({ env = process.env, fetchImpl, serveFront = true } = {}) {
   const app = new Hono();
   const upstream = targets(env);
 
@@ -19,9 +23,19 @@ export function createApp({ env = process.env, fetchImpl } = {}) {
 
   app.get('/healthz', (c) => c.text('ok'));
 
-  app.get('/api/sparks/me', requireSession, (c) => {
+  // Le rôle d'administrateur est défini par Studio (STUDIO_ADMINS) : on le lui demande, sans bloquer l'entête s'il ne répond pas.
+  const isAdmin = async (c) => {
+    try {
+      const res = await (fetchImpl ?? fetch)(new Request(`${upstream['/studio'].replace(/\/$/, '')}/api/me`, { headers: { cookie: c.req.header('cookie') ?? '' }, signal: AbortSignal.timeout(3000) }));
+      return res.ok && (await res.json()).admin === true;
+    } catch {
+      return false;
+    }
+  };
+
+  app.get('/api/sparks/me', requireSession, async (c) => {
     const { login, name } = c.get('user');
-    return c.json({ login, name });
+    return c.json({ login, name, admin: await isAdmin(c) });
   });
 
   // Le préfixe est retiré : Studio et Gen servent toujours depuis leur racine. Le cookie est transmis, chaque app vérifie elle-même la session.
@@ -36,19 +50,17 @@ export function createApp({ env = process.env, fetchImpl } = {}) {
     });
   };
 
-  app.all('/gen', (c) => c.redirect('/gen/'));
-  app.all('/gen/*', forward(upstream.gen, (p) => p.slice('/gen'.length) || '/'));
+  for (const [prefix, base] of Object.entries(upstream)) {
+    app.all(prefix, (c) => c.redirect(`${prefix}/`));
+    app.all(`${prefix}/*`, forward(base, (p) => p.slice(prefix.length) || '/'));
+  }
+  // L'extension de visite guidée dépose ses captures sur /ext/tours/:id, à la racine de l'origine.
+  app.all('/ext/*', forward(upstream['/studio'], (p) => p));
 
-  // Studio vivait sous /studio : les anciens liens et favoris suivent vers la racine (308 : la méthode est conservée).
-  const legacyStudio = (c) => {
-    const url = new URL(c.req.url);
-    return c.redirect(`${url.pathname.slice('/studio'.length) || '/'}${url.search}`, 308);
-  };
-  app.all('/studio', legacyStudio);
-  app.all('/studio/*', legacyStudio);
-
-  // Studio est l'accueil : tout ce que le gateway ne porte pas lui revient, sans retrait de préfixe (dont /ext, les dépôts de l'extension de visite guidée).
-  app.all('*', forward(upstream.studio, (p) => p));
+  if (serveFront) {
+    app.use('/*', serveStatic({ root: relative(process.cwd(), WEB_DIST).replaceAll('\\', '/') || '.' }));
+    app.get('*', serveStatic({ path: `${relative(process.cwd(), WEB_DIST).replaceAll('\\', '/')}/index.html` }));
+  }
   return app;
 }
 

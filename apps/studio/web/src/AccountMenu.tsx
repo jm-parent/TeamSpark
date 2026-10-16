@@ -1,14 +1,13 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import ThemePicker from './Theme';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import SharedAccountMenu, { AccountIcon as Icon, type Account as BaseAccount } from '@sparks/ui/AccountMenu';
 import { ACHIEVEMENTS, unlock, useAchievements } from './achievementsStore';
 import { dropSeeds } from './seedsStore';
 import { getSparkySnap, sparkyReact } from './sparkyStore';
 
 const SEED_TAPS = 5;
 const SEED_TAPS_MS = 2000;
-const TEAMSPARK_URL = 'https://gentle-dune-0c9b64b03.2.azurestaticapps.net/';
 
-export type Account = { login: string; name?: string; admin?: boolean; foundry?: boolean; engine?: 'copilot' | 'foundry' };
+export type Account = BaseAccount & { foundry?: boolean; engine?: 'copilot' | 'foundry' };
 
 type Quota = {
   source: 'copilot' | 'foundry';
@@ -47,20 +46,9 @@ function useQuota(open: boolean) {
   return { ...state, retry };
 }
 
-const initials = (label: string) => {
-  const parts = label.split(/[\s_.-]+/).filter(Boolean);
-  return (parts.length > 1 ? parts[0][0] + parts[1][0] : label.slice(0, 2)).toUpperCase();
-};
 const number = new Intl.NumberFormat('fr-FR');
 const day = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
 
-function Icon({ children }: { children: ReactNode }) {
-  return (
-    <svg className="account-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {children}
-    </svg>
-  );
-}
 
 function QuotaGauge({ engine, retry, status, quota }: { engine: Account['engine'] } & ReturnType<typeof useQuota>) {
   const taps = useRef<number[]>([]);
@@ -111,71 +99,28 @@ function QuotaGauge({ engine, retry, status, quota }: { engine: Account['engine'
   );
 }
 
-export default function AccountMenu({ account, onLogout, onSparky, onAchievements, onFeedback, onEngine }: { account: Account; onLogout: () => void; onSparky: () => void; onAchievements: () => void; onFeedback: () => void; onEngine: () => void }) {
+type Props = { account: Account; onLogout: () => void; onSparky: () => void; onAchievements: () => void; onFeedback: () => void; onEngine: () => void };
+
+// Menu du compte commun (@sparks/ui), complété par les entrées propres à Studio : quota, Sparky, succès, historique, moteur, administration.
+export default function AccountMenu({ account, onLogout, onSparky, onAchievements, onFeedback, onEngine }: Props) {
   const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
   const quota = useQuota(open);
   const unlockedCount = Object.keys(useAchievements().unlocked).length;
-
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => root.current?.contains(e.target as Node) || setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && (setOpen(false), trigger.current?.focus());
-    document.addEventListener('pointerdown', away);
-    document.addEventListener('keydown', esc);
-    return () => (document.removeEventListener('pointerdown', away), document.removeEventListener('keydown', esc));
-  }, [open]);
-
-  const name = account.name || account.login;
   const engine = account.engine ?? 'copilot';
   const engineLabel = engine === 'foundry' ? 'Foundry (équipe)' : 'GitHub Copilot';
-  const role = account.admin ? 'Admin' : 'Utilisateur';
-  const run = (fn: () => void) => () => (setOpen(false), fn());
 
   return (
-    <div className="account" ref={root}>
-      <button ref={trigger} type="button" className="account-btn" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span className="account-avatar" aria-hidden="true">
-          {initials(name)}
-          <i className="account-dot" />
-        </span>
-        <span className="account-id">
-          <b>{name}</b>
-          <small>{role}</small>
-        </span>
-        <svg className="account-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </button>
-
-      {open && (
-        <div className="account-panel" role="dialog" aria-label="Mon compte">
-          <section className="account-card">
-            <div className="account-who">
-              <span className="account-avatar big" aria-hidden="true">{initials(name)}</span>
-              <div>
-                <b>{name}</b>
-                <code>{account.login}</code>
-              </div>
-              <span className={`account-role${account.admin ? ' admin' : ''}`}>{role}</span>
-            </div>
-            <div className="account-meta">
-              <span>Moteur IA : <b>{engineLabel}</b></span>
-              <span className="account-ok">Connecté</span>
-            </div>
-          </section>
-
-          <QuotaGauge engine={engine} {...quota} />
-
-          <nav className="account-items" aria-label="Paramètres">
-            <div className="account-row">
-              <span>
-                <Icon><circle cx="12" cy="12" r="9" /><path d="M12 3v18M12 3a9 9 0 0 1 0 18" /></Icon>
-                Thème d’affichage
-              </span>
-              <ThemePicker />
-            </div>
+    <SharedAccountMenu
+      account={account}
+      onLogout={onLogout}
+      onThemeChange={() => unlock('theme')}
+      onOpenChange={setOpen}
+      meta={<>Moteur IA : <b>{engineLabel}</b></>}
+      before={<QuotaGauge engine={engine} {...quota} />}
+      items={(close) => {
+        const run = (fn: () => void) => () => (close(), fn());
+        return (
+          <>
             <button type="button" onClick={run(onSparky)}>
               <Icon><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></Icon>
               Personnaliser Sparky
@@ -185,19 +130,9 @@ export default function AccountMenu({ account, onLogout, onSparky, onAchievement
               Succès
               <small>{unlockedCount}/{ACHIEVEMENTS.length}</small>
             </button>
-            <a href="#/history" onClick={() => setOpen(false)}>
+            <a href="#/history" onClick={close}>
               <Icon><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Icon>
               Historique des sessions
-            </a>
-            <a href="/gen/" onClick={() => setOpen(false)}>
-              <Icon><rect x="3" y="6" width="5" height="4" rx="1" /><rect x="9.5" y="6" width="5" height="4" rx="1" /><rect x="16" y="6" width="5" height="4" rx="1" /><path d="M5.5 14v3M12 14v3M18.5 14v3M4 19h16" /></Icon>
-              Gen
-              <small>Storyboard et vidéo</small>
-            </a>
-            <a href={TEAMSPARK_URL} target="_blank" rel="noopener noreferrer" onClick={() => (setOpen(false), unlock('glasses-star'))}>
-              <Icon><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></Icon>
-              TeamSpark ↗
-              <small>Vitrine de l’équipe</small>
             </a>
             <button type="button" onClick={run(onFeedback)}>
               <Icon><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /><path d="M12 8v4M12 16h.01" /></Icon>
@@ -211,31 +146,26 @@ export default function AccountMenu({ account, onLogout, onSparky, onAchievement
               </button>
             )}
             {account.admin && (
-              <a href="#/admin" onClick={() => setOpen(false)}>
+              <a href="#/admin" onClick={close}>
                 <Icon><path d="M12 3 4 6v6c0 4.5 3.2 8 8 9 4.8-1 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></Icon>
                 Administration &amp; Équipe
               </a>
             )}
             {account.admin && (
-              <a href="#/admin/stats" onClick={() => setOpen(false)}>
+              <a href="#/admin/stats" onClick={close}>
                 <Icon><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></Icon>
                 Statistiques de génération
               </a>
             )}
             {account.admin && (
-              <a href="#/admin/feedback" onClick={() => setOpen(false)}>
+              <a href="#/admin/feedback" onClick={close}>
                 <Icon><path d="M4 5h16v11H8l-4 4z" /></Icon>
                 Signalements
               </a>
             )}
-          </nav>
-
-          <button type="button" className="account-out" onClick={run(onLogout)}>
-            <Icon><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></Icon>
-            Se déconnecter
-          </button>
-        </div>
-      )}
-    </div>
+          </>
+        );
+      }}
+    />
   );
 }

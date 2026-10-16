@@ -1,4 +1,4 @@
-import Brand from './Brand';
+import AppHeader from '@sparks/ui/AppHeader';
 import { loginUrl } from './base';
 import ThemeSwitcher from './Theme';
 
@@ -7,10 +7,7 @@ const FEATURES = ['Fiche project.md', 'Logo et vidéo', 'Connexion sécurisée']
 export default function Login() {
   return (
     <div className="auth">
-      <header className="bar">
-        <Brand />
-        <ThemeSwitcher />
-      </header>
+      <AppHeader app="Studio" appHref="#/" right={<ThemeSwitcher />} />
 
       <main className="auth-main">
         <section className="auth-card">
