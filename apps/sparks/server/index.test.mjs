@@ -52,7 +52,7 @@ test('flux SSE et redirections amont passent tels quels', async () => {
   const sse = await app.request('http://sparks.test/studio/events');
   assert.equal(sse.headers.get('content-type'), 'text/event-stream');
   assert.equal(await sse.text(), 'data: 1\n\n');
-  const moved = await app.request('http://sparks.test/gen/moved');
+  const moved = await app.request('http://sparks.test/gen/moved', { headers: { cookie } });
   assert.equal(moved.status, 302);
   assert.equal(moved.headers.get('location'), '/elsewhere');
 });
@@ -69,6 +69,24 @@ test('/api/sparks/me : Studio injoignable, simple utilisateur', async () => {
   assert.equal((await res.json()).admin, false);
 });
 
+test('Gen est réservé aux administrateurs : 401 sans session, 403 pour un non-admin, relais pour un admin', async () => {
+  assert.equal((await app.request('http://sparks.test/gen/')).status, 401);
+
+  const member = createApp({
+    env: { STUDIO_URL: 'http://studio.internal:3001', GEN_URL: 'http://gen.internal:3002' },
+    fetchImpl: (req) => (new URL(req.url).pathname === '/api/me' ? Response.json({ admin: false }) : fakeUpstream(req)),
+    serveFront: false,
+  });
+  seen.length = 0;
+  const denied = await member.request('http://sparks.test/gen/api/x', { headers: { cookie } });
+  assert.equal(denied.status, 403);
+  assert.equal((await member.request('http://sparks.test/gen', { headers: { cookie } })).status, 403);
+  assert.equal(seen.length, 0);
+
+  const ok = await app.request('http://sparks.test/gen/api/x', { headers: { cookie } });
+  assert.equal((await ok.json()).path, '/api/x');
+});
+
 test('/auth/login redirige vers GitHub et refuse un « next » externe', async () => {
   process.env.GITHUB_CLIENT_ID = 'cid';
   process.env.PUBLIC_URL = 'https://sparks.test';
@@ -79,3 +97,30 @@ test('/auth/login redirige vers GitHub et refuse un « next » externe', async (
   for (const bad of ['//evil.com', 'https://evil.com', '/\\evil.com', undefined]) assert.equal(safeNext(bad), '/');
   assert.equal(safeNext('/studio/#/admin'), '/studio/#/admin');
 });
+
+test('après déconnexion, /auth/login force le choix du compte GitHub jusqu’à la connexion', async () => {
+  process.env.GITHUB_CLIENT_ID = 'cid';
+  process.env.GITHUB_CLIENT_SECRET = 'secret';
+  process.env.PUBLIC_URL = 'https://sparks.test';
+  const github = async (req) => {
+    const url = typeof req === 'string' ? req : req.url;
+    if (url === 'https://github.com/login/oauth/access_token') return Response.json({ access_token: 'gho_test' });
+    if (url === 'https://api.github.com/user') return Response.json({ id: 1, login: 'jm' });
+    throw new Error(`URL inattendue : ${url}`);
+  };
+  const oauth = createApp({ env: {}, fetchImpl: github, serveFront: false });
+
+  const login = () => oauth.request('http://sparks.test/auth/login');
+  assert.doesNotMatch((await login()).headers.get('location'), /prompt=select_account/);
+
+  const out = await oauth.request('http://sparks.test/auth/logout', { method: 'POST', headers: { cookie } });
+  assert.match(out.headers.get('set-cookie'), /sparks_switch=1/);
+  const switchCookie = 'sparks_switch=1';
+  assert.match((await oauth.request('http://sparks.test/auth/login', { headers: { cookie: switchCookie } })).headers.get('location'), /prompt=select_account/);
+
+  const cb = await oauth.request('http://sparks.test/auth/callback?code=c&state=s1', { headers: { cookie: `sparks_state=s1; ${switchCookie}` } });
+  assert.equal(cb.status, 302);
+  assert.match(cb.headers.get('set-cookie'), /sparks_switch=;/);
+  assert.doesNotMatch((await oauth.request('http://sparks.test/auth/login')).headers.get('location'), /prompt=select_account/);
+});
+

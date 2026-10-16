@@ -4,6 +4,9 @@ import { cookieOpts, endSession, startSession } from '@sparks/auth';
 
 const STATE_COOKIE = 'sparks_state';
 const NEXT_COOKIE = 'sparks_next';
+// Posé à la déconnexion : la prochaine connexion force le choix du compte GitHub.
+const SWITCH_COOKIE = 'sparks_switch';
+const SWITCH_MS = 30 * 24 * 3600_000;
 
 const required = (name) => {
   const v = process.env[name];
@@ -28,6 +31,7 @@ export function mountOAuth(app, { fetchImpl = fetch } = {}) {
       redirect_uri: redirectUri(),
       scope: 'read:user',
       state,
+      ...(getCookie(c, SWITCH_COOKIE) && { prompt: 'select_account' }),
     }).toString();
     return c.redirect(url.toString());
   });
@@ -62,12 +66,14 @@ export function mountOAuth(app, { fetchImpl = fetch } = {}) {
     if (!userRes.ok) return c.text('Impossible de lire le profil GitHub.', 502);
     const user = await userRes.json();
 
+    deleteCookie(c, SWITCH_COOKIE, { path: '/' });
     startSession(c, { token, id: user.id, login: user.login, name: user.name });
     return c.redirect(next);
   });
 
   app.post('/auth/logout', (c) => {
     endSession(c);
+    setCookie(c, SWITCH_COOKIE, '1', { ...cookieOpts(), maxAge: SWITCH_MS / 1000 });
     return c.json({ ok: true });
   });
 }
