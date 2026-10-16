@@ -4052,6 +4052,14 @@ a.app-card {
   font-size: 11px;
   color: var(--text-2);
 }
+.dash-step-track {
+  display: flex;
+  overflow: hidden;
+}
+.dash-step-track i {
+  height: 100%;
+  transition: width 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.4s;
+}
 .dash-legend {
   display: flex;
   flex-wrap: wrap;

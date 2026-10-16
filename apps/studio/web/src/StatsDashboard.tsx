@@ -80,7 +80,7 @@ export function Ring({ value, on }: { value: number | null; on: boolean }) {
   );
 }
 
-export type TierStat = { id: string; name: string; level: number; n: number; done: number; eurPer20s: number | null; tokensPer20s: number | null; inputPer20s: number | null; outputPer20s: number | null };
+export type TierStat = { id: string; name: string; level: number; n: number; done: number; eurPer20s: number | null; tokensPer20s: number | null; inputPer20s: number | null; outputPer20s: number | null; render20s: number | null; compose20s: number | null; steps: { id: string; ms: number | null }[] };
 
 // Un modèle de coût : montant moyen par 20 s de vidéo, barre proportionnelle au plus cher.
 export function TierCard({ tier, max, on, fmt, i }: { tier: TierStat; max: number; on: boolean; fmt: (n: number | null) => string; i: number }) {
@@ -137,6 +137,35 @@ export function TokenBars({ tiers, hypothesis, on, fmt }: { tiers: TierStat[]; h
         <span><i className="out" /> Sortie</span>
         <span><i className="mark" /> Hypothèse actuelle ({fmt(hypothesis)})</span>
       </p>
+    </div>
+  );
+}
+
+// Temps de rendu ramené à 20 s de vidéo, par modèle de coût ; la composition sert de repère.
+export function RenderTierBars({ tiers, on, fmtMs }: { tiers: TierStat[]; on: boolean; fmtMs: (ms: number | null) => string }) {
+  const max = Math.max(0, ...tiers.map((t) => t.render20s ?? 0));
+  return (
+    <div className="dash-tokens">
+      {tiers.map((t, i) => (
+        <div key={t.id} className={`dash-token-row t${t.level}`} style={css(i)}>
+          <span className="dash-token-name">{t.name}</span>
+          <div className="dash-token-track dash-step-track">
+            {t.render20s != null && (
+              <i style={{ width: on ? `${(t.render20s / max) * 100}%` : 0, background: PALETTE[0] }} title={`Rendu : ${fmtMs(t.render20s)} pour 20 s de vidéo`} />
+            )}
+          </div>
+          <span className="dash-token-val">
+            {t.render20s != null ? (
+              <>
+                <b>{fmtMs(t.render20s)}</b>
+                <small>composition {fmtMs(t.compose20s)} · {t.done} génération{t.done > 1 ? 's' : ''}</small>
+              </>
+            ) : (
+              '–'
+            )}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }

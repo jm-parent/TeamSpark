@@ -59,6 +59,7 @@ const quantile = (vs, q) => {
 
 // Valeur rapportée à 20 s de vidéo demandée ; NaN (ignoré par les moyennes) si la durée ou la valeur manque.
 const per20s = (r, v) => (r.duration && v != null ? v / (r.duration / 20) : NaN);
+const stepPer20s = (done, id) => avg(nums(done.flatMap((r) => r.steps.filter((s) => s.id === id).map((s) => per20s(r, s.ms))), (v) => v));
 
 // Moyennes calculées sur les générations réussies uniquement ; le taux de réussite porte sur toutes.
 export function stat(records) {
@@ -81,6 +82,9 @@ export function stat(records) {
     inputPer20s: avg(nums(done, (r) => per20s(r, r.inputTokens))),
     outputPer20s: avg(nums(done, (r) => per20s(r, r.outputTokens))),
     eurPer20s: avg(nums(done, (r) => per20s(r, r.eur))),
+    // Durées d'étapes ramenées à 20 s de vidéo.
+    render20s: stepPer20s(done, 'video-render'),
+    compose20s: stepPer20s(done, 'video-compose'),
     aiu: avg(nums(done, (r) => r.aiu)),
     eur: avg(nums(done, (r) => r.eur)),
     videoSeconds: avg(nums(done, (r) => r.videoSeconds)),

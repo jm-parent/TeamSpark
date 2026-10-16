@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { bytes, duration, eur, eurFine, int, percent } from './format';
-import { Card, DailyBars, Kpi, StepDonut, TierCard, TokenBars, useReveal, type Day, type TierStat } from './StatsDashboard';
+import { Card, DailyBars, Kpi, RenderTierBars, StepDonut, TierCard, TokenBars, useReveal, type Day, type TierStat } from './StatsDashboard';
 
 type StepStat = { id: string; ms: number | null; inputTokens: number | null; outputTokens: number | null };
 type Stat = {
@@ -117,19 +117,22 @@ export default function AdminStats({ onBack }: { onBack: () => void }) {
               <Card i={6} title="Tokens par 20 s de vidéo" hint="Entrée et sortie, par modèle de coût.">
                 <TokenBars tiers={stats.tiers} hypothesis={stats.estimate.tokensPer20s} on={on} fmt={num} />
               </Card>
+              <Card i={7} title="Temps de rendu pour 20 s de vidéo, par modèle" hint="Durée moyenne du rendu vidéo ramenée à 20 s de vidéo, sur les générations réussies.">
+                <RenderTierBars tiers={stats.tiers} on={on} fmtMs={ms} />
+              </Card>
             </div>
           )}
 
           <div className="dash-grid">
-            <Card i={7} title="Activité" hint={`Générations par jour sur ${days} jours (UTC).`}>
+            <Card i={8} title="Activité" hint={`Générations par jour sur ${days} jours (UTC).`}>
               <DailyBars daily={stats.daily} days={days} on={on} />
             </Card>
-            <Card i={8} title="Temps par étape" hint="Durée moyenne d'une génération.">
+            <Card i={9} title="Temps par étape" hint="Durée moyenne d'une génération.">
               <StepDonut steps={o.steps} label={stepLabel} on={on} fmtMs={ms} />
             </Card>
           </div>
 
-          <Card i={9} title="Détail par étape">
+          <Card i={10} title="Détail par étape">
             <div className="stats-scroll">
               <table className="stats-table">
                 <thead><tr><th>Étape</th><th>Durée moy.</th><th>Tokens entrée</th><th>Tokens sortie</th></tr></thead>
@@ -143,7 +146,7 @@ export default function AdminStats({ onBack }: { onBack: () => void }) {
           </Card>
 
           {kind === 'video' && (
-            <Card i={10} title="Par paramètre">
+            <Card i={11} title="Par paramètre">
               <div className="stats-tabs" role="tablist">
                 {Object.entries(DIMENSIONS).map(([k, label]) => (
                   <button key={k} type="button" role="tab" aria-selected={dim === k} className={dim === k ? 'on' : ''} onClick={() => setDim(k)}>{label}</button>

@@ -70,6 +70,25 @@ test('aggregate : coût et tokens rapportés à 20 s, par modèle de coût, et a
   assert.deepEqual(daily.map((d) => [d.day, d.n, d.done]), [['2026-10-14', 3, 3], ['2026-10-15', 1, 0]]);
 });
 
+test('aggregate : rendu et composition ramenés à 20 s de vidéo', () => {
+  const { tiers } = aggregate([
+    toRecord(job('a', { brief: { model: 'gpt-6-luna', duration: 40 } })),
+    toRecord(job('b', { brief: { model: 'gpt-6-luna', duration: 80 } })),
+    toRecord(job('c', { status: 'error' })),
+  ]);
+  // 40 s de rendu pour 40 s de vidéo, puis pour 80 s : 20 s et 10 s par 20 s de vidéo.
+  assert.equal(tiers[0].render20s, 15_000);
+  assert.equal(tiers[0].compose20s, null);
+  assert.equal(tiers[1].render20s, null);
+});
+
+test('aggregate : durée moyenne par étape, par modèle de coût', () => {
+  const { tiers } = aggregate([toRecord(job('a')), toRecord(job('b', { status: 'error' })), toRecord(job('c', { brief: { model: 'claude-opus-5.5', duration: 40 } }))]);
+  assert.deepEqual(tiers[0].steps.map((s) => [s.id, s.ms]), [['plan', 20_000], ['video-render', 40_000]]);
+  assert.deepEqual(tiers[1].steps, []);
+  assert.deepEqual(tiers[2].steps.map((s) => [s.id, s.ms]), [['plan', 20_000], ['video-render', 40_000]]);
+});
+
 test('toCsv : en-tête avec colonnes par étape, échappement', () => {
   const csv = toCsv([toRecord(job('a', { brief: { model: 'a;b', duration: 40 } }))]);
   const [header, row] = csv.replace('\uFEFF', '').split('\r\n');
