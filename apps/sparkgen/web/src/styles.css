@@ -1,0 +1,191 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1d1d1f;
+  background: #f5f5f7;
+}
+
+body {
+  margin: 0;
+}
+
+.app {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+h1 {
+  font-size: 1.6rem;
+}
+
+.panel,
+.card,
+.editor > .toolbar {
+  background: #fff;
+  border: 1px solid #d2d2d7;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.toolbar h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.scenes {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.card-header h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.card-buttons,
+.actions,
+.regenerate {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.grid .wide,
+.regenerate .wide {
+  grid-column: 1 / -1;
+}
+
+.regenerate {
+  margin-top: 12px;
+}
+
+.regenerate .wide {
+  flex: 1;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid #c7c7cc;
+  border-radius: 6px;
+}
+
+button {
+  font: inherit;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 6px;
+  background: #0071e3;
+  color: #fff;
+  cursor: pointer;
+}
+
+button.secondary {
+  background: #e8e8ed;
+  color: #1d1d1f;
+}
+
+button.danger {
+  background: #ffe5e5;
+  color: #b00020;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.duration {
+  flex: 1;
+  min-width: 240px;
+}
+
+.duration-track {
+  height: 8px;
+  background: #e8e8ed;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.duration-fill {
+  height: 100%;
+  background: #0071e3;
+}
+
+.duration.over .duration-fill {
+  background: #b00020;
+}
+
+.alert {
+  color: #b00020;
+  background: #ffe5e5;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+
+.alert ul {
+  margin: 4px 0 0;
+}
+
+.scene-errors {
+  color: #b00020;
+  margin: 8px 0 0;
+}
+
+.events {
+  color: #515154;
+  font-size: 0.9rem;
+}
+
+.muted {
+  color: #6e6e73;
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+.validate .grid {
+  margin-bottom: 12px;
+}
+
+.validate button {
+  margin-top: 4px;
+}
