@@ -13,7 +13,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   { id: 'hat-folder', icon: '⛏️', title: 'Mineur SrcFlow', hint: 'Générez une vidéo avec SrcFlow.', secret: true, reward: { slot: 'hat', id: 'miner' } },
   { id: 'hat-dollar', icon: '💲', title: 'Gros budget', hint: 'Générez une vidéo au niveau « Très coûteux ».', secret: true, reward: { slot: 'hat', id: 'dollar' } },
   { id: 'glasses-sleep', icon: '😴', title: 'Petite sieste', hint: 'Laissez Studio 5 minutes sans rien faire.', secret: true, reward: { slot: 'glasses', id: 'sleep' } },
-  { id: 'glasses-star', icon: '🤩', title: 'Fan de TeamSpark', hint: 'Ouvrez TeamSpark depuis la page d’accueil.', secret: true, reward: { slot: 'glasses', id: 'star' } },
+  { id: 'glasses-star', icon: '🤩', title: 'Fan de TeamSpark', hint: 'Ouvrez TeamSpark depuis le menu du compte.', secret: true, reward: { slot: 'glasses', id: 'star' } },
   { id: 'glasses-pirate', icon: '🏴‍☠️', title: 'Pirate des médias', hint: 'Générez une vidéo sans aucun média (ni capture, ni logo importé).', secret: true, reward: { slot: 'glasses', id: 'pirate' } },
   { id: 'first-video', icon: '🎬', title: 'Clap de début', hint: 'Générez votre première vidéo.' },
   { id: 'improve', icon: '✨', title: 'Plume affûtée', hint: 'Améliorez votre texte d’orientation avec l’IA.' },

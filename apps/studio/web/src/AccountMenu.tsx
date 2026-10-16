@@ -6,6 +6,7 @@ import { getSparkySnap, sparkyReact } from './sparkyStore';
 
 const SEED_TAPS = 5;
 const SEED_TAPS_MS = 2000;
+const TEAMSPARK_URL = 'https://gentle-dune-0c9b64b03.2.azurestaticapps.net/';
 
 export type Account = { login: string; name?: string; admin?: boolean; foundry?: boolean; engine?: 'copilot' | 'foundry' };
 
@@ -187,6 +188,16 @@ export default function AccountMenu({ account, onLogout, onSparky, onAchievement
             <a href="#/history" onClick={() => setOpen(false)}>
               <Icon><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Icon>
               Historique des sessions
+            </a>
+            <a href="/gen/" onClick={() => setOpen(false)}>
+              <Icon><rect x="3" y="6" width="5" height="4" rx="1" /><rect x="9.5" y="6" width="5" height="4" rx="1" /><rect x="16" y="6" width="5" height="4" rx="1" /><path d="M5.5 14v3M12 14v3M18.5 14v3M4 19h16" /></Icon>
+              Gen
+              <small>Storyboard et vidéo</small>
+            </a>
+            <a href={TEAMSPARK_URL} target="_blank" rel="noopener noreferrer" onClick={() => (setOpen(false), unlock('glasses-star'))}>
+              <Icon><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></Icon>
+              TeamSpark ↗
+              <small>Vitrine de l’équipe</small>
             </a>
             <button type="button" onClick={run(onFeedback)}>
               <Icon><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /><path d="M12 8v4M12 16h.01" /></Icon>

@@ -1,4 +1,4 @@
-# Sparks : gateway (connexion GitHub unique + proxy vers Studio et Gen) et accueil. Pas de Chrome ni ffmpeg.
+# Sparks : gateway (connexion GitHub unique + proxy vers Studio, qui est l'accueil, et Gen). Pas de Chrome ni ffmpeg.
 # Build depuis la racine du dépôt :  docker build -f apps/sparks/Dockerfile -t teamspark-sparks .
 FROM node:24-bookworm-slim
 
@@ -16,7 +16,6 @@ RUN npm ci
 
 COPY packages packages
 COPY apps/sparks apps/sparks
-RUN npm run sparks:build
 
 USER node
 ENV NODE_ENV=production PORT=3000

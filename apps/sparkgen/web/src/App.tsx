@@ -146,7 +146,7 @@ export function App() {
     <main className="app">
       <header className="app-header">
         <div>
-          <a className="back" href="/">← Sparks</a>
+          <a className="back" href="/">← Studio</a>
           <h1>Gen</h1>
         </div>
         <div className="app-header-tools">

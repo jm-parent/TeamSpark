@@ -71,13 +71,13 @@ npm run dev
 
 `npm run dev` démarre le portail ; son manifeste est généré à chaque démarrage.
 
-Studio et Gen se lancent derrière **Sparks**, qui porte la connexion GitHub unique. Copiez [`apps/sparks/.env.example`](apps/sparks/.env.example) vers `apps/sparks/.env` (identifiants de l’application OAuth GitHub, `SESSION_SECRET` aléatoire d’au moins 32 caractères, `PUBLIC_URL=http://localhost:5170`) et [`apps/studio/.env.example`](apps/studio/.env.example) vers `apps/studio/.env` (mêmes `SESSION_SECRET` et `PUBLIC_URL`, sans identifiants OAuth). Gen utilise le même `SESSION_SECRET` (`apps/sparkgen/.env`). L’URL de callback de l’application OAuth est `http://localhost:5170/auth/callback`.
+Studio et Gen se lancent derrière **Sparks**, qui porte la connexion GitHub unique. Copiez [`apps/sparks/.env.example`](apps/sparks/.env.example) vers `apps/sparks/.env` (identifiants de l’application OAuth GitHub, `SESSION_SECRET` aléatoire d’au moins 32 caractères, `PUBLIC_URL=http://localhost:5173`) et [`apps/studio/.env.example`](apps/studio/.env.example) vers `apps/studio/.env` (mêmes `SESSION_SECRET` et `PUBLIC_URL`, sans identifiants OAuth). Gen utilise le même `SESSION_SECRET` (`apps/sparkgen/.env`). L’URL de callback de l’application OAuth est `http://localhost:5173/auth/callback`.
 
 ```sh
 npm run sparks:dev
 ```
 
-Cette commande démarre le gateway Sparks (API sur le port 3000), Studio (API 3001, Vite 5173) et Gen (API 3002, Vite 5174). Ouvrez **http://localhost:5170** : l’accueil Sparks relaie `/studio/` et `/gen/` vers leurs interfaces. La génération utilise votre session GitHub Copilot.
+Cette commande démarre le gateway Sparks (API sur le port 3000), Studio (API 3001, Vite 5173) et Gen (API 3002, Vite 5174). Ouvrez **http://localhost:5173** : c’est Studio, l’accueil ; le Vite de Studio relaie le gateway Sparks et `/gen/`. La génération utilise votre session GitHub Copilot.
 
 Chaque app se lance aussi seule (`npm run studio:dev`, `npm run sparkgen:dev`), mais la connexion passe toujours par Sparks.
 
@@ -92,7 +92,7 @@ npm run extension:build
 npm run extension:test
 ```
 
-Par défaut en développement, `STUDIO_ORIGINS` vaut `http://localhost:5170` (l’origine de Sparks). En production, c’est l’URL publique de Sparks : l’extension dépose ses captures sur `/ext/tours/:id`, relayé par le gateway vers Studio. Sous PowerShell, configurez-la avec `$env:STUDIO_ORIGINS='https://sparks.exemple.com'` avant le build. Après une modification, reconstruisez et rechargez l’extension.
+Par défaut en développement, `STUDIO_ORIGINS` vaut `http://localhost:5173` (l’origine de Sparks). En production, c’est l’URL publique de Sparks : l’extension dépose ses captures sur `/ext/tours/:id`, relayé par le gateway vers Studio. Sous PowerShell, configurez-la avec `$env:STUDIO_ORIGINS='https://sparks.exemple.com'` avant le build. Après une modification, reconstruisez et rechargez l’extension.
 
 ## Ajouter un projet au portail
 
@@ -124,7 +124,6 @@ npm run build -w apps/studio
 npm test -w apps/studio
 npm run extension:build
 npm run extension:test
-npm run sparks:build
 npm run sparks:test
 npm run sparkgen:test
 ```

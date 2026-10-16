@@ -55,7 +55,7 @@ jobs:
         run: |
           case "$APP" in
             sparks)   dockerfile=apps/sparks/Dockerfile;   base=false; path=/healthz ;;
-            studio)   dockerfile=apps/studio/Dockerfile;   base=true;  path=/studio/ ;;
+            studio)   dockerfile=apps/studio/Dockerfile;   base=true;  path=/ ;;
             sparkgen) dockerfile=apps/sparkgen/Dockerfile; base=true;  path=/gen/ ;;
             *) echo "::error::App inconnue : $APP"; exit 1 ;;
           esac

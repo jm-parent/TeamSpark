@@ -3,7 +3,6 @@ import AccountMenu from './AccountMenu';
 import Achievements, { AchievementToast } from './Achievements';
 import { startAchievements, watchIdle } from './achievementsStore';
 import Brand from './Brand';
-import { loginUrl } from './base';
 import Admin from './Admin';
 import AdminStats from './AdminStats';
 import AdminFeedback from './AdminFeedback';
@@ -47,13 +46,9 @@ export default function App() {
 
   useEffect(() => {
     fetch('/api/me')
-      .then((r) => {
-        // Pas de session : la connexion GitHub se fait sur Sparks, qui nous ramène ici ensuite.
-        if (r.status === 401) location.replace(loginUrl());
-        return r.ok ? r.json() : Promise.reject();
-      })
+      .then((r) => r.ok ? r.json() : Promise.reject())
       .then((u: Exclude<Auth, 'loading' | 'out'>) => setAuth(u))
-      .catch(() => setAuth('out'));
+      .catch(() => setAuth('out')); // sans session : écran de connexion (la connexion GitHub se fait sur le gateway, qui nous ramène ici)
     const onHash = () => (setJobId(idFromHash()), setEditId(editFromHash()), setAdmin(adminFromHash()), setStats(statsFromHash()), setFeedbackPage(feedbackFromHash()), setHistory(historyFromHash()), setResumeId(resumeFromHash()));
     addEventListener('hashchange', onHash);
     return () => removeEventListener('hashchange', onHash);
@@ -65,7 +60,7 @@ export default function App() {
       if (typeof auth === 'object') clearDraft(auth.login); // le brouillon ne reste pas sur un poste partagé
       location.assign('/');
     });
-  const reset = () => (location.hash = '#/studio');
+  const reset = () => (location.hash = '#/');
 
   if (auth === 'loading') return null;
   if (auth === 'out')

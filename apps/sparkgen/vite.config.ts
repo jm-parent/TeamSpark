@@ -3,7 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 // Servi sous /gen/ derrière le gateway Sparks, qui retire le préfixe ; en production, le serveur Hono sert le front à la racine.
-// En dev, le point d'entrée est le Vite de l'app `sparks` (localhost:5170) qui relaie /gen ici.
+// En dev, le point d'entrée est le Vite de Studio (localhost:5173) qui relaie /gen ici.
 export default defineConfig({
   root: 'web',
   base: '/gen/',
