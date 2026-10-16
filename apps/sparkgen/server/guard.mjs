@@ -4,7 +4,8 @@ import { dirname, resolve, sep } from 'node:path';
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const within = (p, roots) => roots.some((r) => p === r || p.startsWith(r + sep));
 
-const SHELL_BAD = /`|\$\(|\b(curl|wget|nc|ssh|scp|powershell|pwsh|eval|env|printenv)\b|\b(bash|sh)\s+-c\b|\/proc\/|(\.\.\/){3}|\s-(exec|execdir|ok|delete)\b/;
+// Une commande ne sort jamais du dossier du job : pas de « .. », de chemin absolu, de ~ ni de variable d'environnement.
+const SHELL_BAD = /`|\$\(|\b(curl|wget|nc|ssh|scp|powershell|pwsh|eval|env|printenv)\b|\b(bash|sh)\s+-c\b|\/proc\/|\.\.|\s-(exec|execdir|ok|delete)\b|(^|[\s"'=])(\/|~|\\\\)|[A-Za-z]:[\\/]|\$env:|%\w+%/;
 
 // Variables qui changeraient le comportement d'un outil autorisé : jamais assignables.
 const ASSIGN_OK = /^(?!NODE_|NPM_|npm_|PATH=|LD_|BASH_|ENV=|IFS=|SHELL=|HOME=|PYTHON)[A-Za-z_]\w*=\S*$/;

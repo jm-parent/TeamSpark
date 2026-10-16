@@ -27,7 +27,7 @@ export function buildRenderPrompt(storyboard) {
     '1. Lis le skill hyperframes une seule fois, puis écris une composition HTML dans ./composition/index.html : une section par scène, dans l’ordre, de la durée indiquée.',
     `2. Valide avec « npx --yes hyperframes check », puis rends avec « npx --yes hyperframes render --output ${VIDEO} » (adapte les arguments selon le skill hyperframes-cli). Le téléchargement du CLI par npx est autorisé ; ne cherche pas hyperframes avec which ou Get-Command.`,
     `3. Vérifie que ${VIDEO} existe, puis termine par un court récapitulatif. N’invente rien.`,
-    'Le dossier courant est déjà le dossier du job : ne fais ni cd ni Set-Location. Ne réinstalle aucun skill. Ne lis que les fichiers du dossier courant et des skills.',
+    'Le dossier courant est déjà le dossier du job : ne fais ni cd ni Set-Location. Utilise uniquement des chemins relatifs (sans « .. » ni chemin absolu). Ne réinstalle aucun skill. Ne lis que les fichiers du dossier courant et des skills.',
   ].join('\n');
 }
 
