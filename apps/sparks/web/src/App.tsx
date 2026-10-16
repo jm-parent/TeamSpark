@@ -1,22 +1,83 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import BorderBeam from '@sparks/ui/BorderBeam';
+import MagicCard from '@sparks/ui/MagicCard';
+import ProfileMenu from '@sparks/ui/ProfileMenu';
 import ShimmerButton from '@sparks/ui/ShimmerButton';
 import ThemePicker from '@sparks/ui/ThemePicker';
 
 type Me = { login: string; name?: string };
 
-const TOOLS = [
+const TEAMSPARK_URL = 'https://gentle-dune-0c9b64b03.2.azurestaticapps.net/';
+
+const art = (children: ReactNode) => (
+  <svg viewBox="0 0 160 90" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    {children}
+  </svg>
+);
+
+const APPS: { name: string; text: string; image: ReactNode; href: string; external?: boolean; cta: string }[] = [
   {
-    href: '/studio/',
-    name: 'Studio',
-    text: 'Transformez une initiative (dépôt, dossier, présentation, parcours à l’écran) en fiche project.md, logo et vidéo.',
+    name: 'TeamSpark',
+    text: 'Vitrine des initiatives de l’équipe : découvrez les projets, leurs fonctionnalités et les personnes derrière.',
+    image: <img src="/teamspark-logo.png" alt="" />,
+    href: TEAMSPARK_URL,
+    external: true,
+    cta: 'Ouvrir TeamSpark ↗',
   },
   {
-    href: '/gen/',
+    name: 'Studio',
+    text: 'Transformez votre initiative en vidéo de présentation : dépôt, dossier, présentation ou parcours à l’écran, l’IA fait le reste.',
+    image: art(
+      <>
+        <rect x="30" y="14" width="100" height="62" rx="8" />
+        <path d="m70 32 26 14-26 14z" />
+        <path d="M44 84h72" />
+      </>,
+    ),
+    href: '/studio/#/studio',
+    cta: 'Ouvrir Studio →',
+  },
+  {
     name: 'Gen',
-    text: 'Générez un storyboard puis une vidéo à partir d’un PowerPoint, d’un Word ou d’un texte saisi à la main.',
+    text: 'Générez un storyboard puis une vidéo à partir d’un PowerPoint, d’un Word ou d’un contenu saisi à la main.',
+    image: art(
+      <>
+        <rect x="14" y="20" width="40" height="28" rx="4" />
+        <rect x="60" y="20" width="40" height="28" rx="4" />
+        <rect x="106" y="20" width="40" height="28" rx="4" />
+        <path d="M34 60v8m46-8v8m46-8v8M24 72h112" />
+      </>,
+    ),
+    href: '/gen/',
+    cta: 'Ouvrir Gen →',
   },
 ];
+
+const Brand = () => (
+  <a href="/" className="flex items-center gap-2 font-title text-lg font-bold text-fg no-underline" aria-label="Accueil Sparks">
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" className="text-accent-text">
+      <path fill="currentColor" d="M13 2 4 14h6l-1 8 9-12h-6z" />
+    </svg>
+    Sparks
+  </a>
+);
+
+function Shell({ children, right }: { children: ReactNode; right: ReactNode }) {
+  return (
+    <div className="relative min-h-screen overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-1/3 left-1/2 h-[80vh] w-[80vw] -translate-x-1/2 animate-aurora rounded-full opacity-90 blur-3xl"
+        style={{ background: 'radial-gradient(closest-side, var(--glow-b), transparent), radial-gradient(closest-side, var(--glow-a), transparent)' }}
+      />
+      <header className="relative z-20 flex items-center justify-between border-b border-line px-6 py-4">
+        <Brand />
+        {right}
+      </header>
+      <main className="relative z-10">{children}</main>
+    </div>
+  );
+}
 
 const GitHubMark = () => (
   <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true">
@@ -27,79 +88,58 @@ const GitHubMark = () => (
   </svg>
 );
 
-function Shell({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
-  return (
-    <div className="relative min-h-screen overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-1/3 left-1/2 h-[80vh] w-[80vw] -translate-x-1/2 animate-aurora rounded-full opacity-90 blur-3xl"
-        style={{ background: 'radial-gradient(closest-side, var(--glow-b), transparent), radial-gradient(closest-side, var(--glow-a), transparent)' }}
-      />
-      <header className="relative z-10 flex items-center justify-between border-b border-line px-6 py-3">
-        <span className="font-title text-lg font-bold">
-          <span className="text-accent">⚡</span> Sparks
-        </span>
-        <div className="flex items-center gap-4">
-          {right}
-          <ThemePicker />
-        </div>
-      </header>
-      <main className="relative z-10 grid place-items-center px-6 py-16">{children}</main>
-    </div>
-  );
-}
-
 function Login() {
   return (
-    <Shell>
-      <section className="relative w-full max-w-md rounded-2xl border border-line bg-panel/80 p-8 shadow-[var(--shadow)] backdrop-blur">
-        <h1 className="font-title text-3xl font-bold leading-tight">
-          Vos outils d’équipe, <em className="not-italic text-accent-text">en un seul endroit</em>
-        </h1>
-        <p className="mt-4 text-sm leading-relaxed text-fg-2">
-          Une seule connexion GitHub pour Studio et Gen. La génération utilise votre accès GitHub Copilot.
-        </p>
-        <ShimmerButton className="mt-6 w-full" href={`/auth/login?next=${encodeURIComponent(location.pathname)}`}>
-          <GitHubMark />
-          Se connecter avec GitHub
-        </ShimmerButton>
-        <p className="mt-6 border-t border-line pt-4 text-xs text-fg-2">
-          Aucune autorisation superflue requise. Vos dépôts privés restent strictement confidentiels.
-        </p>
-        <BorderBeam size={120} duration={10} />
-      </section>
+    <Shell right={<ThemePicker />}>
+      <div className="grid place-items-center px-6 py-16">
+        <section className="relative w-full max-w-md rounded-2xl border border-line bg-panel/80 p-8 shadow-[var(--shadow)] backdrop-blur">
+          <h1 className="font-title text-3xl font-bold leading-tight">
+            Vos outils d’équipe, <em className="not-italic text-accent-text">en un seul endroit</em>
+          </h1>
+          <p className="mt-4 text-sm leading-relaxed text-fg-2">
+            Une seule connexion GitHub pour Studio et Gen. La génération utilise votre accès GitHub Copilot.
+          </p>
+          <ShimmerButton className="mt-6 w-full" href={`/auth/login?next=${encodeURIComponent(location.pathname)}`}>
+            <GitHubMark />
+            Se connecter avec GitHub
+          </ShimmerButton>
+          <p className="mt-6 border-t border-line pt-4 text-xs text-fg-2">
+            Aucune autorisation superflue requise. Vos dépôts privés restent strictement confidentiels.
+          </p>
+          <BorderBeam size={120} duration={10} />
+        </section>
+      </div>
     </Shell>
   );
 }
 
-function Launcher({ me }: { me: Me }) {
+function Home({ me }: { me: Me }) {
   const logout = () => fetch('/auth/logout', { method: 'POST' }).then(() => location.reload());
+  // Succès « lunettes » de Studio : se débloque en ouvrant TeamSpark.
+  const unlockGlassesStar = () => void fetch('/studio/api/achievements/glasses-star', { method: 'POST', keepalive: true }).catch(() => {});
+
   return (
-    <Shell
-      right={
-        <span className="flex items-center gap-3 text-sm text-fg-2">
-          {me.name ?? me.login}
-          <button type="button" onClick={logout} className="cursor-pointer rounded-lg border border-line bg-transparent px-3 py-1 text-fg-2 hover:text-fg">
-            Se déconnecter
-          </button>
-        </span>
-      }
-    >
-      <div className="w-full max-w-3xl">
-        <h1 className="font-title text-3xl font-bold">Bonjour {me.name?.split(' ')[0] ?? me.login}</h1>
-        <p className="mt-2 text-fg-2">Choisissez l’outil que vous souhaitez utiliser.</p>
-        <div className="mt-8 grid gap-6 sm:grid-cols-2">
-          {TOOLS.map((t) => (
-            <a
-              key={t.name}
-              href={t.href}
-              className="group relative block rounded-2xl border border-line bg-panel/80 p-6 text-inherit no-underline shadow-[var(--shadow)] transition-transform hover:-translate-y-1"
+    <Shell right={<ProfileMenu name={me.name || me.login} login={me.login} onLogout={logout} />}>
+      <div className="mx-auto grid max-w-5xl gap-8 px-6 py-12">
+        <div>
+          <h1 className="font-title text-3xl font-bold">Vos applications</h1>
+          <p className="mt-2 text-fg-2">Choisissez l’outil que vous souhaitez utiliser.</p>
+        </div>
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {APPS.map((a) => (
+            <MagicCard
+              key={a.name}
+              href={a.href}
+              {...(a.external && { target: '_blank', rel: 'noopener noreferrer' })}
+              onClick={a.href === TEAMSPARK_URL ? unlockGlassesStar : undefined}
             >
-              <h2 className="font-title text-2xl font-bold">{t.name}</h2>
-              <p className="mt-3 text-sm leading-relaxed text-fg-2">{t.text}</p>
-              <span className="mt-5 inline-block text-sm font-semibold text-accent-text">Ouvrir {t.name} →</span>
-              <BorderBeam size={90} duration={12} className="opacity-0 group-hover:opacity-100" />
-            </a>
+              <span className="grid h-36 place-items-center overflow-hidden rounded-lg border border-accent-line bg-accent-soft text-accent-text [&_img]:max-h-30 [&_img]:max-w-[70%] [&_img]:object-contain [&_svg]:max-h-30 [&_svg]:max-w-[70%]">
+                {a.image}
+              </span>
+              <h2 className="font-title text-xl font-bold">{a.name}</h2>
+              <p className="text-sm leading-relaxed text-fg-2">{a.text}</p>
+              <span className="text-sm font-semibold text-accent-text">{a.cta}</span>
+            </MagicCard>
           ))}
         </div>
       </div>
@@ -118,5 +158,5 @@ export default function App() {
   }, []);
 
   if (me === 'loading') return null;
-  return me === 'out' ? <Login /> : <Launcher me={me} />;
+  return me === 'out' ? <Login /> : <Home me={me} />;
 }
