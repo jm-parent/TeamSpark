@@ -8,6 +8,9 @@
     "test": "npm test -w apps/teamspark",
     "studio:dev": "npm run dev -w apps/studio",
     "studio:build": "npm run build -w apps/studio",
+    "sparkgen:dev": "npm run dev -w apps/sparkgen",
+    "sparkgen:build": "npm run build -w apps/sparkgen",
+    "sparkgen:test": "npm test -w apps/sparkgen",
     "extension:build": "npm run build -w apps/extension",
     "extension:test": "npm test -w apps/extension"
   }
