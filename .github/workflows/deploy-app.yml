@@ -54,9 +54,10 @@ jobs:
       - name: Resolve names
         run: |
           case "$APP" in
-            sparks)   dockerfile=apps/sparks/Dockerfile;   base=false; path=/healthz ;;
-            studio)   dockerfile=apps/studio/Dockerfile;   base=true;  path=/studio/ ;;
-            sparkgen) dockerfile=apps/sparkgen/Dockerfile; base=true;  path=/gen/ ;;
+            sparks)   dockerfile=apps/sparks/Dockerfile;   base=false; path=/healthz; expect=200 ;;
+            studio)   dockerfile=apps/studio/Dockerfile;   base=true;  path=/studio/; expect=200 ;;
+            # Gen est réservé aux administrateurs : sans session, le gateway répond 401 avant tout relais.
+            sparkgen) dockerfile=apps/sparkgen/Dockerfile; base=true;  path=/gen/; expect=401 ;;
             *) echo "::error::App inconnue : $APP"; exit 1 ;;
           esac
           case "$TARGET" in
@@ -70,6 +71,7 @@ jobs:
             echo "DOCKERFILE=$dockerfile"
             echo "NEEDS_BASE=$base"
             echo "SMOKE_PATH=$path"
+            echo "SMOKE_EXPECT=$expect"
           } >> "$GITHUB_ENV"
 
       # Image de base commune à Studio et Gen : reconstruite seulement si docker/base.Dockerfile change (tag = hash du fichier).
@@ -136,8 +138,8 @@ jobs:
           for _ in $(seq 1 18); do
             code=$(curl -s -o /dev/null -w '%{http_code}' "$url" || true)
             echo "$url -> $code"
-            [ "$code" = 200 ] && exit 0
+            [ "$code" = "$SMOKE_EXPECT" ] && exit 0
             sleep 10
           done
-          echo "::error::$url ne répond pas 200 après le déploiement."
+          echo "::error::$url ne répond pas $SMOKE_EXPECT après le déploiement."
           exit 1
