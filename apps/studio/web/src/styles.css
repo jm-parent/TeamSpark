@@ -1,4 +1,5 @@
 @import '@sparks/ui/theme.css';
+@import '@sparks/ui/header.css';
 
 * {
   box-sizing: border-box;
@@ -206,13 +207,6 @@ pre {
     radial-gradient(50% 40% at 50% 100%, var(--glow-b), transparent 70%),
     var(--canvas);
 }
-.bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid var(--line);
-}
 .bar .link {
   color: var(--text-2);
   font-size: 13px;
@@ -220,180 +214,6 @@ pre {
 }
 .bar .link:hover {
   color: var(--text);
-}
-.account {
-  position: relative;
-}
-.account-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.35rem 0.6rem 0.35rem 0.4rem;
-  font: inherit;
-  color: var(--text);
-  text-align: left;
-  background: var(--field);
-  border: 1px solid var(--line-hi);
-  border-radius: 12px;
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
-}
-.account-btn:hover,
-.account-btn[aria-expanded='true'] {
-  border-color: var(--accent-mid);
-  background: var(--tint);
-}
-.account-btn:focus-visible {
-  outline: 2px solid var(--accent-hi);
-  outline-offset: 2px;
-}
-.account-avatar {
-  position: relative;
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--accent-text);
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-mid);
-  border-radius: 10px;
-}
-.account-avatar.big {
-  width: 48px;
-  height: 48px;
-  font-size: 16px;
-  color: var(--on-accent);
-  background: linear-gradient(135deg, var(--accent-hi), var(--accent));
-  border: 0;
-  border-radius: 12px;
-}
-.account-dot {
-  position: absolute;
-  right: -3px;
-  bottom: -3px;
-  width: 10px;
-  height: 10px;
-  background: #22c55e;
-  border: 2px solid var(--field);
-  border-radius: 50%;
-}
-.account-id {
-  display: grid;
-  line-height: 1.2;
-}
-.account-id b {
-  max-width: 14ch;
-  overflow: hidden;
-  font-size: 14px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.account-id small {
-  font-size: 12px;
-  color: var(--text-2);
-}
-.account-chevron {
-  color: var(--text-2);
-  transition: transform 0.2s;
-}
-.account-btn[aria-expanded='true'] .account-chevron {
-  transform: rotate(180deg);
-}
-.account-panel {
-  position: absolute;
-  z-index: 100;
-  top: calc(100% + 8px);
-  right: 0;
-  display: grid;
-  gap: 0.75rem;
-  width: min(360px, calc(100vw - 2rem));
-  padding: 0.75rem;
-  color: var(--text);
-  background: var(--panel);
-  border: 1px solid var(--line-hi);
-  border-radius: 14px;
-  box-shadow: var(--shadow);
-  transform-origin: top right;
-  animation: account-in 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.1);
-}
-@keyframes account-in {
-  from {
-    opacity: 0;
-    translate: 0 -6px;
-    scale: 0.97;
-  }
-}
-.account-card {
-  display: grid;
-  gap: 0.75rem;
-  padding: 0.85rem;
-  background: var(--field);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.account-who {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-.account-who > div {
-  display: grid;
-  min-width: 0;
-  gap: 0.15rem;
-}
-.account-who b {
-  overflow: hidden;
-  font-size: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.account-who code {
-  overflow: hidden;
-  font-size: 12px;
-  color: var(--text-2);
-  text-overflow: ellipsis;
-}
-.account-role {
-  flex: none;
-  margin-left: auto;
-  padding: 0.15rem 0.6rem;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-2);
-  background: var(--raised);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-}
-.account-role.admin {
-  color: var(--accent-text);
-  background: var(--accent-soft);
-  border-color: var(--accent-mid);
-}
-.account-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding-top: 0.6rem;
-  font-size: 12px;
-  color: var(--text-2);
-  border-top: 1px solid var(--line);
-}
-.account-meta b {
-  color: var(--text);
-}
-.account-ok::before {
-  content: '';
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 0.4rem;
-  background: #22c55e;
-  border-radius: 50%;
 }
 .account-quota,
 .account-quota-note {
@@ -442,95 +262,10 @@ pre {
 .account-quota.critical .account-quota-head b {
   color: var(--danger);
 }
-.account-items {
-  display: grid;
-  gap: 0.15rem;
-}
-.account-items > button,
-.account-items > a,
-.account-row,
-.account-out {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.6rem 0.65rem;
-  font: inherit;
-  font-size: 14px;
-  color: var(--text);
-  text-align: left;
-  text-decoration: none;
-  background: none;
-  border: 0;
-  border-radius: 8px;
-}
-.account-items > button,
-.account-items > a,
-.account-out {
-  cursor: pointer;
-}
-.account-items > button:hover,
-.account-items > a:hover,
-.account-out:hover {
-  background: var(--tint);
-}
-.account-items > button:focus-visible,
-.account-items > a:focus-visible,
-.account-out:focus-visible {
-  outline: 2px solid var(--accent-hi);
-  outline-offset: -2px;
-}
-.account-items small {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--text-2);
-}
-.account-row {
-  justify-content: space-between;
-}
-.account-row > span:first-child {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-.account-icon {
-  flex: none;
-  color: var(--text-2);
-}
-.account-out {
-  width: 100%;
-  color: var(--danger);
-  border-top: 1px solid var(--line);
-  border-radius: 0 0 8px 8px;
-}
-.account-out .account-icon {
-  color: inherit;
-}
 @media (prefers-reduced-motion: reduce) {
-  .account-panel {
-    animation: none;
-  }
   .account-gauge i {
     transition: none;
   }
-}
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.brand a {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: inherit;
-  text-decoration: none;
-}
-.brand svg,
-.brand .brand-app {
-  color: var(--accent-text);
 }
 .auth-main {
   flex: 1;
@@ -1957,12 +1692,6 @@ pre {
     transform: translate(6%, 8%) scale(1.15);
   }
 }
-@keyframes bolt {
-  50% {
-    filter: drop-shadow(0 0 6px var(--accent-text));
-    transform: scale(1.12);
-  }
-}
 @keyframes grid-scroll {
   to {
     background-position: 0 48px;
@@ -2079,10 +1808,6 @@ pre {
     background-position: -200% 0;
   }
 }
-.brand svg {
-  animation: bolt 2.4s ease-in-out infinite;
-}
-
 /* Cartes de choix : halo qui suit le curseur */
 .kind-card {
   position: relative;

@@ -243,7 +243,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
   // Dernière étape atteinte pour ce parcours (0 si aucune) : sert à reprendre et à refuser un saut en avant.
   const furthest = (kind: Kind) => stepsFor(kind).reduce((last, s, i) => (draft.reached.includes(s.id) ? i : last), 0);
 
-  // `/` est l'entrée de l'app : reprise du parcours en cours s'il y en a un, sinon choix du parcours. `#/studio` : ancien lien (/studio/#/studio).
+  // `/studio/` est l'entrée de l'app : reprise du parcours en cours s'il y en a un, sinon choix du parcours. `#/studio` : ancien lien (/studio/#/studio).
   useEffect(() => {
     if (ready && ['', '#', '#/', '#/studio'].includes(location.hash) && draft.kind) location.replace(hashFor(draft.kind, furthest(draft.kind)));
   }, [ready]);

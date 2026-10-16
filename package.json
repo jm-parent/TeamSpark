@@ -4,6 +4,7 @@
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
     "sparks:dev": "concurrently -k -n sparks,studio,gen \"npm run dev -w apps/sparks\" \"npm run dev -w apps/studio\" \"npm run dev -w apps/sparkgen\"",
+    "sparks:build": "npm run build -w apps/sparks",
     "sparks:test": "npm test -w packages/auth -w apps/sparks",
     "dev": "npm run dev -w apps/teamspark",
     "build": "npm run build -w apps/teamspark",

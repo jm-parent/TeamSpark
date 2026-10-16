@@ -1,11 +1,27 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import AccountMenu, { type Account } from '@sparks/ui/AccountMenu';
+import AppHeader from '@sparks/ui/AppHeader';
 import BorderBeam from '@sparks/ui/BorderBeam';
 import ShimmerButton from '@sparks/ui/ShimmerButton';
-import ThemePicker from '@sparks/ui/ThemePicker';
 import { startRender, errorMessage, videoUrl, type Job, type JobEvent } from './api.ts';
 import { InputForm } from './InputForm.tsx';
 import { Editor } from './Editor.tsx';
 import { useJob } from './useJob.ts';
+
+// Identité et rôle viennent du gateway Sparks ; sans session, on passe par la connexion unique.
+function useMe() {
+  const [me, setMe] = useState<Account>();
+  useEffect(() => {
+    fetch('/api/sparks/me')
+      .then((r) => {
+        if (r.status === 401) window.location.assign(`/auth/login?next=${encodeURIComponent(window.location.pathname)}`);
+        return r.ok ? r.json() : Promise.reject();
+      })
+      .then(setMe)
+      .catch(() => {});
+  }, []);
+  return me;
+}
 
 function describeEvent(event: JobEvent): string | null {
   switch (event.type) {
@@ -141,28 +157,27 @@ function Workspace({ jobId, onReset }: { jobId: string; onReset: () => void }) {
 
 export function App() {
   const [jobId, setJobId] = useState<string | null>(null);
+  const me = useMe();
+
+  const logout = () => fetch('/auth/logout', { method: 'POST' }).then(() => window.location.assign('/'));
 
   return (
-    <main className="app">
-      <header className="app-header">
-        <div>
-          <a className="back" href="/">← Studio</a>
-          <h1>Gen</h1>
-        </div>
-        <div className="app-header-tools">
-          {jobId && (
+    <>
+      <AppHeader app="Gen" appHref="/gen/" right={me && <AccountMenu account={me} onLogout={logout} />} />
+      <main className="app">
+        {jobId && (
+          <div className="app-toolbar">
             <button type="button" className="secondary" onClick={() => setJobId(null)}>
               Nouvelle présentation
             </button>
-          )}
-          <ThemePicker />
-        </div>
-      </header>
-      {jobId ? (
-        <Workspace key={jobId} jobId={jobId} onReset={() => setJobId(null)} />
-      ) : (
-        <InputForm onCreated={setJobId} />
-      )}
-    </main>
+          </div>
+        )}
+        {jobId ? (
+          <Workspace key={jobId} jobId={jobId} onReset={() => setJobId(null)} />
+        ) : (
+          <InputForm onCreated={setJobId} />
+        )}
+      </main>
+    </>
   );
 }

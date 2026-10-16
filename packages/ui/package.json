@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./theme.css": "./src/theme.css",
+    "./header.css": "./src/header.css",
     "./sparks.css": "./src/sparks.css",
     "./*": "./src/*.tsx"
   },

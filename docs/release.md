@@ -26,7 +26,7 @@ Les données de dev étant celles de la production, les tests en dev écrivent d
 ## Au quotidien
 
 1. Ouvrir une pull request : `ci.yml` exécute les tests et les builds. Protéger `main` en exigeant ce contrôle, car `deploy-dev.yml` suppose un `main` vert.
-2. Merger : `deploy-dev.yml` construit et déploie en dev uniquement les apps touchées (filtres dans `.github/filters.yml`). Un test de fumée vérifie ensuite `<sparks dev>/healthz`, `/` (Studio) ou `/gen/`.
+2. Merger : `deploy-dev.yml` construit et déploie en dev uniquement les apps touchées (filtres dans `.github/filters.yml`). Un test de fumée vérifie ensuite `<sparks dev>/healthz`, `/studio/` ou `/gen/`.
 3. Tester en dev sur `https://teamspark-sparks-dev.<domaine>`.
 4. Quand le dev est bon, publier la release (le commit ciblé doit être sur `main`) :
 
