@@ -52,6 +52,12 @@ export function endJob(jobId, status) {
   requireJob(jobId).status = status;
 }
 
+// Lecture seule de l'état d'un job (utilisée par les routes HTTP).
+export function getJob(jobId) {
+  const job = requireJob(jobId);
+  return { id: job.id, account: job.account, kind: job.kind, status: job.status, dir: job.dir };
+}
+
 export function readStoryboard(jobId) {
   const path = join(requireJob(jobId).dir, FILE);
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
