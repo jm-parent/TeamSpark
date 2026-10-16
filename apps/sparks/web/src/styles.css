@@ -1,18 +1,20 @@
-/* Base minimale : sparks.css n'embarque pas le preflight de Tailwind. */
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-body {
-  margin: 0;
-  min-height: 100vh;
-  background: var(--canvas);
-  color: var(--text);
-  font-family: var(--font-body);
-}
-h1,
-h2,
-p {
-  margin: 0;
+/* Base minimale : sparks.css n'embarque pas le preflight de Tailwind. Dans la couche `base` : une règle hors couche l'emporterait sur les utilitaires (mt-4…). */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--canvas);
+    color: var(--text);
+    font-family: var(--font-body);
+  }
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
 }

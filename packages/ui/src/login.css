@@ -1,0 +1,206 @@
+/* Écran de connexion commun (LoginScreen) : aurore, grille en perspective, carte avec faisceau lumineux. */
+@property --beam {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes beam-spin {
+  to {
+    --beam: 360deg;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes drift {
+  50% {
+    transform: translate(6%, 8%) scale(1.15);
+  }
+}
+@keyframes grid-scroll {
+  to {
+    background-position: 0 48px;
+  }
+}
+@keyframes shimmer-text {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.auth {
+  position: relative;
+  overflow: hidden;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  color: var(--text);
+  font-family: 'Inter', system-ui, sans-serif;
+  background:
+    radial-gradient(60% 40% at 50% 0%, var(--glow-a), transparent 70%),
+    radial-gradient(50% 40% at 50% 100%, var(--glow-b), transparent 70%),
+    var(--canvas);
+}
+.auth > * {
+  position: relative;
+  z-index: 1;
+}
+.auth::before,
+.auth::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+}
+.auth::before {
+  left: -10%;
+  right: -10%;
+  bottom: 0;
+  height: 55%;
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 48px 48px;
+  transform: perspective(500px) rotateX(58deg);
+  transform-origin: bottom;
+  -webkit-mask-image: linear-gradient(to top, #000, transparent 85%);
+  mask-image: linear-gradient(to top, #000, transparent 85%);
+  animation: grid-scroll 16s linear infinite;
+}
+.auth::after {
+  top: -20%;
+  left: 15%;
+  width: 55vmax;
+  height: 55vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-glow), transparent 65%);
+  filter: blur(40px);
+  animation: drift 28s ease-in-out infinite;
+}
+.auth-main {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 2.5rem 1rem;
+}
+.auth-card {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  display: grid;
+  gap: 1.25rem;
+  padding: 2rem;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+  border-top-color: var(--accent-top);
+  border-radius: 12px;
+}
+.auth-card::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(from var(--beam), transparent 0 72%, var(--accent-hi) 88%, var(--safran, #ffc33c) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: beam-spin 5s linear infinite;
+}
+.auth-card > * {
+  animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.auth-card > :nth-child(2) {
+  animation-delay: 0.08s;
+}
+.auth-card > :nth-child(3) {
+  animation-delay: 0.16s;
+}
+.auth-card > :nth-child(4) {
+  animation-delay: 0.24s;
+}
+.auth-card > :nth-child(5) {
+  animation-delay: 0.32s;
+}
+.auth-card h1 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 34px;
+  letter-spacing: -0.02em;
+}
+.auth-card h1 em {
+  font-style: normal;
+  color: var(--accent-text);
+  background: linear-gradient(90deg, var(--accent-text), var(--safran, #ffc33c), var(--accent-text));
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmer-text 4s linear infinite;
+}
+.auth-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-2);
+}
+.auth-card code {
+  font-size: 12px;
+  padding: 1px 6px;
+  color: var(--accent-hi);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: 2px;
+}
+.auth-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.7rem 1rem;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--on-accent);
+  text-decoration: none;
+  background: var(--accent);
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: background 0.15s, box-shadow 0.15s;
+}
+.auth-btn:hover,
+.auth-btn:focus-visible {
+  background: var(--accent-hi);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 0 12px var(--accent-glow);
+  outline: none;
+}
+.auth-features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.auth-features li {
+  padding: 2px 8px;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--text-2);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.auth-card .auth-note {
+  padding-top: 1rem;
+  font-size: 12px;
+  line-height: 18px;
+  border-top: 1px solid var(--hairline);
+}
