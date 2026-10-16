@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - apps/sparkgen/**
+      - apps/teamspark/package.json
+      - apps/studio/package.json
+      - apps/extension/package.json
       - package.json
       - package-lock.json
       - .dockerignore
@@ -14,6 +17,10 @@ on:
 permissions:
   id-token: write
   contents: read
+
+concurrency:
+  group: deploy-sparkgen
+  cancel-in-progress: false
 
 env:
   RESOURCE_GROUP: jeanmarie.parent_rg-00

@@ -17,6 +17,10 @@ permissions:
   id-token: write
   contents: read
 
+concurrency:
+  group: deploy-studio
+  cancel-in-progress: false
+
 env:
   RESOURCE_GROUP: jeanmarie.parent_rg-00
   ACR_NAME: teamsparkacr
