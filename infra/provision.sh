@@ -11,6 +11,9 @@
 # Prérequis : `az login` avec le droit de créer des apps et des attributions de rôles.
 set -euo pipefail
 
+# Sous WSL, az est le az.exe de Windows : ses lignes se terminent par CRLF, ce qui corromprait les valeurs lues.
+az() { command az "$@" | tr -d '\r'; }
+
 ENVIRONMENT="${1:?Usage: $0 dev|prod}"
 RG=jeanmarie.parent_rg-00
 CAE=teamspark-env
