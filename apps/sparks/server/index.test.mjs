@@ -20,35 +20,45 @@ const fakeUpstream = async (req) => {
 const app = createApp({
   env: { STUDIO_URL: 'http://studio.internal:3001', GEN_URL: 'http://gen.internal:3002' },
   fetchImpl: (req) => fakeUpstream(req),
-  serveFront: false,
 });
 const cookie = `${COOKIE}=${seal({ token: 't', id: 1, login: 'jm', exp: Date.now() + 60_000 })}`;
 
 test('cibles par défaut en local', () => {
-  assert.deepEqual(targets({}), { '/studio': 'http://localhost:3001', '/gen': 'http://localhost:3002' });
+  assert.deepEqual(targets({}), { studio: 'http://localhost:3001', gen: 'http://localhost:3002' });
 });
 
-test('le préfixe est retiré et le cookie transmis, sans l’hôte du gateway', async () => {
+test('Studio est servi à la racine, cookie transmis, sans l’hôte du gateway', async () => {
   seen.length = 0;
-  const res = await app.request('http://sparks.test/studio/api/me?x=1', { headers: { cookie, host: 'sparks.test' } });
+  const res = await app.request('http://sparks.test/api/me?x=1', { headers: { cookie, host: 'sparks.test' } });
   assert.equal((await res.json()).path, '/api/me');
   assert.deepEqual(seen[0], { path: '/api/me?x=1', cookie, host: 'studio.internal:3001', hostHeader: null });
-
-  const gen = await app.request('http://sparks.test/gen/api/sparkgen/jobs', { method: 'POST', body: 'hello', headers: { cookie } });
-  assert.deepEqual(await gen.json(), { path: '/api/sparkgen/jobs', method: 'POST', body: 'hello' });
+  assert.equal((await (await app.request('http://sparks.test/')).json()).path, '/');
+  assert.equal((await (await app.request('http://sparks.test/assets/a.js')).json()).path, '/assets/a.js');
 });
 
-test('/ext/* va vers Studio sans préfixe, /studio redirige vers /studio/', async () => {
+test('Gen garde son préfixe /gen, retiré vers l’amont', async () => {
+  const gen = await app.request('http://sparks.test/gen/api/sparkgen/jobs', { method: 'POST', body: 'hello', headers: { cookie } });
+  assert.deepEqual(await gen.json(), { path: '/api/sparkgen/jobs', method: 'POST', body: 'hello' });
+  const res = await app.request('http://sparks.test/gen');
+  assert.equal(res.headers.get('location'), '/gen/');
+});
+
+test('/ext/* va vers Studio sans préfixe', async () => {
   seen.length = 0;
   await app.request('http://sparks.test/ext/tours/abc', { method: 'PUT', body: 'x' });
   assert.equal(seen[0].path, '/ext/tours/abc');
-  const res = await app.request('http://sparks.test/studio');
-  assert.equal(res.status, 302);
-  assert.equal(res.headers.get('location'), '/studio/');
+});
+
+test('/studio/… redirige vers la racine en conservant méthode et requête', async () => {
+  for (const [from, to] of [['/studio', '/'], ['/studio/', '/'], ['/studio/api/me?x=1', '/api/me?x=1']]) {
+    const res = await app.request(`http://sparks.test${from}`, { method: 'POST' });
+    assert.equal(res.status, 308, from);
+    assert.equal(res.headers.get('location'), to, from);
+  }
 });
 
 test('flux SSE et redirections amont passent tels quels', async () => {
-  const sse = await app.request('http://sparks.test/studio/events');
+  const sse = await app.request('http://sparks.test/events');
   assert.equal(sse.headers.get('content-type'), 'text/event-stream');
   assert.equal(await sse.text(), 'data: 1\n\n');
   const moved = await app.request('http://sparks.test/gen/moved');

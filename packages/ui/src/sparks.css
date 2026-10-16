@@ -13,6 +13,8 @@
   --color-accent: var(--accent);
   --color-accent-hi: var(--accent-hi);
   --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-line: var(--accent-line);
   --color-on-accent: var(--on-accent);
   --color-fg: var(--text);
   --color-fg-2: var(--text-2);

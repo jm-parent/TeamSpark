@@ -1,4 +1,4 @@
-// Studio est servi sous /studio/ derrière le gateway Sparks : les appels /api passent par la base de Vite.
+// Les appels /api passent par la base de Vite : vide à la racine (cas actuel), préfixée si Studio est un jour servi sous un chemin.
 // `withBase` est idempotent (une URL déjà préfixée ne commence plus par /api/).
 const base = () => (import.meta.env?.BASE_URL ?? '/').replace(/\/$/, '');
 

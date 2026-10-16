@@ -11,23 +11,22 @@ flowchart LR
   user([Navigateur]) --> sparks
   subgraph sparks["apps/sparks — Container App publique"]
     oauth["/auth/* : OAuth GitHub"]
-    home["/ : accueil (Magic UI)"]
     proxy["proxy Hono"]
   end
-  proxy -->|"/studio/* (préfixe retiré)<br/>/ext/* (extension)"| studio["Studio — ingress interne"]
+  proxy -->|"/ (accueil), /api/*, /assets/*, /ext/* : tout le reste, sans préfixe"| studio["Studio — ingress interne"]
   proxy -->|"/gen/* (préfixe retiré)"| gen["Gen (sparkgen) — ingress interne"]
   oauth -->|"cookie sparks_session<br/>(jeton GitHub chiffré AES-256-GCM)"| user
   gh[("GitHub OAuth")] <--> oauth
   auth[["packages/auth"]] -.-> sparks & studio & gen
-  ui[["packages/ui : thèmes, ThemePicker, Magic UI"]] -.-> sparks & studio & gen
+  ui[["packages/ui : thèmes, ThemePicker, Magic UI"]] -.-> studio & gen
 ```
 
 - **Une seule connexion** : seul `apps/sparks` parle à l'OAuth GitHub. Il pose le cookie `sparks_session` ; le jeton qu'il contient est celui que Studio et Gen transmettent au SDK Copilot (Foundry, côté Studio, remplace ce jeton par un marqueur).
-- **Même origine** : le gateway sert tout sous une seule URL, donc le cookie et le thème (`localStorage`, clé `sparks-theme`) sont partagés. Il retire le préfixe `/studio` ou `/gen` : les deux apps servent toujours depuis leur racine, et leurs fronts sont construits avec `base: '/studio/'` et `base: '/gen/'`.
-- **Chaque app vérifie la session** (`requireSession` de `packages/auth`, même `SESSION_SECRET`) : joindre directement l'ingress interne sans cookie valide renvoie 401. Sans session, les fronts redirigent vers `/auth/login?next=…`, qui ramène à la page d'origine.
+- **Même origine** : le gateway sert tout sous une seule URL, donc le cookie et le thème (`localStorage`, clé `sparks-theme`) sont partagés. Studio est l'accueil, servi à la racine (`base: '/'`) ; le gateway ne garde que `/auth`, `/healthz`, `/api/sparks` et `/gen` (préfixe retiré, front construit avec `base: '/gen/'`), et relaie le reste vers Studio. Les anciennes adresses `/studio/…` redirigent (308) vers `/…`. Gen et TeamSpark sont accessibles depuis le menu du compte de Studio.
+- **Chaque app vérifie la session** (`requireSession` de `packages/auth`, même `SESSION_SECRET`) : joindre directement l'ingress interne sans cookie valide renvoie 401. Sans session, Studio affiche son écran de connexion, dont le bouton mène à `/auth/login?next=…` et ramène à la page d'origine.
 - **Extension** : l'origine de l'extension est celle de Sparks ; son dépôt `PUT /ext/tours/:id` (jeton à usage unique, sans cookie) est relayé tel quel vers Studio.
 - **Déploiement indépendant** : trois apps déployées séparément en dev (merge sur `main`) puis promues en production par une GitHub Release, voir [release.md](release.md). Studio et Gen partagent l'image `docker/base.Dockerfile` (Chrome, ffmpeg, Hyperframes). La CI (`ci.yml`) teste et construit tous les workspaces à chaque pull request.
-- **Dev local** : `npm run sparks:dev`, point d'entrée `http://localhost:5170` (Vite de Sparks qui relaie `/studio` et `/gen`).
+- **Dev local** : `npm run sparks:dev`, point d'entrée `http://localhost:5173` (Vite de Studio qui relaie l'API Studio, le gateway et `/gen`).
 
 ## Vue d'ensemble
 
