@@ -82,3 +82,5 @@ export const validateStoryboard = (id: string, options: Storyboard['options']) =
 
 export const startRender = (id: string) =>
   request<{ id: string }>(`/jobs/${id}/render`, { method: 'POST' }, 'Lancement du rendu impossible.');
+
+export const videoUrl = (renderId: string) => `${BASE}/jobs/${renderId}/video`;

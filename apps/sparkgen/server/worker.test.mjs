@@ -160,30 +160,35 @@ describe('runWorker render', () => {
     const rendered = [];
     const { events, emit } = collector();
     await assert.rejects(
-      runWorker({ mode: 'render', jobDir: dir, token: TOKEN, renderScene: async (s) => rendered.push(s.id), emit }),
+      runWorker({ mode: 'render', jobDir: dir, token: TOKEN, renderVideo: async () => rendered.push(1), emit }),
     );
     assert.equal(events.at(-1).type, 'error');
     assert.deepEqual(rendered, []);
   });
 
-  test('storyboard validé : une étape par scène, dans l’ordre, sans re-planifier', async () => {
+  test('storyboard validé : un seul rendu sur le storyboard figé, puis done', async () => {
     const dir = newJobDir();
     writeFileSync(join(dir, 'storyboard.json'), JSON.stringify(storyboard({ status: 'validated' })));
-    const rendered = [];
+    const seen = [];
+    const renderVideo = async (sb, { jobDir }) => {
+      seen.push(sb.scenes.map((s) => s.id));
+      writeFileSync(join(jobDir, 'video.mp4'), 'mp4');
+    };
     const { events, emit } = collector();
-    await runWorker({ mode: 'render', jobDir: dir, token: TOKEN, renderScene: async (s) => rendered.push(s.id), emit });
-    const steps = events.filter((e) => e.type === 'step').map((e) => e.sceneId);
-    assert.deepEqual(steps, ['s1', 's2']);
-    assert.deepEqual(rendered, ['s1', 's2']);
+    await runWorker({ mode: 'render', jobDir: dir, token: TOKEN, renderVideo, emit });
+    assert.deepEqual(seen, [['s1', 's2']]);
+    assert.ok(events.some((e) => e.type === 'step' && e.id === 'render'));
     assert.equal(events.at(-1).type, 'done');
   });
 
-  test('sans branchement vidéo, le rendu avertit au lieu de réussir silencieusement', async () => {
+  test('sans vidéo produite, le rendu échoue au lieu de réussir', async () => {
     const dir = newJobDir();
     writeFileSync(join(dir, 'storyboard.json'), JSON.stringify(storyboard({ status: 'validated' })));
     const { events, emit } = collector();
-    await runWorker({ mode: 'render', jobDir: dir, token: TOKEN, emit });
-    assert.ok(events.some((e) => e.type === 'warning' && /non branché/.test(e.text)));
+    await assert.rejects(runWorker({ mode: 'render', jobDir: dir, token: TOKEN, renderVideo: async () => {}, emit }));
+    const err = events.at(-1);
+    assert.equal(err.type, 'error');
+    assert.match(err.message, /pas été produite/);
   });
 });
 

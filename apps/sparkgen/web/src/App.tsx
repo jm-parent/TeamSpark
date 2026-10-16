@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { startRender, errorMessage, type Job, type JobEvent } from './api.ts';
+import { startRender, errorMessage, videoUrl, type Job, type JobEvent } from './api.ts';
 import { InputForm } from './InputForm.tsx';
 import { Editor } from './Editor.tsx';
 import { useJob } from './useJob.ts';
@@ -73,6 +73,13 @@ function RenderPanel({ jobId }: { jobId: string }) {
           </p>
           {render && <JobEvents job={render} />}
           {render?.status === 'error' && <p className="alert" role="alert">{render.error ?? 'Le rendu a échoué.'}</p>}
+          {render?.status === 'done' && (
+            <p>
+              <a href={videoUrl(renderId)} download="video.mp4">
+                Télécharger la vidéo
+              </a>
+            </p>
+          )}
           {pollError && <p className="alert" role="alert">{pollError}</p>}
         </>
       )}

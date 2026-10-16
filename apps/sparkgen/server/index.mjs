@@ -2,7 +2,7 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { serve } from '@hono/node-server';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createJob, endJob, getJob, readStoryboard, writeDraft, validateJob } from './jobs.mjs';
@@ -10,6 +10,7 @@ import { validateStoryboard, applyEdit } from './storyboard.mjs';
 import { extractPptx, extractDocx, ExtractError } from './extract.mjs';
 import { buildSceneRegeneratePrompt } from './prompts.mjs';
 import { createSdkAsk, extractJson } from './worker.mjs';
+import { VIDEO } from './render.mjs';
 import { startWorker as defaultStartWorker } from './runner.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -241,6 +242,17 @@ export function createApp({
         return fail(c, err);
       }
       return c.json({ id: render.id }, 202);
+    } catch (err) {
+      return fail(c, err, 400);
+    }
+  });
+
+  api.get('/jobs/:id/video', (c) => {
+    try {
+      const job = jobOf(c.req.param('id'));
+      const path = join(job.dir, VIDEO);
+      if (job.kind !== 'render' || !existsSync(path)) return c.json({ error: 'Vidéo introuvable.' }, 404);
+      return c.body(readFileSync(path), 200, { 'Content-Type': 'video/mp4' });
     } catch (err) {
       return fail(c, err, 400);
     }

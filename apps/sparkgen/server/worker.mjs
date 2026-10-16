@@ -1,13 +1,15 @@
 // Processus enfant SparkGen. Modes (SPARKGEN_MODE) :
 // - storyboard : lit request.json, demande le storyboard au modèle, écrit storyboard.json (brouillon).
-// - render : lit storyboard.json validé et rend les scènes une à une, sans re-planifier.
+// - render : lit storyboard.json validé et produit video.mp4 en suivant le storyboard, sans re-planifier.
 // Protocole : 1re ligne de stdin = token GitHub ; stdout = événements JSON, un par ligne (log, step, warning, error, done).
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { CopilotClient } from '@github/copilot-sdk';
+import { checkVideo, createAgentRender } from './render.mjs';
 import { buildRepairPrompt, buildStoryboardPrompt } from './prompts.mjs';
 import { validateStoryboard } from './storyboard.mjs';
 
@@ -103,33 +105,25 @@ async function runStoryboard({ jobDir, ask, emit }) {
   emit({ type: 'done' });
 }
 
-// POINT D'EXTENSION (rendu vidéo) : le pipeline vidéo de Studio n'est pas réutilisable ici (il dépend du skill spark-gen,
-// du brief Studio et de Hyperframes). Remplacer cette fonction par le rendu d'une scène : elle reçoit la scène et les options,
-// et doit lancer une erreur si le rendu échoue. Par défaut, rien n'est généré et un avertissement le signale.
-export async function renderSceneNotWired(scene, { emit }) {
-  emit({ type: 'warning', text: `Rendu vidéo non branché : la scène ${scene.id} n'est pas générée.` });
-}
-
-async function runRender({ jobDir, renderScene, emit }) {
+async function runRender({ jobDir, renderVideo, emit }) {
   const storyboard = readJson(join(jobDir, FILE));
   if (!storyboard) throw new Error('storyboard.json introuvable.');
   if (storyboard.status !== 'validated') throw new Error('Rendu refusé : le storyboard doit être validé (status « validated »).');
   const result = validateStoryboard(storyboard);
   if (!result.ok) throw new Error(`Storyboard invalide : ${result.errors.join(' ')}`);
 
-  for (const scene of storyboard.scenes) {
-    emit({ type: 'step', sceneId: scene.id });
-    await renderScene(scene, { jobDir, options: storyboard.options, emit });
-  }
+  emit({ type: 'step', id: 'render' });
+  await renderVideo(storyboard, { jobDir, emit });
+  checkVideo(jobDir);
   emit({ type: 'done' });
 }
 
 // Lance le mode demandé. Émet { type: 'error' } puis relance l'erreur en cas d'échec (le process sortira en code non nul).
-export async function runWorker({ mode, jobDir, token = '', ask, renderScene = renderSceneNotWired, emit = defaultEmit }) {
+export async function runWorker({ mode, jobDir, token = '', ask, renderVideo, emit = defaultEmit }) {
   const redact = (s) => (token ? String(s).replaceAll(token, '***') : String(s));
   try {
     if (mode === 'storyboard') await runStoryboard({ jobDir: resolve(jobDir), ask, emit });
-    else if (mode === 'render') await runRender({ jobDir: resolve(jobDir), renderScene, emit });
+    else if (mode === 'render') await runRender({ jobDir: resolve(jobDir), renderVideo, emit });
     else throw new Error(`Mode inconnu : ${mode}.`);
   } catch (e) {
     emit({ type: 'error', message: redact(e.message) });
@@ -179,13 +173,18 @@ async function main() {
   const jobDir = resolve(process.env.SPARKGEN_JOB_DIR ?? '');
   const mode = process.env.SPARKGEN_MODE;
   const sdk = createSdkAsk({ token, jobDir });
+  const renderVideo = createAgentRender({
+    token,
+    skillsDir: resolve(process.env.SPARKGEN_SKILLS_DIR || join(homedir(), '.agents', 'skills')),
+    model: process.env.SPARKGEN_MODEL,
+  });
 
   // Le runner nous termine au timeout : on arrête proprement le CLI Copilot avant de partir.
   process.on('SIGTERM', () => sdk.stop().finally(() => process.exit(143)));
 
   let code = 0;
   try {
-    await runWorker({ mode, jobDir, token, ask: sdk.ask });
+    await runWorker({ mode, jobDir, token, ask: sdk.ask, renderVideo });
   } catch {
     code = 1;
   } finally {
