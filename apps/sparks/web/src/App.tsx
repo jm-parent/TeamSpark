@@ -15,7 +15,7 @@ const art = (children: ReactNode) => (
   </svg>
 );
 
-const APPS: { name: string; text: string; image: ReactNode; href: string; external?: boolean; cta: string }[] = [
+const APPS: { name: string; text: string; image: ReactNode; href: string; external?: boolean; adminOnly?: boolean; cta: string }[] = [
   {
     name: 'TeamSpark',
     text: 'Vitrine des initiatives de l’équipe : découvrez les projets, leurs fonctionnalités et les personnes derrière.',
@@ -49,6 +49,7 @@ const APPS: { name: string; text: string; image: ReactNode; href: string; extern
       </>,
     ),
     href: '/gen/',
+    adminOnly: true,
     cta: 'Ouvrir Gen →',
   },
 ];
@@ -93,21 +94,26 @@ function Home({ me }: { me: Me }) {
           <p className="mt-2 text-fg-2">Choisissez l’outil que vous souhaitez utiliser.</p>
         </div>
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {APPS.map((a) => (
-            <MagicCard
-              key={a.name}
-              href={a.href}
-              {...(a.external && { target: '_blank', rel: 'noopener noreferrer' })}
-              onClick={a.href === TEAMSPARK_URL ? unlockGlassesStar : undefined}
-            >
-              <span className="grid h-36 place-items-center overflow-hidden rounded-lg border border-accent-line bg-accent-soft text-accent-text [&_img]:max-h-30 [&_img]:max-w-[70%] [&_img]:object-contain [&_svg]:max-h-30 [&_svg]:max-w-[70%]">
-                {a.image}
-              </span>
-              <h2 className="font-title text-xl font-bold">{a.name}</h2>
-              <p className="text-sm leading-relaxed text-fg-2">{a.text}</p>
-              <span className="text-sm font-semibold text-accent-text">{a.cta}</span>
-            </MagicCard>
-          ))}
+          {APPS.map((a) => {
+            const locked = a.adminOnly && !me.admin;
+            return (
+              <MagicCard
+                key={a.name}
+                href={locked ? undefined : a.href}
+                aria-disabled={locked || undefined}
+                className={locked ? 'pointer-events-none opacity-50 grayscale' : undefined}
+                {...(a.external && { target: '_blank', rel: 'noopener noreferrer' })}
+                onClick={a.href === TEAMSPARK_URL ? unlockGlassesStar : undefined}
+              >
+                <span className="grid h-36 place-items-center overflow-hidden rounded-lg border border-accent-line bg-accent-soft text-accent-text [&_img]:max-h-30 [&_img]:max-w-[70%] [&_img]:object-contain [&_svg]:max-h-30 [&_svg]:max-w-[70%]">
+                  {a.image}
+                </span>
+                <h2 className="font-title text-xl font-bold">{a.name}</h2>
+                <p className="text-sm leading-relaxed text-fg-2">{a.text}</p>
+                <span className="text-sm font-semibold text-accent-text">{locked ? 'Réservé aux administrateurs' : a.cta}</span>
+              </MagicCard>
+            );
+          })}
         </div>
       </div>
     </Shell>

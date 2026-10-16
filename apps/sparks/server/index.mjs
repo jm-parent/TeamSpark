@@ -38,6 +38,11 @@ export function createApp({ env = process.env, fetchImpl, serveFront = true } = 
     return c.json({ login, name, admin: await isAdmin(c) });
   });
 
+  // Gen est réservé aux administrateurs : contrôlé ici, avant tout relais.
+  const adminOnly = async (c, next) => ((await isAdmin(c)) ? next() : c.json({ error: 'Réservé aux administrateurs.' }, 403));
+  app.use('/gen', requireSession, adminOnly);
+  app.use('/gen/*', requireSession, adminOnly);
+
   // Le préfixe est retiré : Studio et Gen servent toujours depuis leur racine. Le cookie est transmis, chaque app vérifie elle-même la session.
   const forward = (base, path) => (c) => {
     const url = new URL(c.req.url);
