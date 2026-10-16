@@ -1,0 +1,42 @@
+name: Deploy SparkGen to Azure Container Apps
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/sparkgen/**
+      - package.json
+      - package-lock.json
+      - .dockerignore
+      - .github/workflows/sparkgen-container-apps.yml
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  RESOURCE_GROUP: jeanmarie.parent_rg-00
+  ACR_NAME: teamsparkacr
+  APP_NAME: teamspark-sparkgen
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # Build dans ACR : pas de Docker local, et les skills sont réinstallés à chaque image.
+      - name: Build image
+        run: az acr build -r "$ACR_NAME" -t "teamspark-sparkgen:${{ github.sha }}" -f apps/sparkgen/Dockerfile .
+
+      - name: Deploy revision
+        run: |
+          az containerapp update -g "$RESOURCE_GROUP" -n "$APP_NAME" \
+            --image "$ACR_NAME.azurecr.io/teamspark-sparkgen:${{ github.sha }}"

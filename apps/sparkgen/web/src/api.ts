@@ -37,6 +37,11 @@ async function request<T>(path: string, init: RequestInit, fallback: string): Pr
   } catch {
     throw new ApiError('Serveur SparkGen injoignable.');
   }
+  // Pas de session GitHub : connexion via OAuth (le compte déjà connecté dans le navigateur est réutilisé).
+  if (response.status === 401) {
+    window.location.assign('/auth/login');
+    throw new ApiError('Connexion GitHub requise.');
+  }
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new ApiError(body.error ?? fallback, Array.isArray(body.errors) ? body.errors : []);
   return body as T;

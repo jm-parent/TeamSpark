@@ -6,10 +6,17 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './index.mjs';
 import { endJob } from './jobs.mjs';
+import { seal } from './auth.mjs';
 
+process.env.SESSION_SECRET = 'test-secret';
 const here = dirname(fileURLToPath(import.meta.url));
 const jobsDir = mkdtempSync(join(here, '.index-test-'));
 after(() => rmSync(jobsDir, { recursive: true, force: true }));
+
+const sessionCookie = (id) => `sg_session=${seal({ token: `token-${id}`, id, login: `user${id}`, exp: Date.now() + 60_000 })}`;
+const withSession = (app, id = 1) => ({
+  request: (path, init = {}) => app.request(path, { ...init, headers: { cookie: sessionCookie(id), ...init.headers } }),
+});
 
 const scene = (id, duree = 10) => ({
   id,
@@ -34,7 +41,7 @@ const fakeWorker = ({ mode, jobId, jobDir }) => {
   endJob(jobId, 'done');
 };
 
-const makeApp = (overrides = {}) => createApp({ jobsDir, token: 'test-token', startWorker: fakeWorker, ...overrides });
+const makeApp = (overrides = {}) => withSession(createApp({ jobsDir, startWorker: fakeWorker, ...overrides }));
 
 const post = (app, path, files = [], instruction = 'Une présentation courte') => {
   const fd = new FormData();
@@ -80,6 +87,19 @@ test('un job inconnu renvoie 404', async () => {
   const res = await makeApp().request(`/api/sparkgen/jobs/${randomUUID()}`);
   assert.equal(res.status, 404);
   assert.match((await res.json()).error, /introuvable/);
+});
+
+test('sans session GitHub, l’API renvoie 401', async () => {
+  const res = await createApp({ jobsDir, startWorker: fakeWorker }).request('/api/sparkgen/jobs/abc');
+  assert.equal(res.status, 401);
+});
+
+test('un job n’est visible que de son compte GitHub', async () => {
+  const owner = makeApp();
+  const id = await createStoryboardJob(owner);
+  const other = withSession(createApp({ jobsDir, startWorker: fakeWorker }), 2);
+  assert.equal((await other.request(`/api/sparkgen/jobs/${id}`)).status, 404);
+  assert.equal((await owner.request(`/api/sparkgen/jobs/${id}`)).status, 200);
 });
 
 test('un storyboard hors bornes est refusé en PUT avec 400', async () => {

@@ -5,6 +5,6 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   root: 'web',
   plugins: [react()],
-  server: { port: 5174, strictPort: true, proxy: { '/api/sparkgen': 'http://localhost:3002' } },
+  server: { port: 5174, strictPort: true, proxy: { '/api/sparkgen': 'http://localhost:3002', '/auth': 'http://localhost:3002' } },
   build: { outDir: 'dist', emptyOutDir: true },
 });

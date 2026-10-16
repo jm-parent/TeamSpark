@@ -3,8 +3,10 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { serve } from '@hono/node-server';
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { mountAuth, session } from './auth.mjs';
 import { createJob, endJob, getJob, readStoryboard, writeDraft, validateJob } from './jobs.mjs';
 import { validateStoryboard, applyEdit } from './storyboard.mjs';
 import { extractPptx, extractDocx, ExtractError } from './extract.mjs';
@@ -14,9 +16,8 @@ import { VIDEO } from './render.mjs';
 import { startWorker as defaultStartWorker } from './runner.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
+const WEB_DIST = fileURLToPath(new URL('../web/dist', import.meta.url));
 
-// V1 : compte unique. Remplacer par l'identité transmise par Studio quand elle existera.
-export const ACCOUNT = 'local';
 const MAX_BODY_BYTES = 30_000_000;
 const MAX_INSTRUCTION_CHARS = 2000;
 const EVENT_LIMIT = 20;
@@ -62,7 +63,7 @@ async function readJson(c) {
   return c.req.json().then((v) => (isPlainObject(v) ? v : undefined), () => undefined);
 }
 
-async function defaultRegenerate(token, { prompt, jobDir }) {
+async function defaultRegenerate({ token, prompt, jobDir }) {
   const sdk = createSdkAsk({ token, jobDir });
   try {
     return await sdk.ask(prompt);
@@ -73,10 +74,8 @@ async function defaultRegenerate(token, { prompt, jobDir }) {
 
 export function createApp({
   jobsDir = process.env.SPARKGEN_JOBS_DIR ?? join(here, '..', '.jobs'),
-  account = ACCOUNT,
-  token = process.env.SPARKGEN_TOKEN,
   startWorker = defaultStartWorker,
-  regenerateScene = (args) => defaultRegenerate(token, args),
+  regenerateScene = defaultRegenerate,
 } = {}) {
   const app = new Hono();
   const api = new Hono();
@@ -93,7 +92,7 @@ export function createApp({
   };
 
   // Lance le worker ; si le lancement échoue, le job est terminé en erreur pour ne pas bloquer le compte.
-  const launch = (job, mode, jobDir) => {
+  const launch = (job, mode, jobDir, token) => {
     try {
       startWorker({ mode, jobId: job.id, jobDir, token, onEvent: (e) => record(job.id, e) });
     } catch (err) {
@@ -102,11 +101,20 @@ export function createApp({
     }
   };
 
-  const jobOf = (id) => {
-    const job = getJob(id);
-    if (job.account !== account) throw new Error('Job introuvable.');
+  // Un job appartient au compte GitHub qui l'a créé : un autre compte obtient « introuvable ».
+  const jobOf = (c) => {
+    const job = getJob(c.req.param('id'));
+    if (job.account !== c.get('user').account) throw new Error('Job introuvable.');
     return job;
   };
+
+  mountAuth(app);
+  app.use('/api/*', async (c, next) => {
+    const s = session(c);
+    if (!s) return c.json({ error: 'Connexion GitHub requise.' }, 401);
+    c.set('user', { ...s, account: String(s.id) });
+    await next();
+  });
 
   api.use(
     '*',
@@ -149,7 +157,7 @@ export function createApp({
       }
     }
 
-    if (!token) return c.json({ error: 'Jeton Copilot absent (SPARKGEN_TOKEN).' }, 503);
+    const { account, token } = c.get('user');
     let job;
     try {
       job = createJob({ account, kind: 'storyboard', dir: jobsDir });
@@ -168,7 +176,7 @@ export function createApp({
       return fail(c, err);
     }
     try {
-      launch(job, 'storyboard', job.dir);
+      launch(job, 'storyboard', job.dir, token);
     } catch (err) {
       return fail(c, err);
     }
@@ -177,7 +185,7 @@ export function createApp({
 
   api.get('/jobs/:id', (c) => {
     try {
-      const job = jobOf(c.req.param('id'));
+      const job = jobOf(c);
       const state = states.get(job.id) ?? { events: [], error: null };
       return c.json({
         id: job.id,
@@ -194,7 +202,7 @@ export function createApp({
 
   api.put('/jobs/:id/storyboard', async (c) => {
     try {
-      const job = jobOf(c.req.param('id'));
+      const job = jobOf(c);
       const current = readStoryboard(job.id);
       if (current?.status === 'validated') return c.json({ error: 'Storyboard validé : modification refusée.' }, 409);
       if (isActive(job) || !current) return c.json({ error: 'Storyboard indisponible : génération en cours ou absente.' }, 409);
@@ -211,7 +219,7 @@ export function createApp({
 
   api.post('/jobs/:id/validate', async (c) => {
     try {
-      const job = jobOf(c.req.param('id'));
+      const job = jobOf(c);
       if (isActive(job)) return c.json({ error: 'Génération en cours : validation impossible.' }, 409);
       const body = await readJson(c);
       if (body === undefined) return c.json({ error: 'Corps JSON invalide.' }, 400);
@@ -225,10 +233,10 @@ export function createApp({
 
   api.post('/jobs/:id/render', (c) => {
     try {
-      const job = jobOf(c.req.param('id'));
+      const job = jobOf(c);
       const storyboard = job.kind === 'storyboard' ? readStoryboard(job.id) : null;
       if (storyboard?.status !== 'validated') return c.json({ error: 'Storyboard non validé.' }, 409);
-      if (!token) return c.json({ error: 'Jeton Copilot absent (SPARKGEN_TOKEN).' }, 503);
+      const { account, token } = c.get('user');
       const render = createJob({ account, kind: 'render', dir: jobsDir });
       try {
         writeFileSync(join(render.dir, 'storyboard.json'), JSON.stringify(storyboard));
@@ -237,7 +245,7 @@ export function createApp({
         return fail(c, err);
       }
       try {
-        launch(render, 'render', render.dir);
+        launch(render, 'render', render.dir, token);
       } catch (err) {
         return fail(c, err);
       }
@@ -249,7 +257,7 @@ export function createApp({
 
   api.get('/jobs/:id/video', (c) => {
     try {
-      const job = jobOf(c.req.param('id'));
+      const job = jobOf(c);
       const path = join(job.dir, VIDEO);
       if (job.kind !== 'render' || !existsSync(path)) return c.json({ error: 'Vidéo introuvable.' }, 404);
       return c.body(readFileSync(path), 200, { 'Content-Type': 'video/mp4' });
@@ -261,7 +269,7 @@ export function createApp({
   // Régénération synchrone d'une seule scène, sans job worker (le worker n'a pas de mode régénération).
   api.post('/jobs/:id/scenes/:sceneId/regenerate', async (c) => {
     try {
-      const job = jobOf(c.req.param('id'));
+      const job = jobOf(c);
       const storyboard = readStoryboard(job.id);
       if (!storyboard) return c.json({ error: 'Aucun storyboard à modifier.' }, 409);
       if (storyboard.status === 'validated') return c.json({ error: 'Storyboard validé : modification refusée.' }, 409);
@@ -271,12 +279,10 @@ export function createApp({
         return c.json({ error: `Instruction requise (${MAX_INSTRUCTION_CHARS} caractères maximum).` }, 400);
       const sceneId = c.req.param('sceneId');
       if (!storyboard.scenes.some((s) => s.id === sceneId)) return c.json({ error: 'Scène introuvable.' }, 400);
-      if (!token) return c.json({ error: 'Jeton Copilot absent (SPARKGEN_TOKEN).' }, 503);
-
       const prompt = buildSceneRegeneratePrompt({ storyboard, sceneId, instruction });
       let reply;
       try {
-        reply = await regenerateScene({ prompt, jobDir: job.dir });
+        reply = await regenerateScene({ token: c.get('user').token, prompt, jobDir: job.dir });
       } catch {
         return c.json({ error: 'Régénération impossible.' }, 502);
       }
@@ -295,6 +301,13 @@ export function createApp({
   });
 
   app.route('/api/sparkgen', api);
+  // Front compilé servi par l'API, comme Studio (conteneur : une seule origine).
+  app.use('/*', serveStatic({ root: relative(process.cwd(), WEB_DIST).replaceAll('\\', '/') || '.' }));
+  app.get('*', (c) =>
+    existsSync(join(WEB_DIST, 'index.html'))
+      ? c.html(readFileSync(join(WEB_DIST, 'index.html'), 'utf8'))
+      : c.text('Front non construit : npm run build.', 404),
+  );
   app.notFound((c) => c.json({ error: 'Introuvable.' }, 404));
   app.onError((_err, c) => c.json({ error: 'Erreur interne.' }, 500));
   return app;
