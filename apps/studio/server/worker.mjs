@@ -105,7 +105,8 @@ const videoPrompt = () => {
     '  * Écris chaque fichier une seule fois ; pour corriger, modifie-le ciblé au lieu de le supprimer et de le réécrire.',
     "  * Ne sonde pas l'environnement par essais (polices, assets) : utilise `ls` sur les dossiers du skill.",
     `  * ${ALLOWED_HINT} Un refus est définitif pour cette commande : change de commande au lieu de la réessayer.`,
-    '  * Un seul `snapshot` avec tous les instants dans la même commande. Un seul rendu : s\'il échoue ou expire, relance UNE fois avec `--quality draft`, pas davantage.',
+    '  * Un seul `snapshot` avec tous les instants dans la même commande.',
+    `  * Rendu en arrière-plan : lance \`cd <dossier composition> && ${hf} render --quality draft --output ../brag.mp4 2>&1\` avec mode "async" et initial_wait de 5 secondes (sans \`tail\`). Puis, jusqu'à la fin du rendu, lis sa sortie avec read_bash, en attendant environ une minute entre deux lectures (\`sleep 60\`). Un seul rendu : s'il échoue, relance UNE fois avec \`--quality draft\`, pas davantage.`,
     brief.language === 'en' ? '- Termine par le récapitulatif demandé par le skill, en anglais. N’invente rien.' : '- Termine par le récapitulatif demandé par le skill, en français. N’invente rien.',
   ]
     .filter(Boolean)
@@ -144,7 +145,7 @@ const resumePrompt = (missing) =>
       "Écris d'abord _spotlight/<slug>/project.md (format spark-gen) avec le logo et les images existants. Si brag-output*/brag.mp4 existe, copie-le dans _spotlight/<slug>/ et ajoute `video: brag.mp4` et `duration:`.",
     missing.includes('la vidéo brag.mp4') &&
       (composeStarted()
-        ? "La composition brag-output*/composition/index.html existe : ne la réécris pas. Lance `check` puis un seul rendu `--quality draft --output ../brag.mp4`. Ne touche pas à project.md : la fiche est rédigée ensuite."
+        ? "La composition brag-output*/composition/index.html existe : ne la réécris pas. Lance `check` puis un seul rendu `--quality draft --output ../brag.mp4`, en arrière-plan (mode \"async\", initial_wait court) et suis sa sortie avec read_bash, en attendant environ une minute entre deux lectures. Ne touche pas à project.md : la fiche est rédigée ensuite."
         : "Compose et rends la vidéo en version courte et simple, en `--quality draft`, puis laisse-la dans brag-output/. Ne touche pas à project.md : la fiche est rédigée ensuite. Si c'est impossible, explique pourquoi en une phrase."),
     brief.language === 'en' ? 'Termine par un récapitulatif en anglais très court.' : 'Termine par un récapitulatif en français très court.',
   ]
