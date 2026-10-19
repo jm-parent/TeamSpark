@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FOUNDRY_MODEL, FOUNDRY_TOKEN, authOptions, foundryEnabled, foundryProvider } from './foundry.mjs';
+import { FOUNDRY_DEPLOYMENT, FOUNDRY_TIER, FOUNDRY_TOKEN, authOptions, foundryEnabled, foundryProvider } from './foundry.mjs';
 import { createAllowlist, memoryStore, normalizeLogin, parseLogins } from './allowlist.mjs';
 import { listModels } from './models.mjs';
 import { denied } from './runner.mjs';
@@ -44,13 +44,13 @@ test('foundryProvider : config Azure sans clé, refuse sans endpoint', () => {
 test('authOptions : jeton GitHub ou provider Foundry avec le modèle imposé', () => {
   assert.deepEqual(authOptions('gho_abc'), { gitHubToken: 'gho_abc' });
   const o = authOptions(FOUNDRY_TOKEN, { FOUNDRY_ENDPOINT: 'https://x' });
-  assert.equal(o.model, FOUNDRY_MODEL);
+  assert.equal(o.model, FOUNDRY_DEPLOYMENT);
   assert.equal(o.gitHubToken, undefined);
 });
 
 test('listModels : Foundry = un seul palier, sans appel Copilot', async () => {
   const models = await listModels(1, FOUNDRY_TOKEN);
-  assert.deepEqual(models.map((m) => m.id), [FOUNDRY_MODEL]);
+  assert.deepEqual(models.map((m) => m.id), [FOUNDRY_TIER]);
 });
 
 test("denied : message adapté au moteur, rien si l'échec n'est pas un refus d'accès", () => {

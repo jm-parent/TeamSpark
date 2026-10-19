@@ -18,7 +18,7 @@ test('estimateTokens suit la durée, le logo IA et l’analyse', () => {
 });
 
 test('estimateEur renvoie une fourchette ±30 %', () => {
-  const e = estimateEur('gpt-6-luna', { duration: 20 });
+  const e = estimateEur('claude-haiku-5.5', { duration: 20 });
   near(e.eur, 1.4 * (0.9 * 0.1 + 0.1 * 0.5) * 0.89);
   near(e.low, e.eur * 0.7);
   near(e.high, e.eur * 1.3);

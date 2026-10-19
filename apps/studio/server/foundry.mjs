@@ -1,7 +1,9 @@
 import { DefaultAzureCredential } from '@azure/identity';
 
 // Repli pour les comptes sans GitHub Copilot : modèle Azure AI Foundry, authentifié par l'identité managée (aucune clé).
-export const FOUNDRY_MODEL = 'gpt-6-luna'; // nom du déploiement Foundry = identifiant du palier dans pricing.mjs
+// Le palier (identifiant de pricing.mjs, affiché et enregistré) et le déploiement (appelé) sont distincts.
+export const FOUNDRY_TIER = 'claude-haiku-5.5';
+export const FOUNDRY_DEPLOYMENT = 'gpt-6-luna';
 // Valeur portée par `user.token` à la place du jeton GitHub : les sessions savent ainsi quel moteur utiliser.
 export const FOUNDRY_TOKEN = 'foundry:managed-identity';
 const SCOPE = 'https://cognitiveservices.azure.com/.default';
@@ -26,4 +28,4 @@ export function foundryProvider(env = process.env) {
 
 // Options de session communes : provider Foundry ou jeton GitHub selon le moteur.
 export const authOptions = (token, env = process.env) =>
-  isFoundryToken(token) ? { provider: foundryProvider(env), model: FOUNDRY_MODEL } : { gitHubToken: token };
+  isFoundryToken(token) ? { provider: foundryProvider(env), model: FOUNDRY_DEPLOYMENT } : { gitHubToken: token };

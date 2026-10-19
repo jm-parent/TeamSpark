@@ -11,7 +11,7 @@ const job = (id, over = {}) => ({
   kind: 'video',
   status: 'done',
   engine: 'copilot',
-  brief: { title: 'Secret titre', model: 'gpt-6-luna', duration: 40, language: 'fr', logoMode: 'ai', imageUsage: 50, focus: 'x' },
+  brief: { title: 'Secret titre', model: 'claude-haiku-5.5', duration: 40, language: 'fr', logoMode: 'ai', imageUsage: 50, focus: 'x' },
   input: { shots: [{}, {}], repoContext: 'abc' },
   createdAt: 1000,
   startedAt: 2000,
@@ -40,7 +40,7 @@ test('toRecord : paramètres, durées et tokens par étape, sans texte saisi', (
 test('aggregate : moyennes sur les réussites, taux de réussite sur tout, groupes par paramètre', () => {
   const rs = [
     toRecord(job('a')),
-    toRecord(job('b', { durationMs: 120_000, brief: { model: 'gpt-6-luna', duration: 80, logoMode: 'none' } })),
+    toRecord(job('b', { durationMs: 120_000, brief: { model: 'claude-haiku-5.5', duration: 80, logoMode: 'none' } })),
     toRecord(job('c', { status: 'error', durationMs: 5000 })),
   ];
   const { overall, dimensions } = aggregate(rs);
@@ -60,7 +60,7 @@ test('aggregate : coût et tokens rapportés à 20 s, par modèle de coût, et a
   const day = Date.UTC(2026, 9, 14, 12);
   const rec = (id, model, duration, eur, at = day) =>
     toRecord(job(id, { endedAt: at, brief: { model, duration }, usage: { totalTokens: 1000, inputTokens: 900, outputTokens: 100, apiEstimate: { eur } } }));
-  const { tiers, daily } = aggregate([rec('a', 'gpt-6-luna', 40, 0.4), rec('b', 'gpt-6-luna', 20, 0.1), rec('c', 'claude-opus-5.5', 40, 4), toRecord(job('d', { status: 'error', endedAt: day + 86_400_000 }))]);
+  const { tiers, daily } = aggregate([rec('a', 'claude-haiku-5.5', 40, 0.4), rec('b', 'claude-haiku-5.5', 20, 0.1), rec('c', 'claude-opus-5.5', 40, 4), toRecord(job('d', { status: 'error', endedAt: day + 86_400_000 }))]);
   assert.deepEqual(tiers.map((t) => [t.name, t.n, t.done]), [['Peu coûteux', 3, 2], ['Moyennement coûteux', 0, 0], ['Très coûteux', 1, 1]]);
   assert.ok(Math.abs(tiers[0].eurPer20s - 0.15) < 1e-9); // (0,4 / 2 + 0,1 / 1) / 2
   assert.equal(tiers[0].tokensPer20s, 750);
@@ -72,8 +72,8 @@ test('aggregate : coût et tokens rapportés à 20 s, par modèle de coût, et a
 
 test('aggregate : rendu et composition ramenés à 20 s de vidéo', () => {
   const { tiers } = aggregate([
-    toRecord(job('a', { brief: { model: 'gpt-6-luna', duration: 40 } })),
-    toRecord(job('b', { brief: { model: 'gpt-6-luna', duration: 80 } })),
+    toRecord(job('a', { brief: { model: 'claude-haiku-5.5', duration: 40 } })),
+    toRecord(job('b', { brief: { model: 'claude-haiku-5.5', duration: 80 } })),
     toRecord(job('c', { status: 'error' })),
   ]);
   // 40 s de rendu pour 40 s de vidéo, puis pour 80 s : 20 s et 10 s par 20 s de vidéo.

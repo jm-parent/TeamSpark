@@ -16,6 +16,7 @@ export const API_RATES_USD_PER_MILLION = {
   'gpt-5-nano': [0.05, 0.4],
   'gpt-5': [1.25, 10],
   'claude-haiku-4.5': [1, 5],
+  'claude-haiku-5.5': [0.1, 0.5],
   'claude-sonnet-4.5': [3, 15],
   'claude-sonnet-4.6': [3, 15],
   'claude-sonnet-5': [2, 10],
@@ -36,7 +37,7 @@ export const API_RATES_USD_PER_MILLION = {
 
 // Les trois seuls choix proposés ; `skill` = commande lancée par spark-gen.
 export const TIERS = [
-  { id: 'gpt-6-luna', name: 'Peu coûteux', skill: 'brag' },
+  { id: 'claude-haiku-5.5', name: 'Peu coûteux', skill: 'brag' },
   { id: 'claude-sonnet-5.5', name: 'Moyennement coûteux', skill: 'brag' },
   { id: 'claude-opus-5.5', name: 'Très coûteux', skill: 'brag-slim' },
 ];

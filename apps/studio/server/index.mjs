@@ -10,7 +10,7 @@ import { getCookie, setCookie } from 'hono/cookie';
 import { bodyLimit } from 'hono/body-limit';
 import { streamSSE } from 'hono/streaming';
 import { requireSession } from '@sparks/auth';
-import { FOUNDRY_MODEL, FOUNDRY_TOKEN, authOptions, azureCredential, foundryEnabled, isFoundryToken } from './foundry.mjs';
+import { FOUNDRY_TIER, FOUNDRY_TOKEN, authOptions, azureCredential, foundryEnabled, isFoundryToken } from './foundry.mjs';
 import { blobStore, createAllowlist, memoryStore, parseLogins } from './allowlist.mjs';
 import { LIMITS, parseBrief, writeWorkspace } from './brief.mjs';
 import { DECK_LIMITS, DECK_STEPS, DeckError, extractDeck, prepareDeck } from './deck.mjs';
@@ -264,18 +264,18 @@ app.get('/api/models', async (c) => {
   const user = c.get('user');
   return c.json({
     models: await listModels(user.id, user.token),
-    default: isFoundryToken(user.token) ? FOUNDRY_MODEL : DEFAULT_TIER,
+    default: isFoundryToken(user.token) ? FOUNDRY_TIER : DEFAULT_TIER,
     estimate: ESTIMATE,
     engine: isFoundryToken(user.token) ? 'foundry' : 'copilot',
   });
 });
 
-const ANALYSIS_MODEL = 'gpt-6-luna'; // repli sur le modèle par défaut si le compte n'y a pas accès
+const ANALYSIS_MODEL = 'claude-haiku-5.5'; // repli sur le modèle par défaut si le compte n'y a pas accès
 
 // Une chaîne vide = modèle par défaut du serveur ; toute autre valeur doit figurer dans la liste autorisée.
-// Avec Foundry, le modèle est imposé : la valeur du client est ignorée.
+// Avec Foundry, le palier est imposé : la valeur du client est ignorée.
 async function pickModel(user, requested) {
-  if (isFoundryToken(user.token)) return FOUNDRY_MODEL;
+  if (isFoundryToken(user.token)) return FOUNDRY_TIER;
   const id = String(requested ?? '').trim();
   if (id && !(await listModels(user.id, user.token)).some((m) => m.id === id)) throw new Error('Modèle non autorisé.');
   return id;

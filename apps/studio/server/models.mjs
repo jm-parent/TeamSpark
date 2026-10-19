@@ -1,10 +1,10 @@
 import { CopilotClient } from '@github/copilot-sdk';
-import { FOUNDRY_MODEL, isFoundryToken } from './foundry.mjs';
+import { FOUNDRY_TIER, isFoundryToken } from './foundry.mjs';
 import { TIERS, blendedEurPerMillion } from './pricing.mjs';
 
-// Foundry : un seul modèle, sans appel au SDK Copilot.
+// Foundry : un seul palier, sans appel au SDK Copilot.
 const toOption = (t) => ({ id: t.id, name: t.name, level: TIERS.indexOf(t) + 1, eurPerMillion: blendedEurPerMillion(t.id) });
-const FOUNDRY_TIERS = TIERS.filter((t) => t.id === FOUNDRY_MODEL).map(toOption);
+const FOUNDRY_TIERS = TIERS.filter((t) => t.id === FOUNDRY_TIER).map(toOption);
 
 const TTL_MS = 10 * 60_000;
 const LIST_TIMEOUT_MS = 15_000;
