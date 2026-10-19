@@ -7,7 +7,7 @@ const icon = (paths: ReactNode) => (
   </svg>
 );
 
-export const FLOW_NAMES: Record<Kind, string> = { tech: 'TechFlow', general: 'GenFlow', deck: 'PPTFlow', tour: 'ShowFlow', folder: 'SrcFlow' };
+export const FLOW_NAMES: Record<Kind, string> = { tech: 'TechFlow', general: 'GenFlow', deck: 'FileFlow', tour: 'ShowFlow', folder: 'SrcFlow' };
 
 const CARDS: { kind: Kind; logo: ReactNode; text: string; points: string[] }[] = [
   {
@@ -43,8 +43,8 @@ const CARDS: { kind: Kind; logo: ReactNode; text: string; points: string[] }[] =
         <path d="m10 8.5 4 2-4 2z" />
       </>,
     ),
-    text: 'Vous avez déjà un support de présentation.',
-    points: ['Import d’un fichier .pptx', 'Texte, notes et slides analysés par l’IA', 'Slides proposées pour la vidéo, ajustables'],
+    text: 'Vous avez déjà un document (présentation, Word ou PDF).',
+    points: ['Import d’un .pptx, .docx ou .pdf', 'Texte, notes et pages analysés par l’IA', 'Aperçus proposés pour la vidéo, ajustables'],
   },
   {
     kind: 'tour',

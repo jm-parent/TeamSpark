@@ -49,6 +49,6 @@ export async function startFolderAnalysis(zip: Uint8Array, name: string): Promis
 
 export async function fetchSlide(id: string, n: number): Promise<File> {
   const r = await fetch(slideUrl(id, n));
-  if (!r.ok) throw new Error('Cette présentation a expiré : relancez l’analyse.');
+  if (!r.ok) throw new Error('Ce document a expiré : relancez l’analyse.');
   return new File([await r.blob()], `${String(n).padStart(2, '0')}.png`, { type: 'image/png' });
 }

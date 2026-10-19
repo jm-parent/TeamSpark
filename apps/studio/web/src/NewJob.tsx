@@ -267,7 +267,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
   const repoKind = route?.kind;
   const repoWork =
     repoKind === 'deck'
-      ? { quoi: 'J’analyse votre présentation', pourquoi: 'pour en extraire les diapositives' }
+      ? { quoi: 'J’analyse votre document', pourquoi: 'pour en extraire les diapositives' }
       : repoKind === 'folder'
         ? { quoi: 'J’analyse votre dossier', pourquoi: 'pour lire son code et préparer la vidéo' }
         : repoKind === 'tour'
@@ -393,7 +393,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
   // Message d'erreur si l'étape n'est pas complète ; les champs requis sont aussi contrôlés par le navigateur.
   const problem = (id: string) => {
     if (id === 'repo' && (!draft.repoDone || repoBusy)) return repoBusy ? 'Import en cours…' : 'Importez d’abord le dépôt.';
-    if (id === 'deck' && (!draft.deckDone || repoBusy)) return repoBusy ? 'Analyse en cours…' : 'Analysez d’abord la présentation.';
+    if (id === 'deck' && (!draft.deckDone || repoBusy)) return repoBusy ? 'Analyse en cours…' : 'Analysez d’abord le document.';
     if (id === 'folder' && (!draft.folderDone || repoBusy)) return repoBusy ? 'Analyse en cours…' : 'Analysez d’abord le dossier.';
     if (id === 'tour' && (!draft.tourDone || repoBusy)) return repoBusy ? 'Visite en cours…' : 'Faites d’abord une visite guidée.';
     if (id === 'review' && !draft.tourReviewed) return 'Validez la revue de la visite pour continuer.';
@@ -657,7 +657,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
           </ol>
           {kind === 'deck' && draft.deckJobId && draft.deckSlideCount > 0 && (
             <>
-              <p className="note">Slides de la présentation : cliquez pour en ajouter à la vidéo ({MAX_IMAGES} max).</p>
+              <p className="note">Aperçus du document : cliquez pour en ajouter à la vidéo ({MAX_IMAGES} max).</p>
               <div className="deck-grid">
                 {Array.from({ length: draft.deckSlideCount }, (_, i) => i + 1).map((n) => {
                   const name = `${String(n).padStart(2, '0')}.png`;

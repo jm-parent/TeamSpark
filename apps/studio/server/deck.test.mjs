@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { strToU8, zipSync } from 'fflate';
-import { DECK_LIMITS, DeckError, deckMarkdown, extractDeck, prepareDeck } from './deck.mjs';
+import { DECK_LIMITS, DeckError, deckMarkdown, extractDeck, prepareDeck, splitPages } from './deck.mjs';
 
 const zip = (files) => Buffer.from(zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)]))));
 const slide = (text, attrs = '') => `<p:sld ${attrs}><a:p><a:r><a:t>${text}</a:t></a:r></a:p></p:sld>`;
@@ -33,19 +33,27 @@ test('extractDeck : ordre de présentation.xml, slides masquées ignorées, note
   ]);
 });
 
-test('extractDeck : refuse ce qui n’est pas un PPTX exploitable', () => {
-  assert.throws(() => extractDeck(Buffer.from('%PDF-1.4 pas un zip')), DeckError);
-  assert.throws(() => extractDeck(zip({ 'a.txt': 'x' })), /PowerPoint/);
+test('extractDeck : refuse ce qui n’est pas un document pris en charge', () => {
+  assert.throws(() => extractDeck(Buffer.from('ceci n’est pas un document')), /pas un document pris en charge/);
+  assert.throws(() => extractDeck(zip({ 'a.txt': 'x' })), /pas un document pris en charge/);
   assert.throws(
     () => extractDeck(zip({ '[Content_Types].xml': '<Types/>', 'ppt/presentation.xml': '<p:presentation/>', 'ppt/_rels/presentation.xml.rels': '<Relationships/>' })),
     /slide/i,
   );
-  assert.throws(() => extractDeck(Buffer.alloc(DECK_LIMITS.bytes + 1, 0x50)), /volumineuse/);
+  assert.throws(() => extractDeck(Buffer.alloc(DECK_LIMITS.bytes + 1, 0x50)), /volumineux/);
+});
+
+test('extractDeck : détecte le format dans les octets, pas dans le nom', () => {
+  assert.deepEqual(extractDeck(Buffer.from('%PDF-1.7\n' + 'x'.repeat(20)), 'rapport.txt'), { format: 'pdf', ext: 'pdf' });
+  assert.deepEqual(extractDeck(zip({ '[Content_Types].xml': '<Types/>', 'word/document.xml': '<w:document/>' }), 'cv.pptx'), { format: 'docx', ext: 'docx' });
+  const ole = Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]), Buffer.alloc(64)]);
+  assert.deepEqual(extractDeck(ole, 'vieux.ppt'), { format: 'legacy', ext: 'ppt' });
+  assert.deepEqual(extractDeck(ole, 'vieux.doc'), { format: 'legacy', ext: 'doc' });
 });
 
 test('extractDeck : plafonne le nombre d’entrées du zip', () => {
   const many = Object.fromEntries(Array.from({ length: DECK_LIMITS.entries + 1 }, (_, i) => [`ppt/media/i${i}.png`, 'x']));
-  assert.throws(() => extractDeck(zip({ ...many, '[Content_Types].xml': '<Types/>', 'ppt/presentation.xml': '<p:presentation/>' })), /trop volumineuse/);
+  assert.throws(() => extractDeck(zip({ ...many, '[Content_Types].xml': '<Types/>', 'ppt/presentation.xml': '<p:presentation/>' })), /trop volumineux/);
 });
 
 test('deckMarkdown : une section par slide, notes incluses', () => {
@@ -55,6 +63,25 @@ test('deckMarkdown : une section par slide, notes incluses', () => {
   ]);
   assert.match(md, /## Slide 1\n\nTitre\n\nNotes de l'orateur : Dire bonjour/);
   assert.match(md, /## Slide 2\n\n\(aucun texte\)/);
+  assert.match(deckMarkdown([{ n: 1, text: 'Contrat', notes: '' }], 'Page'), /## Page 1\n\nContrat/);
+});
+
+test('splitPages : une entrée par page, sans la fin de fichier de pdftotext', () => {
+  assert.deepEqual(splitPages('Intro\nligne\f\fSuite\f'), ['Intro\nligne', '', 'Suite']);
+  assert.deepEqual(splitPages('\f'), ['']);
+});
+
+test('prepareDeck : PDF sans pdftotext → erreur explicite, aucune analyse partielle', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'studio-deck-'));
+  mkdirSync(join(dir, 'deck'));
+  writeFileSync(join(dir, 'deck', 'deck.pdf'), '%PDF-1.4\n');
+  process.env.PDFTOTEXT_BIN = join(dir, 'introuvable');
+  try {
+    await assert.rejects(prepareDeck(dir, { format: 'pdf', ext: 'pdf' }), DeckError);
+    assert.ok(!existsSync(join(dir, 'deck.md')));
+  } finally {
+    delete process.env.PDFTOTEXT_BIN;
+  }
 });
 
 // Nécessite LibreOffice et poppler : STUDIO_TEST_PPTX=chemin\vers\deck.pptx npm test -w apps/studio
@@ -68,12 +95,24 @@ test('prepareDeck : deck.md et slides/NN.png', { skip: !process.env.STUDIO_TEST_
   assert.match(readFileSync(join(dir, 'deck.md'), 'utf8'), /## Slide 1/);
 });
 
+// Nécessite LibreOffice et poppler : STUDIO_TEST_DOC=chemin\vers\fichier.docx|pdf npm test -w apps/studio
+test('prepareDeck : Word ou PDF → deck.md par page et slides/NN.png', { skip: !process.env.STUDIO_TEST_DOC }, async () => {
+  const name = process.env.STUDIO_TEST_DOC;
+  const dir = mkdtempSync(join(tmpdir(), 'studio-deck-'));
+  const deckInfo = extractDeck(readFileSync(name), name);
+  mkdirSync(join(dir, 'deck'));
+  copyFileSync(name, join(dir, 'deck', `deck.${deckInfo.ext}`));
+  const { slideCount } = await prepareDeck(dir, deckInfo);
+  assert.ok(slideCount >= 1);
+  assert.match(readFileSync(join(dir, 'deck.md'), 'utf8'), /## Page 1/);
+});
+
 test('prepareDeck : binaire absent → analyse sans aperçus, avec avertissement', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'studio-deck-'));
   mkdirSync(join(dir, 'deck'));
   process.env.SOFFICE_BIN = join(dir, 'introuvable');
   try {
-    const res = await prepareDeck(dir, { slides: [{ n: 1, text: 'x', notes: '' }] });
+    const res = await prepareDeck(dir, { format: 'pptx', ext: 'pptx', slides: [{ n: 1, text: 'x', notes: '' }] });
     assert.equal(res.slideCount, 0);
     assert.match(res.warning, /indisponibles/);
     assert.ok(existsSync(join(dir, 'deck.md')) && !existsSync(join(dir, 'slides')));

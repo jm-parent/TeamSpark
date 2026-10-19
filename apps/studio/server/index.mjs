@@ -334,24 +334,24 @@ app.post(
   },
 );
 
-// PowerPoint : validation immédiate, puis conversion et analyse dans le job (résultat lu via /api/jobs/:id).
+// Présentation ou document (.pptx, .docx, .ppt, .doc, .pdf) : validation immédiate, puis conversion et analyse dans le job (résultat lu via /api/jobs/:id).
 app.post(
   '/api/analyze-deck',
-  bodyLimit({ maxSize: DECK_LIMITS.bytes + 100_000, onError: (c) => c.json({ error: 'Présentation trop volumineuse (30 Mo max).' }, 413) }),
+  bodyLimit({ maxSize: DECK_LIMITS.bytes + 100_000, onError: (c) => c.json({ error: 'Fichier trop volumineux (30 Mo max).' }, 413) }),
   async (c) => {
     const user = c.get('user');
     if (hasActiveJob(user.id)) return c.json({ error: 'Une génération est déjà en cours pour ce compte.' }, 429);
     const file = (await c.req.parseBody()).deck;
-    if (!(file instanceof File) || !file.size) return c.json({ error: 'Choisissez un fichier .pptx.' }, 400);
+    if (!(file instanceof File) || !file.size) return c.json({ error: 'Choisissez un fichier .pptx, .docx, .ppt, .doc ou .pdf.' }, 400);
     const id = randomUUID();
     try {
       const buf = Buffer.from(await file.arrayBuffer());
-      const deck = extractDeck(buf);
+      const deck = extractDeck(buf, file.name);
       const dir = newJobDir(id);
       mkdirSync(join(dir, 'deck'));
-      writeFileSync(join(dir, 'deck', 'deck.pptx'), buf);
+      writeFileSync(join(dir, 'deck', `deck.${deck.ext}`), buf);
       const model = (await listModels(user.id, user.token)).some((m) => m.id === ANALYSIS_MODEL) ? ANALYSIS_MODEL : '';
-      const title = clip(file.name.replace(/\.pptx$/i, ''), 80);
+      const title = clip(file.name.replace(/\.(pptx|ppt|docx|doc|pdf)$/i, ''), 80);
       createJob({ id, owner: user.id, token: user.token, brief: { title, model }, kind: 'analyze', steps: DECK_STEPS, prepare: () => prepareDeck(dir, deck) });
       return c.json({ id }, 201);
     } catch (e) {

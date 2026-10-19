@@ -58,7 +58,7 @@ export function readAnalysis(dir) {
     .map((s) => ({ title: str(s?.title, 60), description: str(s?.description, 160) }))
     .filter((s) => s.title || s.description)
     .slice(0, MAX_SEQUENCES);
-  const markdown = analysisMarkdown(a) + (deckText ? `\n\n## Texte de la présentation (extrait du PowerPoint)\n\n${deckText}` : '');
+  const markdown = analysisMarkdown(a) + (deckText ? `\n\n## Texte du document (extrait du fichier importé)\n\n${deckText}` : '');
   return { ...a, slides, sequences, slideCount: files.length, markdown };
 }
 

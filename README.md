@@ -12,7 +12,7 @@ Le portail plein écran fait défiler les initiatives sur un canevas 16:9 : desc
 
 Choisissez le parcours qui correspond aux informations dont vous disposez. Chaque parcours prépare la même fiche à relire et compléter avant de régler la vidéo.
 
-![Studio propose cinq parcours : dépôt, saisie guidée, PowerPoint, visite guidée et dossier local](docs/screenshots/studio-parcours.png)
+![Studio propose cinq parcours : dépôt, saisie guidée, document (PowerPoint, Word, PDF), visite guidée et dossier local](docs/screenshots/studio-parcours.png)
 
 ### TechFlow — partir d’un dépôt
 
@@ -22,9 +22,9 @@ Importez un dépôt GitHub ou Azure DevOps. Studio récupère le README et les m
 
 Sans dépôt, répondez aux étapes guidées. Des exemples préremplis aident à démarrer ; vous pouvez ajouter vos propres captures et choisir ou importer un logo.
 
-### PPTFlow — partir d’un PowerPoint
+### FileFlow — partir d’un document
 
-Importez un fichier `.pptx` (30 Mo maximum ; jusqu’à 40 diapositives rendues). Studio analyse le texte, les notes et les diapositives, puis préremplit la fiche et propose des diapositives pour la vidéo. La sélection et les légendes peuvent être ajustées avant la génération. **Le contenu de la présentation est transmis aux modèles GitHub Copilot pour l’analyse.** La conversion nécessite LibreOffice Impress et Poppler ; ils sont inclus dans l’image Docker.
+Importez un fichier `.pptx`, `.docx`, `.ppt`, `.doc` ou `.pdf` (30 Mo maximum ; jusqu’à 40 pages ou diapositives rendues). Studio analyse le texte, les notes et les aperçus, puis préremplit la fiche et propose des aperçus pour la vidéo. La sélection et les légendes peuvent être ajustées avant la génération. **Le contenu du document est transmis aux modèles GitHub Copilot pour l’analyse.** La conversion nécessite LibreOffice et Poppler ; ils sont inclus dans l’image Docker.
 
 ### ShowFlow — montrer le produit en action
 
@@ -138,7 +138,7 @@ docker build -f apps/studio/Dockerfile -t teamspark-studio .
 docker build -f apps/sparkgen/Dockerfile -t teamspark-sparkgen .
 ```
 
-L’image Studio inclut LibreOffice et Poppler pour la conversion des présentations PowerPoint.
+L’image Studio inclut LibreOffice et Poppler pour la conversion des documents PowerPoint, Word et PDF.
 
 ## Déploiement
 

@@ -5,7 +5,7 @@
 ARG BASE_IMAGE=teamspark-base
 FROM ${BASE_IMAGE}
 
-# Spécifique à Studio : conversion des présentations (LibreOffice, Poppler) et dézippage.
+# Spécifique à Studio : conversion des documents (LibreOffice, Poppler : pdftotext et pdftoppm) et dézippage.
 ENV DEBIAN_FRONTEND=noninteractive
 # LibreOffice 7.4 (bookworm) plante sur certains .pptx ; la version des backports les convertit.
 RUN echo "deb http://deb.debian.org/debian bookworm-backports main" > /etc/apt/sources.list.d/backports.list \

@@ -8,7 +8,7 @@ const TIMEOUT_MS = 45_000;
 export const STEPS = {
   choice: 'Choix du type de vidéo',
   repo: 'Import du dépôt',
-  deck: 'Import de la présentation',
+  deck: 'Import du document',
   folder: 'Import du dossier de code',
   tour: 'Visite guidée du site',
   review: 'Revue de la visite',
@@ -34,8 +34,8 @@ export const FIELDS = {
 export const TARGETS = {
   repoUrl: "champ « URL du dépôt »",
   repoImport: 'bouton « Importer »',
-  deckFile: 'zone d’import de la présentation',
-  deckAnalyze: 'bouton « Analyser la présentation »',
+  deckFile: 'zone d’import du document',
+  deckAnalyze: 'bouton « Analyser le document »',
   tourUrl: 'champ « Adresse du site à présenter »',
   tourStart: 'bouton « Démarrer la visite »',
   title: 'champ « Titre »',

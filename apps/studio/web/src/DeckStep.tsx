@@ -22,12 +22,12 @@ export default function DeckStep({ draft, update, fill, hidden, onBusy, onSlides
   const [errorLog, setErrorLog] = useState<string[]>([]);
   const [result, setResult] = useState<DeckAnalysis>();
   const busy = !!status;
-  const activity = status.startsWith('Envoi de la présentation')
-    ? { quoi: 'J’envoie votre présentation', pourquoi: 'pour démarrer son analyse' }
+  const activity = status.startsWith('Envoi du document')
+    ? { quoi: 'J’envoie votre document', pourquoi: 'pour démarrer son analyse' }
     : status.startsWith('Chargement des slides')
-      ? { quoi: 'Je récupère les diapositives', pourquoi: 'pour compléter les informations de votre vidéo' }
+      ? { quoi: 'Je récupère les aperçus', pourquoi: 'pour compléter les informations de votre vidéo' }
       : status
-        ? { quoi: 'J’analyse le contenu de la présentation', pourquoi: 'pour préparer les informations de votre vidéo' }
+        ? { quoi: 'J’analyse le contenu du document', pourquoi: 'pour préparer les informations de votre vidéo' }
         : undefined;
 
   useEffect(() => onBusy(busy, activity), [busy, activity?.quoi, activity?.pourquoi, onBusy]);
@@ -36,7 +36,7 @@ export default function DeckStep({ draft, update, fill, hidden, onBusy, onSlides
     if (!file) return;
     setError('');
     setErrorLog([]);
-    setStatus('Envoi de la présentation…');
+    setStatus('Envoi du document…');
     try {
       const id = await startDeckAnalysis(file);
       const { title, analysis: a } = await waitForAnalysis(id, setStatus);
@@ -58,21 +58,21 @@ export default function DeckStep({ draft, update, fill, hidden, onBusy, onSlides
 
   return (
     <section className="panel" hidden={hidden}>
-      <h2>Importer une présentation PowerPoint</h2>
+      <h2>Importer un document (PowerPoint, Word ou PDF)</h2>
       <label className="drop" data-sparky="deckFile">
-        <b>{file ? file.name : <>Glissez votre présentation ici, ou <u>parcourez vos fichiers</u></>}</b>
-        <span>.pptx · 30 Mo max · 40 slides rendues au plus</span>
-        <input type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={(e) => setFile(e.currentTarget.files?.[0])} />
+        <b>{file ? file.name : <>Glissez votre document ici, ou <u>parcourez vos fichiers</u></>}</b>
+        <span>.pptx, .docx, .ppt, .doc ou .pdf · 30 Mo max · 40 pages ou slides au plus</span>
+        <input type="file" accept=".pptx,.ppt,.docx,.doc,.pdf" onChange={(e) => setFile(e.currentTarget.files?.[0])} />
       </label>
-      <p className="hint">Le contenu de la présentation (texte, notes et images des slides) est envoyé aux modèles GitHub Copilot pour l’analyse.</p>
+      <p className="hint">Le contenu du document (texte, notes et images des pages ou slides) est envoyé aux modèles GitHub Copilot pour l’analyse.</p>
       <button type="button" className="btn ghost" data-sparky="deckAnalyze" disabled={busy || !file} onClick={analyze}>
-        {busy ? 'Analyse…' : draft.deckDone ? 'Ré-analyser' : 'Analyser la présentation'}
+        {busy ? 'Analyse…' : draft.deckDone ? 'Ré-analyser' : 'Analyser le document'}
       </button>
       {busy && <p className="hint" role="status">{status}</p>}
       {!busy && draft.deckDone && (
         <>
           <p className="hint" role="status">
-            Présentation analysée ({draft.deckSlideCount > 0 ? `${draft.deckSlideCount} slides` : 'texte et notes uniquement, aperçus des slides indisponibles'}). Relisez et complétez les champs aux étapes suivantes.
+            Document analysé ({draft.deckSlideCount > 0 ? `${draft.deckSlideCount} aperçus` : 'texte et notes uniquement, aperçus indisponibles'}). Relisez et complétez les champs aux étapes suivantes.
           </p>
           {result && (
             <div className="deck-recap">

@@ -62,7 +62,7 @@ test('readAnalysis : slides proposées bornées aux fichiers rendus, texte du de
   assert.equal(a.slideCount, 3);
   assert.deepEqual(a.slides.map((s) => [s.n, s.file]), [[3, '03.png'], [1, '01.png']]);
   assert.equal(a.slides[1].caption.length, 200);
-  assert.match(a.markdown, /Texte de la présentation[\s\S]*## Slide 1\n\nBonjour/);
+  assert.match(a.markdown, /Texte du document[\s\S]*## Slide 1\n\nBonjour/);
 
   const plain = tmp();
   writeFileSync(join(plain, 'analysis.json'), JSON.stringify({ sequences: [{ title: 'Accroche', description: 'd'.repeat(500) }, {}, 'x', ...Array(10).fill({ title: 't' })] }));

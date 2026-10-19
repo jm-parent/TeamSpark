@@ -8,7 +8,7 @@ export type Achievement = { id: string; icon: string; title: string; hint: strin
 export const ACHIEVEMENTS: readonly Achievement[] = [
   { id: 'hat-tech', icon: '⛑️', title: 'Bâtisseur TechFlow', hint: 'Générez une vidéo avec TechFlow.', secret: true, reward: { slot: 'hat', id: 'hardhat' } },
   { id: 'hat-general', icon: '🎨', title: 'Artiste GenFlow', hint: 'Générez une vidéo avec GenFlow.', secret: true, reward: { slot: 'hat', id: 'beret' } },
-  { id: 'hat-deck', icon: '🎓', title: 'Diplômé PPTFlow', hint: 'Générez une vidéo avec PPTFlow.', secret: true, reward: { slot: 'hat', id: 'mortar' } },
+  { id: 'hat-deck', icon: '🎓', title: 'Diplômé FileFlow', hint: 'Générez une vidéo avec FileFlow.', secret: true, reward: { slot: 'hat', id: 'mortar' } },
   { id: 'hat-tour', icon: '🧭', title: 'Explorateur ShowFlow', hint: 'Générez une vidéo avec ShowFlow.', secret: true, reward: { slot: 'hat', id: 'explorer' } },
   { id: 'hat-folder', icon: '⛏️', title: 'Mineur SrcFlow', hint: 'Générez une vidéo avec SrcFlow.', secret: true, reward: { slot: 'hat', id: 'miner' } },
   { id: 'hat-dollar', icon: '💲', title: 'Gros budget', hint: 'Générez une vidéo au niveau « Très coûteux ».', secret: true, reward: { slot: 'hat', id: 'dollar' } },

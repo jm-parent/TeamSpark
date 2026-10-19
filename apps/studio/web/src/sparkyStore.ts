@@ -301,7 +301,7 @@ export function sparkyExplain() {
 const STEP_TIPS: Record<string, string> = {
   choice: 'Bonjour ! Choisissez votre type de parcours, je vous accompagne.',
   repo: 'Collez l’adresse de votre dépôt, puis cliquez sur Importer.',
-  deck: 'Déposez votre .pptx : l’IA l’analysera pour vous.',
+  deck: 'Déposez votre document (.pptx, .docx ou .pdf) : l’IA l’analysera pour vous.',
   folder: 'Choisissez le dossier de code : je saute les dossiers de build.',
   tour: 'Installez l’extension, puis démarrez la visite : je regarde.',
   review: 'Relisez la visite et floutez ce qui est sensible.',

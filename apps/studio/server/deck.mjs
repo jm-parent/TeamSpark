@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -16,17 +16,25 @@ export class DeckError extends Error {
 }
 
 export const DECK_STEPS = [
-  { id: 'convert', label: 'Conversion du PowerPoint' },
-  { id: 'analyse', label: 'Analyse de la présentation' },
+  { id: 'convert', label: 'Conversion du document' },
+  { id: 'analyse', label: 'Analyse du document' },
 ];
 
-const NOT_PPTX = 'Ce fichier n’est pas une présentation PowerPoint (.pptx).';
+const NOT_SUPPORTED = 'Ce fichier n’est pas un document pris en charge (.pptx, .docx, .ppt, .doc ou .pdf).';
 const WANTED = /^ppt\/(presentation\.xml|_rels\/presentation\.xml\.rels|slides\/(_rels\/)?slide\d+\.xml(\.rels)?|notesSlides\/notesSlide\d+\.xml)$/;
 
+// Le format se lit dans les octets, pas dans l'extension.
+function sniff(buf) {
+  if (buf.length < 8) throw new DeckError(NOT_SUPPORTED);
+  if (buf.readUInt32LE(0) === 0x04034b50) return 'zip';
+  // En-tête OLE2 : .ppt ou .doc binaires, convertis par LibreOffice.
+  if (buf.readUInt32BE(0) === 0xd0cf11e0) return 'legacy';
+  if (buf.toString('latin1', 0, 5) === '%PDF-') return 'pdf';
+  throw new DeckError(NOT_SUPPORTED);
+}
+
 // Ne décompresse que les XML utiles ; le zip est une entrée non fiable : entrées et taille déclarée sont plafonnées.
-function readXml(buf) {
-  if (buf.length > DECK_LIMITS.bytes) throw new DeckError('Présentation trop volumineuse (30 Mo max).');
-  if (buf.length < 4 || buf.readUInt32LE(0) !== 0x04034b50) throw new DeckError(NOT_PPTX);
+function readZip(buf) {
   let entries = 0;
   let total = 0;
   const names = new Set();
@@ -34,16 +42,15 @@ function readXml(buf) {
   try {
     files = unzipSync(new Uint8Array(buf), {
       filter: (f) => {
-        if (++entries > DECK_LIMITS.entries || (total += f.originalSize) > DECK_LIMITS.unzipped) throw new DeckError('Présentation invalide ou trop volumineuse.');
+        if (++entries > DECK_LIMITS.entries || (total += f.originalSize) > DECK_LIMITS.unzipped) throw new DeckError('Document invalide ou trop volumineux.');
         names.add(f.name);
         return WANTED.test(f.name) && f.originalSize <= DECK_LIMITS.xmlBytes;
       },
     });
   } catch (e) {
-    throw e instanceof DeckError ? e : new DeckError(NOT_PPTX);
+    throw e instanceof DeckError ? e : new DeckError(NOT_SUPPORTED);
   }
-  if (!names.has('[Content_Types].xml') || !names.has('ppt/presentation.xml')) throw new DeckError(NOT_PPTX);
-  return Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strFromU8(v)]));
+  return { names, xml: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strFromU8(v)])) };
 }
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
@@ -69,8 +76,21 @@ const textOf = (xml) =>
 const notesOf = (xml) =>
   textOf([...xml.matchAll(/<p:sp>[\s\S]*?<\/p:sp>/g)].map((m) => m[0]).filter((sp) => /<p:ph[^>]*type="body"/.test(sp)).join(''));
 
-export function extractDeck(buf) {
-  const xml = readXml(buf);
+// Pour .pptx, extrait le texte et les notes de chaque slide ; pour les autres formats, la conversion en PDF se fait ensuite.
+export function extractDeck(buf, fileName = '') {
+  if (buf.length > DECK_LIMITS.bytes) throw new DeckError('Document trop volumineux (30 Mo max).');
+  const format = sniff(buf);
+  if (format === 'pdf') return { format, ext: 'pdf' };
+  if (format === 'legacy') return { format, ext: /\.ppt$/i.test(fileName) ? 'ppt' : 'doc' };
+
+  const { names, xml } = readZip(buf);
+  if (!names.has('[Content_Types].xml')) throw new DeckError(NOT_SUPPORTED);
+  if (names.has('word/document.xml') && !names.has('ppt/presentation.xml')) return { format: 'docx', ext: 'docx' };
+  if (!names.has('ppt/presentation.xml')) throw new DeckError(NOT_SUPPORTED);
+  return { format: 'pptx', ext: 'pptx', slides: pptxSlides(xml) };
+}
+
+function pptxSlides(xml) {
   const slideRels = new Map(rels(xml['ppt/_rels/presentation.xml.rels']).map((r) => [r.id, r.target]));
   const order = [...(xml['ppt/presentation.xml'] ?? '').matchAll(/<p:sldId\b[^>]*>/g)].map((m) => slideRels.get(attr(m[0], 'r:id'))).filter(Boolean);
 
@@ -85,12 +105,18 @@ export function extractDeck(buf) {
     if (slides.length === DECK_LIMITS.slides) break;
   }
   if (!slides.length) throw new DeckError('Aucune slide visible dans cette présentation.');
-  return { slides };
+  return slides;
 }
 
-export const deckMarkdown = (slides) =>
+export const splitPages = (text) => {
+  const pages = text.split('\f');
+  if (pages.at(-1).trim() === '') pages.pop(); // pdftotext termine chaque page par un saut de page
+  return pages.map((p) => p.trim());
+};
+
+export const deckMarkdown = (slides, label = 'Slide') =>
   slides
-    .map((s) => [`## Slide ${s.n}`, s.text || '(aucun texte)', s.notes && `Notes de l'orateur : ${s.notes}`].filter(Boolean).join('\n\n'))
+    .map((s) => [`## ${label} ${s.n}`, s.text || '(aucun texte)', s.notes && `Notes de l'orateur : ${s.notes}`].filter(Boolean).join('\n\n'))
     .join('\n\n') + '\n';
 
 // Environnement minimal : les secrets du serveur (SESSION_SECRET, GITHUB_CLIENT_SECRET…) ne vont pas aux outils de conversion.
@@ -105,7 +131,7 @@ const run = (cmd, args, { env, timeout }) =>
     });
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
-      reject(new DeckError('La conversion de la présentation a pris trop de temps.'));
+      reject(new DeckError('La conversion du document a pris trop de temps.'));
     }, timeout);
     child.on('error', () => (clearTimeout(timer), reject(new DeckError('Conversion indisponible sur ce serveur.'))));
     child.on('close', (code, signal) => {
@@ -114,28 +140,33 @@ const run = (cmd, args, { env, timeout }) =>
       const stderr = head.length < 1500 ? head : `${head.slice(0, 1500)}\n[…]\n${tail}`;
       const detail = `${cmd} a échoué (code ${code}, signal ${signal}) : ${stderr.trim() || 'aucune sortie d’erreur'}`;
       console.error(`[deck] ${detail}`);
-      reject(new DeckError('Conversion de la présentation impossible.', detail));
+      reject(new DeckError('Conversion du document impossible.', detail));
     });
   });
 
-async function convertDeck(dir) {
+// LibreOffice écrit dir/pdf/deck.pdf (le nom de sortie reprend celui du fichier source).
+async function toPdf(dir, src) {
   const pdfDir = join(dir, 'pdf');
-  const slidesDir = join(dir, 'slides');
   mkdirSync(pdfDir, { recursive: true });
-  mkdirSync(slidesDir, { recursive: true });
   const home = mkdtempSync(join(tmpdir(), 'studio-lo-'));
   try {
     await run(
       process.env.SOFFICE_BIN ?? 'soffice',
-      ['--headless', '--norestore', `-env:UserInstallation=${pathToFileURL(join(home, 'profile')).href}`, '--convert-to', 'pdf', '--outdir', pdfDir, join(dir, 'deck', 'deck.pptx')],
+      ['--headless', '--norestore', `-env:UserInstallation=${pathToFileURL(join(home, 'profile')).href}`, '--convert-to', 'pdf', '--outdir', pdfDir, src],
       { env: { HOME: home }, timeout: DECK_LIMITS.convertMs },
     );
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
+  return join(pdfDir, 'deck.pdf');
+}
+
+async function renderPages(dir, pdfPath) {
+  const slidesDir = join(dir, 'slides');
+  mkdirSync(slidesDir, { recursive: true });
   await run(
     process.env.PDFTOPPM_BIN ?? 'pdftoppm',
-    ['-png', '-scale-to-x', '1280', '-scale-to-y', '-1', '-f', '1', '-l', String(DECK_LIMITS.slides), join(pdfDir, 'deck.pdf'), join(slidesDir, 'p')],
+    ['-png', '-scale-to-x', '1280', '-scale-to-y', '-1', '-f', '1', '-l', String(DECK_LIMITS.slides), pdfPath, join(slidesDir, 'p')],
     { env: {}, timeout: 60_000 },
   );
   // pdftoppm numérote sans padding fixe (p-1.png ou p-01.png) : on normalise en NN.png.
@@ -147,18 +178,47 @@ async function convertDeck(dir) {
   return pages.length;
 }
 
-// Les aperçus sont un bonus : si le rendu échoue (la cause est déjà loguée), l'analyse continue sur le texte et les notes.
-export async function prepareDeck(dir, deck) {
+async function pdfText(dir, pdfPath) {
+  const txt = join(dir, 'pdf', 'deck.txt');
+  await run(process.env.PDFTOTEXT_BIN ?? 'pdftotext', ['-enc', 'UTF-8', '-f', '1', '-l', String(DECK_LIMITS.slides), pdfPath, txt], { env: {}, timeout: 60_000 });
+  return readFileSync(txt, 'utf8');
+}
+
+const writeDeckMd = (dir, markdown) => {
   try {
-    writeFileSync(join(dir, 'deck.md'), deckMarkdown(deck.slides));
+    writeFileSync(join(dir, 'deck.md'), markdown);
   } catch {
-    throw new DeckError('Préparation de la présentation impossible.');
+    throw new DeckError('Préparation du document impossible.');
   }
+};
+
+// Les aperçus sont un bonus : si le rendu échoue (la cause est déjà loguée), l'analyse continue sur le texte.
+async function previewsOrDegrade(dir, makePdf) {
   try {
-    return { slideCount: await convertDeck(dir) };
+    return { slideCount: await renderPages(dir, await makePdf()) };
   } catch (e) {
     if (!(e instanceof DeckError)) console.error('[deck]', e);
     rmSync(join(dir, 'slides'), { recursive: true, force: true });
-    return { slideCount: 0, warning: 'Aperçus des slides indisponibles : analyse du texte et des notes seulement.' };
+    return { slideCount: 0, warning: 'Aperçus indisponibles : analyse du texte et des notes seulement.' };
   }
+}
+
+// pptx : texte et notes viennent du XML. Word, PDF et anciens formats : le texte vient du PDF, page par page.
+export async function prepareDeck(dir, deck) {
+  const src = join(dir, 'deck', `deck.${deck.ext}`);
+  if (deck.format === 'pptx') {
+    writeDeckMd(dir, deckMarkdown(deck.slides));
+    return previewsOrDegrade(dir, () => toPdf(dir, src));
+  }
+  const pdfPath = join(dir, 'pdf', 'deck.pdf');
+  const makePdf = async () => {
+    if (deck.format !== 'pdf') return toPdf(dir, src);
+    mkdirSync(join(dir, 'pdf'), { recursive: true });
+    copyFileSync(src, pdfPath);
+    return pdfPath;
+  };
+  const pdf = await makePdf();
+  const pages = splitPages(await pdfText(dir, pdf));
+  writeDeckMd(dir, deckMarkdown(pages.map((text, i) => ({ n: i + 1, text, notes: '' })), 'Page'));
+  return previewsOrDegrade(dir, async () => pdf);
 }
