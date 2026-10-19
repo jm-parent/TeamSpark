@@ -106,28 +106,47 @@ export const newJobDir = (id) => (mkdirSync(jobDir(id), { recursive: true }), jo
 const stepsFor = (logoMode) => [
   ...(logoMode === 'ai' ? [{ id: 'logo', label: 'Logo' }] : []),
   { id: 'plan', label: 'Lecture du projet et scénario' },
+  { id: 'fiche', label: 'Rédaction de la fiche project.md' },
   { id: 'video-compose', label: 'Composition de la vidéo' },
   { id: 'video-render', label: 'Rendu de la vidéo' },
-  { id: 'package', label: 'Fiche project.md, contrôle et archive' },
+  { id: 'package', label: 'Contrôle et archive' },
 ];
 
 const publish = (job, ev) => {
   for (const fn of job.listeners) fn(ev);
 };
 
-const setStep = (job, id) => {
-  const i = job.steps.findIndex((s) => s.id === id);
-  if (i < 0 || i < job.stepIdx) return; // l'agent peut relancer un rendu : on ne recule jamais
-  const now = Date.now();
-  job.stepIdx = i;
-  job.steps.forEach((s, k) => {
+// Étapes qui tournent à côté de la piste vidéo : elles ne déplacent pas son curseur.
+const PARALLEL_STEPS = new Set(['fiche']);
+
+// Met à jour l'état des étapes et renvoie le curseur de la piste vidéo. Le curseur ne recule jamais : l'agent peut relancer un rendu.
+export function applyStep(steps, stepIdx, id, { done = false, now = Date.now() } = {}) {
+  const i = steps.findIndex((s) => s.id === id);
+  if (i < 0) return stepIdx;
+  if (PARALLEL_STEPS.has(id)) {
+    const s = steps[i];
+    if (!done && s.state === 'todo') (s.state = 'running'), (s.startedAt = now);
+    else if (done && s.state === 'running') (s.state = 'done'), (s.endedAt = now);
+    return stepIdx;
+  }
+  if (done || i < stepIdx) return stepIdx;
+  steps.forEach((s, k) => {
+    if (PARALLEL_STEPS.has(s.id)) return;
     const state = k < i ? 'done' : k === i ? 'running' : 'todo';
     if (state === 'running' && s.state !== 'running') s.startedAt = now;
     if (state === 'done' && s.state !== 'done') s.endedAt = now;
     s.state = state;
   });
+  return i;
+}
+
+const setStep = (job, id, opts) => {
+  job.stepIdx = applyStep(job.steps, job.stepIdx, id, opts);
   publish(job, { type: 'steps', steps: job.steps });
 };
+
+// Étape destinataire d'un log ou d'un usage : celle que le worker désigne, sinon l'étape courante de la piste vidéo.
+const stepFor = (job, id) => job.steps.find((s) => s.id === id) ?? job.steps[Math.max(job.stepIdx, 0)];
 
 // Tue le worker et tout ce qu'il a lancé (CLI Copilot, rendu, Chrome) : le groupe de processus, puis SIGKILL si besoin.
 const killTree = (child, force = true) => {
@@ -281,16 +300,16 @@ function start(job) {
     } catch {
       return;
     }
-    if (ev.type === 'step') setStep(job, ev.id);
+    if (ev.type === 'step') setStep(job, ev.id, { done: ev.done === true });
     else if (ev.type === 'warning' && typeof ev.text === 'string') warnings.push(ev.text.slice(0, 300));
     else if (ev.type === 'log') {
       job.log.push(ev.text);
-      const step = job.steps[Math.max(job.stepIdx, 0)];
+      const step = stepFor(job, ev.step);
       const text = `${new Date().toLocaleTimeString('fr-FR')}  ${ev.text}`;
       step.log.push(text);
       if (step.log.length > STEP_LOG_MAX) step.log.shift();
       publish(job, { type: 'log', step: step.id, text });
-    } else if (ev.type === 'usage' && ev.data && typeof ev.data === 'object') job.usageEvents.push({ ...ev.data, step: job.steps[Math.max(job.stepIdx, 0)].id });
+    } else if (ev.type === 'usage' && ev.data && typeof ev.data === 'object') job.usageEvents.push({ ...ev.data, step: stepFor(job, ev.step).id });
     else if (ev.type === 'error') failure = ev.message;
   });
 

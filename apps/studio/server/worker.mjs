@@ -24,7 +24,7 @@ const RESUME_RESERVE_MS = 6 * 60_000;
 const remaining = (reserve = 0) => Math.max(0, BUDGET_MS - (Date.now() - startedAt) - 60_000 - reserve);
 
 const emit = (ev) => process.stdout.write(JSON.stringify(ev) + '\n');
-const log = (text, max = 300) => emit({ type: 'log', text: String(text).slice(0, max) });
+const log = (text, max = 300, step) => emit({ type: 'log', text: String(text).slice(0, max), ...(step && { step }) });
 const warn = (text) => (emit({ type: 'warning', text }), log(`⚠ ${text}`));
 const compact = (v) => (typeof v === 'string' ? v : JSON.stringify(v ?? '')).replace(/\s+/g, ' ').trim();
 
@@ -222,7 +222,7 @@ async function main() {
   });
   await client.start();
   // Une session par tâche, un seul client Copilot. `track` : seule la session vidéo pilote les étapes affichées.
-  const openSession = async (tag, track) => {
+  const openSession = async (tag, track, stepId) => {
     const s = await client.createSession({
       ...(process.env.STUDIO_MODEL && { model: process.env.STUDIO_MODEL }),
       ...authOptions(token.trim()),
@@ -236,7 +236,7 @@ async function main() {
     });
     sessions.push(s);
     const tools = new Map();
-    const say = (text, max) => log(`${tag}${text}`, max);
+    const say = (text, max) => log(`${tag}${text}`, max, stepId);
     s.on('tool.execution_start', (e) => {
       const { toolCallId, toolName = '?', arguments: args } = e.data ?? {};
       tools.set(toolCallId, toolName);
@@ -258,7 +258,7 @@ async function main() {
     s.on('assistant.usage', (e) => {
       const d = e.data ?? {};
       say(`modèle ${d.model ?? '?'} · ${d.inputTokens ?? '?'} jetons en entrée · ${d.outputTokens ?? '?'} en sortie${d.duration ? ` · ${(d.duration / 1000).toFixed(1)} s` : ''}`);
-      emit({ type: 'usage', data: d });
+      emit({ type: 'usage', data: d, ...(stepId && { step: stepId }) });
     });
     return s;
   };
@@ -287,11 +287,13 @@ async function main() {
       setStep('plan');
     }
     // La fiche et la vidéo tournent en parallèle, une fois le logo prêt (la fiche l'affiche).
-    const text = await openSession('[fiche] ', false);
+    emit({ type: 'step', id: 'fiche' });
+    const text = await openSession('[fiche] ', false, 'fiche');
     const results = await Promise.allSettled([
       attempt(text, textPrompt(), Math.min(15 * 60_000, remaining(RESUME_RESERVE_MS)), 'La fiche'),
       attempt(video, videoPrompt(), Math.min(30 * 60_000, remaining(RESUME_RESERVE_MS)), 'La génération'),
     ]);
+    emit({ type: 'step', id: 'fiche', done: true });
     const crashed = results.find((r) => r.status === 'rejected');
     if (crashed) throw crashed.reason;
     let failure = results.map((r) => r.value).filter(Boolean).join(' | ') || undefined;

@@ -41,7 +41,7 @@ const DIMENSIONS: Record<string, string> = {
   language: 'Langue',
   engine: 'Moteur',
 };
-const STEP_LABELS: Record<string, string> = { logo: 'Logo', plan: 'Scénario', 'video-compose': 'Composition', 'video-render': 'Rendu', package: 'Archive', analyse: 'Analyse' };
+const STEP_LABELS: Record<string, string> = { logo: 'Logo', plan: 'Scénario', fiche: 'Fiche', 'video-compose': 'Composition', 'video-render': 'Rendu', package: 'Archive', analyse: 'Analyse' };
 const stepLabel = (id: string) => STEP_LABELS[id] ?? id;
 const PERIODS = [7, 30, 90, 365];
 

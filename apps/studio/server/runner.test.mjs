@@ -2,6 +2,26 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as runner from './runner.mjs';
 
+test('applyStep : la fiche tourne à côté de la vidéo sans déplacer son curseur', () => {
+  const steps = ['plan', 'fiche', 'video-compose', 'video-render'].map((id) => ({ id, state: 'todo' }));
+  const byId = (id) => steps.find((s) => s.id === id).state;
+
+  let cursor = runner.applyStep(steps, -1, 'plan');
+  assert.equal(cursor, 0);
+  cursor = runner.applyStep(steps, cursor, 'fiche');
+  assert.equal(cursor, 0);
+  assert.equal(byId('fiche'), 'running');
+  cursor = runner.applyStep(steps, cursor, 'video-compose');
+  assert.equal(cursor, 2);
+  assert.equal(byId('plan'), 'done');
+  assert.equal(byId('fiche'), 'running');
+  cursor = runner.applyStep(steps, cursor, 'fiche', { done: true });
+  assert.equal(cursor, 2);
+  assert.equal(byId('fiche'), 'done');
+  assert.equal(runner.applyStep(steps, cursor, 'plan'), 2, 'le curseur ne recule jamais');
+  assert.equal(byId('video-compose'), 'running');
+});
+
 test('publicView exposes usage without exposing job secrets', () => {
   const usage = {
     calls: 2,
