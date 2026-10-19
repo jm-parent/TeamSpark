@@ -8,6 +8,7 @@ import { createInterface } from 'node:readline';
 import { CopilotClient } from '@github/copilot-sdk';
 import { authOptions } from './foundry.mjs';
 import { ALLOWED_HINT, createGuard } from './guard.mjs';
+import { loadProjects } from '../../teamspark/scripts/manifest.mjs';
 import { tierFor } from './pricing.mjs';
 import { stepFromTool } from './steps.mjs';
 import { tourPrompt } from './tour-analysis.mjs';
@@ -71,12 +72,14 @@ const contexte = () =>
     .filter(Boolean)
     .join('\n');
 
-// Session « fiche » : project.md seul, en parallèle du rendu. Elle ne touche pas à brag-output/.
+// Session « fiche » : project.md seul, après le rendu. Elle ne réécrit pas brag-output/.
 const textPrompt = () =>
   [
     'Utilise le skill spark-gen sur ce dossier, uniquement pour produire la fiche _spotlight/<slug>/project.md avec le logo et les images existants.',
-    "Une autre session compose et rend la vidéo en parallèle : n'appelle aucun autre skill (notamment brag), ne rends aucune vidéo, ne crée ni ne modifie brag-output*/.",
-    'Écris project.md sans `video:` (il sera ajouté quand la vidéo existera). `duration:` peut valoir la durée demandée.',
+    "La vidéo a déjà été composée et rendue par une autre session : n'appelle aucun autre skill (notamment brag), ne rends aucune vidéo, ne modifie pas brag-output*/.",
+    videoReady()
+      ? 'Copie brag-output*/brag.mp4 dans _spotlight/<slug>/ et ajoute `video: brag.mp4` et `duration:` à project.md.'
+      : "Il n'y a pas de vidéo : écris project.md sans `video:`. `duration:` peut valoir la durée demandée.",
     contexte(),
     brief.language === 'en' ? 'Termine par un récapitulatif très court, en anglais. N’invente rien.' : 'Termine par un récapitulatif très court, en français. N’invente rien.',
   ]
@@ -92,7 +95,7 @@ const videoPrompt = () => {
     `Utilise le skill ${skill} sur ce dossier pour produire la vidéo.`,
     contexte(),
     `- Commande : /${skill} ${toneArg}--duration ${brief.duration} --format landscape : l'approbation avant rendu est déjà donnée. Saute l'aperçu et rends directement brag.mp4. Pour l'inspection (étape 1 de brag), le produit est décrit par le README et les captures ; la palette vient du logo et des captures.`,
-    '- Une autre session rédige la fiche project.md en parallèle : ne crée ni ne modifie project.md ni _spotlight/. Laisse le résultat dans brag-output/ (brag.mp4, share-copy.txt).',
+    '- Une autre session rédige la fiche project.md après toi : ne crée ni ne modifie project.md ni _spotlight/. Laisse le résultat dans brag-output/ (brag.mp4, share-copy.txt).',
     `- Dosage des images dans les scènes : ${brief.imageUsage ?? 50}/100. Plus la valeur est basse, moins tu utilises d'images (captures, photos, illustrations) et davantage tu privilégies les autres moyens visuels ; à 50, garde un équilibre naturel ; plus elle est élevée, plus tu privilégies les images pertinentes. C'est une préférence, pas un quota : ne force pas une image dans chaque scène et évite les images décoratives ou redondantes.`,
     brief.tone && "- Applique le ton transmis à --tone au rythme, à la vitesse des transitions, au motion design, à l'ambiance et au texte ou à la narration.",
     "- Ne réinstalle aucun skill ; si Hyperframes signale un problème, corrige-le ou omets la vidéo comme prévu par le skill.",
@@ -115,11 +118,20 @@ const spotlightDirs = () => {
   return existsSync(root) ? readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => join(root, e.name)) : [];
 };
 const braggedDirs = () => readdirSync(jobDir, { withFileTypes: true }).filter((e) => e.isDirectory() && e.name.startsWith('brag-output')).map((e) => join(jobDir, e.name));
+const videoReady = () => braggedDirs().some((d) => existsSync(join(d, 'brag.mp4')));
 const missingOutputs = () => {
   const missing = [];
   if (!spotlightDirs().some((d) => existsSync(join(d, 'project.md')))) missing.push('project.md');
   if (!braggedDirs().some((d) => existsSync(join(d, 'brag.mp4'))) && !spotlightDirs().some((d) => readdirSync(d).some((n) => /\.mp4$/i.test(n)))) missing.push('la vidéo brag.mp4');
   return missing;
+};
+// Fiche prête : project.md passe la validation de la bibliothèque (titre, durée, fichiers cités présents).
+const ficheReady = () => {
+  try {
+    return loadProjects(join(jobDir, '_spotlight')).length > 0;
+  } catch {
+    return false;
+  }
 };
 const composeStarted = () => braggedDirs().some((d) => existsSync(join(d, 'composition', 'index.html')));
 
@@ -129,11 +141,11 @@ const resumePrompt = (missing) =>
     `Il manque : ${missing.join(', ')}.`,
     brief.language === 'en' && "Tout texte destiné au public (project.md, vidéo) reste en anglais.",
     missing.includes('project.md') &&
-      "Écris d'abord _spotlight/<slug>/project.md (format spark-gen) avec le logo et les images existants, sans `video:` tant que la vidéo n'existe pas.",
+      "Écris d'abord _spotlight/<slug>/project.md (format spark-gen) avec le logo et les images existants. Si brag-output*/brag.mp4 existe, copie-le dans _spotlight/<slug>/ et ajoute `video: brag.mp4` et `duration:`.",
     missing.includes('la vidéo brag.mp4') &&
       (composeStarted()
-        ? "La composition brag-output*/composition/index.html existe : ne la réécris pas. Lance `check` puis un seul rendu `--quality draft --output ../brag.mp4`, copie la vidéo dans _spotlight/<slug>/ et ajoute `video: brag.mp4` et `duration:` à project.md."
-        : "Compose et rends la vidéo en version courte et simple, en `--quality draft`, puis copie-la dans _spotlight/<slug>/ et ajoute `video: brag.mp4` et `duration:` à project.md. Si c'est impossible, explique pourquoi en une phrase."),
+        ? "La composition brag-output*/composition/index.html existe : ne la réécris pas. Lance `check` puis un seul rendu `--quality draft --output ../brag.mp4`. Ne touche pas à project.md : la fiche est rédigée ensuite."
+        : "Compose et rends la vidéo en version courte et simple, en `--quality draft`, puis laisse-la dans brag-output/. Ne touche pas à project.md : la fiche est rédigée ensuite. Si c'est impossible, explique pourquoi en une phrase."),
     brief.language === 'en' ? 'Termine par un récapitulatif en anglais très court.' : 'Termine par un récapitulatif en français très court.',
   ]
     .filter(Boolean)
@@ -240,9 +252,10 @@ async function main() {
     s.on('tool.execution_start', (e) => {
       const { toolCallId, toolName = '?', arguments: args } = e.data ?? {};
       tools.set(toolCallId, toolName);
-      say(`→ ${toolName} ${compact(args)}`, 500);
+      // Changer d'étape avant de journaliser : la ligne de démarrage va à l'étape que l'appel ouvre (ex. le rendu).
       const next = track && stepFromTool(toolName, args);
       if (next) setStep(next);
+      say(`→ ${toolName} ${compact(args)}`, 500);
     });
     s.on('tool.execution_complete', (e) => {
       const d = e.data ?? {};
@@ -286,25 +299,38 @@ async function main() {
       } else if (!existsSync(svg)) log("le logo n'a pas été généré : poursuite sans logo");
       setStep('plan');
     }
-    // La fiche et la vidéo tournent en parallèle, une fois le logo prêt (la fiche l'affiche).
+    let videoFailure = await attempt(video, videoPrompt(), Math.min(30 * 60_000, remaining(RESUME_RESERVE_MS)), 'La génération');
+    // Reprise ciblée de la vidéo seulement si elle manque, avant la fiche qui la cite.
+    if (missingOutputs().includes('la vidéo brag.mp4') && (videoFailure || composeStarted()) && remaining() > 3 * 60_000) {
+      log('reprise ciblée : il manque la vidéo brag.mp4');
+      videoFailure = (await attempt(video, resumePrompt(['la vidéo brag.mp4']), remaining(), 'La reprise')) ?? videoFailure;
+    }
+
     emit({ type: 'step', id: 'fiche' });
     const text = await openSession('[fiche] ', false, 'fiche');
-    const results = await Promise.allSettled([
-      attempt(text, textPrompt(), Math.min(15 * 60_000, remaining(RESUME_RESERVE_MS)), 'La fiche'),
-      attempt(video, videoPrompt(), Math.min(30 * 60_000, remaining(RESUME_RESERVE_MS)), 'La génération'),
-    ]);
-    emit({ type: 'step', id: 'fiche', done: true });
-    const crashed = results.find((r) => r.status === 'rejected');
-    if (crashed) throw crashed.reason;
-    let failure = results.map((r) => r.value).filter(Boolean).join(' | ') || undefined;
-
-    // Une seule reprise ciblée, uniquement s'il manque l'essentiel et qu'il reste assez de temps.
-    const missing = missingOutputs();
-    const needsResume = missing.includes('project.md') || (missing.length > 0 && (failure || composeStarted()));
-    if (needsResume && remaining() > 3 * 60_000) {
-      log(`reprise ciblée : il manque ${missing.join(', ')}`);
-      failure = (await attempt(video, resumePrompt(missing), remaining(), 'La reprise')) ?? (missingOutputs().length ? failure : undefined);
+    // L'étape est validée dès que project.md est complet : la session peut rester ouverte après l'écriture.
+    let ficheValidated = false;
+    const validateFiche = () => {
+      if (ficheValidated || !ficheReady()) return;
+      ficheValidated = true;
+      emit({ type: 'step', id: 'fiche', done: true });
+      log('fiche validée : project.md complet', 300, 'fiche');
+    };
+    const runFiche = (prompt, ms, what) => {
+      const watcher = setInterval(validateFiche, 1_000);
+      return attempt(text, prompt, ms, what).finally(() => {
+        clearInterval(watcher);
+        validateFiche();
+      });
+    };
+    let ficheFailure = await runFiche(textPrompt(), Math.min(15 * 60_000, remaining(RESUME_RESERVE_MS)), 'La fiche');
+    if (missingOutputs().includes('project.md') && remaining() > 3 * 60_000) {
+      log('reprise ciblée : il manque project.md');
+      ficheFailure = (await runFiche(resumePrompt(['project.md']), remaining(), 'La reprise de la fiche')) ?? ficheFailure;
     }
+    if (!ficheValidated) emit({ type: 'step', id: 'fiche', done: true });
+
+    const failure = [videoFailure, ficheFailure].filter(Boolean).join(' | ') || undefined;
     if (failure && missingOutputs().length) throw new Error(`Génération incomplète : ${failure.slice(0, 300)}`);
     emit({ type: 'done' });
   } finally {

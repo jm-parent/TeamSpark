@@ -2,24 +2,23 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as runner from './runner.mjs';
 
-test('applyStep : la fiche tourne à côté de la vidéo sans déplacer son curseur', () => {
-  const steps = ['plan', 'fiche', 'video-compose', 'video-render'].map((id) => ({ id, state: 'todo' }));
+test('applyStep : la fiche passe après le rendu et se valide à sa fin', () => {
+  const steps = ['plan', 'video-compose', 'video-render', 'fiche', 'package'].map((id) => ({ id, state: 'todo' }));
   const byId = (id) => steps.find((s) => s.id === id).state;
 
   let cursor = runner.applyStep(steps, -1, 'plan');
   assert.equal(cursor, 0);
-  cursor = runner.applyStep(steps, cursor, 'fiche');
-  assert.equal(cursor, 0);
-  assert.equal(byId('fiche'), 'running');
-  cursor = runner.applyStep(steps, cursor, 'video-compose');
+  cursor = runner.applyStep(steps, cursor, 'video-render');
   assert.equal(cursor, 2);
-  assert.equal(byId('plan'), 'done');
+  cursor = runner.applyStep(steps, cursor, 'fiche');
+  assert.equal(cursor, 3);
+  assert.equal(byId('video-render'), 'done');
   assert.equal(byId('fiche'), 'running');
   cursor = runner.applyStep(steps, cursor, 'fiche', { done: true });
-  assert.equal(cursor, 2);
+  assert.equal(cursor, 3);
   assert.equal(byId('fiche'), 'done');
-  assert.equal(runner.applyStep(steps, cursor, 'plan'), 2, 'le curseur ne recule jamais');
-  assert.equal(byId('video-compose'), 'running');
+  assert.equal(runner.applyStep(steps, cursor, 'plan'), 3, 'le curseur ne recule jamais');
+  assert.equal(byId('package'), 'todo');
 });
 
 test('publicView exposes usage without exposing job secrets', () => {

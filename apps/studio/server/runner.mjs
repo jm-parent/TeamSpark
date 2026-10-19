@@ -106,9 +106,9 @@ export const newJobDir = (id) => (mkdirSync(jobDir(id), { recursive: true }), jo
 const stepsFor = (logoMode) => [
   ...(logoMode === 'ai' ? [{ id: 'logo', label: 'Logo' }] : []),
   { id: 'plan', label: 'Lecture du projet et scénario' },
-  { id: 'fiche', label: 'Rédaction de la fiche project.md' },
   { id: 'video-compose', label: 'Composition de la vidéo' },
   { id: 'video-render', label: 'Rendu de la vidéo' },
+  { id: 'fiche', label: 'Rédaction de la fiche project.md' },
   { id: 'package', label: 'Contrôle et archive' },
 ];
 
@@ -116,22 +116,17 @@ const publish = (job, ev) => {
   for (const fn of job.listeners) fn(ev);
 };
 
-// Étapes qui tournent à côté de la piste vidéo : elles ne déplacent pas son curseur.
-const PARALLEL_STEPS = new Set(['fiche']);
-
-// Met à jour l'état des étapes et renvoie le curseur de la piste vidéo. Le curseur ne recule jamais : l'agent peut relancer un rendu.
+// Met à jour l'état des étapes et renvoie le curseur. Le curseur ne recule jamais : l'agent peut relancer un rendu.
+// Un `done` ne valide que l'étape courante ; une étape déjà dépassée n'est plus modifiée.
 export function applyStep(steps, stepIdx, id, { done = false, now = Date.now() } = {}) {
   const i = steps.findIndex((s) => s.id === id);
-  if (i < 0) return stepIdx;
-  if (PARALLEL_STEPS.has(id)) {
+  if (i < 0 || i < stepIdx) return stepIdx;
+  if (done) {
     const s = steps[i];
-    if (!done && s.state === 'todo') (s.state = 'running'), (s.startedAt = now);
-    else if (done && s.state === 'running') (s.state = 'done'), (s.endedAt = now);
+    if (i === stepIdx && s.state === 'running') (s.state = 'done'), (s.endedAt = now);
     return stepIdx;
   }
-  if (done || i < stepIdx) return stepIdx;
   steps.forEach((s, k) => {
-    if (PARALLEL_STEPS.has(s.id)) return;
     const state = k < i ? 'done' : k === i ? 'running' : 'todo';
     if (state === 'running' && s.state !== 'running') s.startedAt = now;
     if (state === 'done' && s.state !== 'done') s.endedAt = now;
