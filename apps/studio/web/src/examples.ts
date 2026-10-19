@@ -143,8 +143,9 @@ export const sceneRange = (duration: number) => [Math.round(duration / 12.5), Ma
 export const imageUsageLevel = (v: number) => imageUsageLevels[Math.min(4, Math.max(0, Math.round(v / 25)))];
 
 export async function loadExampleImage(src: string, filename: string): Promise<File> {
-  const response = await fetch(src);
-  if (!response.ok) throw new Error('Image de l’exemple indisponible.');
+  // Studio est servi sous BASE_URL (/studio/) : le chemin absolu seul atteindrait le gateway, qui renvoie du HTML.
+  const response = await fetch(`${import.meta.env.BASE_URL}${src.replace(/^\//, '')}`);
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('image/')) throw new Error('Image de l’exemple indisponible.');
   const sourceUrl = URL.createObjectURL(await response.blob());
   try {
     const image = new Image();
