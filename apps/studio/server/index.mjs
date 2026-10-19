@@ -21,7 +21,7 @@ import { listModels } from './models.mjs';
 import { readQuota } from './quota.mjs';
 import { adviseUser, cleanContext } from './sparky.mjs';
 import { DEFAULT_TIER, ESTIMATE } from './pricing.mjs';
-import { createJob, getJob, hasActiveJob, hasJob, activeJobs, jobDir, newJobDir, publicView, adopt, forget, setArchiver } from './runner.mjs';
+import { createJob, getJob, atAccountLimit, ACCOUNT_LIMIT_MESSAGE, hasJob, activeJobs, jobDir, newJobDir, publicView, adopt, forget, setArchiver } from './runner.mjs';
 import { blobContainerStore, createHistory, fsStore } from './history.mjs';
 import { CLIENT_IDS, FLOWS, createAchievements, idsForJob } from './achievements.mjs';
 import { FeedbackError, createFeedback } from './feedback.mjs';
@@ -245,7 +245,7 @@ const tours = createTourStore({ root: jobDir('tours') });
 mountTourRoutes(app, tours, {
   // Même mécanique que /api/analyze-deck : un job « analyze » dont prepare() écrit visite.md et copie les captures.
   async startTourAnalysis(user, input) {
-    if (hasActiveJob(user.id)) throw new TourSessionError('Une génération est déjà en cours pour ce compte.', 429);
+    if (atAccountLimit(user.id)) throw new TourSessionError(ACCOUNT_LIMIT_MESSAGE, 429);
     const id = randomUUID();
     try {
       const model = (await listModels(user.id, user.token)).some((m) => m.id === ANALYSIS_MODEL) ? ANALYSIS_MODEL : '';
@@ -293,7 +293,7 @@ app.post('/api/repo', bodyLimit({ maxSize: 4_000, onError: (c) => c.json({ error
 // Télécharge le code du dépôt dans un dossier de job, puis lance l'agent qui l'analyse (résultat lu via /api/jobs/:id).
 app.post('/api/analyze', bodyLimit({ maxSize: 4_000, onError: (c) => c.json({ error: 'Requête trop volumineuse.' }, 413) }), async (c) => {
   const user = c.get('user');
-  if (hasActiveJob(user.id)) return c.json({ error: 'Une génération est déjà en cours pour ce compte.' }, 429);
+  if (atAccountLimit(user.id)) return c.json({ error: ACCOUNT_LIMIT_MESSAGE }, 429);
   const { url, token } = await c.req.json().catch(() => ({}));
   const id = randomUUID();
   try {
@@ -317,7 +317,7 @@ app.post(
   bodyLimit({ maxSize: FOLDER_ZIP_MAX + 100_000, onError: (c) => c.json({ error: 'Dossier trop volumineux pour l’analyse.' }, 413) }),
   async (c) => {
     const user = c.get('user');
-    if (hasActiveJob(user.id)) return c.json({ error: 'Une génération est déjà en cours pour ce compte.' }, 429);
+    if (atAccountLimit(user.id)) return c.json({ error: ACCOUNT_LIMIT_MESSAGE }, 429);
     const form = await c.req.parseBody().catch(() => ({}));
     const file = form.folder;
     if (!(file instanceof File) || !file.size || file.size > FOLDER_ZIP_MAX) return c.json({ error: 'Choisissez un dossier de code.' }, 400);
@@ -340,7 +340,7 @@ app.post(
   bodyLimit({ maxSize: DECK_LIMITS.bytes + 100_000, onError: (c) => c.json({ error: 'Fichier trop volumineux (30 Mo max).' }, 413) }),
   async (c) => {
     const user = c.get('user');
-    if (hasActiveJob(user.id)) return c.json({ error: 'Une génération est déjà en cours pour ce compte.' }, 429);
+    if (atAccountLimit(user.id)) return c.json({ error: ACCOUNT_LIMIT_MESSAGE }, 429);
     const file = (await c.req.parseBody()).deck;
     if (!(file instanceof File) || !file.size) return c.json({ error: 'Choisissez un fichier .pptx, .docx, .ppt, .doc ou .pdf.' }, 400);
     const id = randomUUID();
@@ -414,7 +414,7 @@ app.post(
   bodyLimit({ maxSize: (LIMITS.screens * LIMITS.screenBytes) + LIMITS.logoBytes + 1_000_000, onError: (c) => c.json({ error: 'Envoi trop volumineux.' }, 413) }),
   async (c) => {
     const user = c.get('user');
-    if (hasActiveJob(user.id)) return c.json({ error: 'Une génération est déjà en cours pour ce compte.' }, 429);
+    if (atAccountLimit(user.id)) return c.json({ error: ACCOUNT_LIMIT_MESSAGE }, 429);
 
     const form = await c.req.parseBody({ all: true });
     const screens = await readFiles(form.screens);

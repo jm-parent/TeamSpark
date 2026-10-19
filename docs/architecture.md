@@ -199,4 +199,4 @@ SparkGen est une app indépendante (`apps/sparkgen`) : aucune dépendance d'exé
 ## Points d'attention
 
 - La page Studio ne parle à l'extension que par `postMessage` sur la même origine ; l'extension envoie ensuite la visite directement à l'API (hors cookie), avec un jeton à usage unique valable une heure.
-- Un seul job de génération est actif par compte ; Copilot est utilisé par défaut, Foundry en repli pour les comptes autorisés.
+- Jusqu'à 5 jobs (générations et analyses) actifs par compte, et 5 au total sur le serveur ; les jobs en trop attendent dans une file. Copilot est utilisé par défaut, Foundry en repli pour les comptes autorisés.

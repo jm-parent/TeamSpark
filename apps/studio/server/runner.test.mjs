@@ -44,6 +44,7 @@ test('createJob : un prepare qui échoue met le job en erreur sans lancer le wor
   assert.deepEqual(job.steps.map((s) => s.id), ['convert', 'analyse']);
 });
 
+
 test('activeJobs : une génération vidéo en cours est listée pour son propriétaire seulement', async () => {
   const job = runner.createJob({
     id: 'live-1',
@@ -97,4 +98,14 @@ test('summarizeUsage marks missing counters and unsupported model prices as part
   assert.ok(Math.abs(usage.apiEstimate.eur - 0.0000178) < 1e-12);
   assert.equal(usage.apiEstimate.complete, false);
   assert.deepEqual(usage.apiEstimate.missingModels, ['model-not-in-rate-card', 'constructor']);
+});
+
+test('atAccountLimit : plafond par compte, sans effet sur les autres comptes', () => {
+  const pending = () => new Promise(() => {});
+  const start = (i) => runner.createJob({ id: `cap-${i}`, owner: 'cap', token: 'secret', brief: { title: 'Cap' }, kind: 'analyze', steps: [{ id: 'analyse', label: 'Analyse' }], prepare: pending });
+  for (let i = 0; i < 4; i++) start(i);
+  assert.equal(runner.atAccountLimit('cap'), false);
+  start(4);
+  assert.equal(runner.atAccountLimit('cap'), true);
+  assert.equal(runner.atAccountLimit('autre'), false);
 });

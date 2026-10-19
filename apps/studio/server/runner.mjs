@@ -11,7 +11,9 @@ import { USD_TO_EUR, ratesFor } from './pricing.mjs';
 
 const WORKER = process.env.STUDIO_WORKER ?? fileURLToPath(new URL('./worker.mjs', import.meta.url)); // STUDIO_WORKER : substitut pour les tests
 const JOBS_ROOT = process.env.STUDIO_JOBS_DIR ?? join(tmpdir(), 'teamspark-studio');
-const MAX_RUNNING = Number(process.env.STUDIO_MAX_JOBS ?? 1);
+const MAX_RUNNING = Number(process.env.STUDIO_MAX_JOBS ?? 5);
+const MAX_PER_ACCOUNT = Number(process.env.STUDIO_MAX_JOBS_PER_ACCOUNT ?? 5);
+export const ACCOUNT_LIMIT_MESSAGE = `Trop de procédures en cours pour ce compte (${MAX_PER_ACCOUNT} maximum). Attendez qu’une se termine.`;
 const TTL_MS = 2 * 3600_000;
 const JOB_TIMEOUT_MS = 40 * 60_000;
 const ANALYZE_TIMEOUT_MS = 10 * 60_000;
@@ -188,8 +190,9 @@ export const activeJobs = (owner) =>
       expiresAt: null,
     }));
 
-export const hasActiveJob = (owner) =>
-  [...jobs.values()].some((j) => j.owner === owner && (j.status === 'queued' || j.status === 'running'));
+// Analyses et générations partagent le même plafond par compte ; les autres comptes ne sont pas concernés.
+export const atAccountLimit = (owner) =>
+  [...jobs.values()].filter((j) => j.owner === owner && (j.status === 'queued' || j.status === 'running')).length >= MAX_PER_ACCOUNT;
 
 // Fin de job : durée totale, fin de l'étape en cours, coût en tokens de chaque étape (les événements d'usage portent l'étape active).
 const finish = (job) => {
