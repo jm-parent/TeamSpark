@@ -57,6 +57,7 @@ const HAT_MAPS: Record<string, { x: number; y: number; map: string[]; pal: Pal }
   mortar: { x: 8, y: 3, map: ['...hh...', '.hhhhhh.', 'kkkkkkky', '..kkkk.y'], pal: { k: '#2d3a5a', h: '#6a7fbd', y: '#ffd23f' } },
   explorer: { x: 7, y: 4, map: ['..tttttt..', '.bbbbbbbb.', 'nnnnnnnnnn'], pal: { t: '#c9a36a', b: '#7a4a1e', n: '#a67c45' } },
   miner: { x: 8, y: 3, map: ['...yy...', '..oooo..', '.oooooo.', 'oooooooo'], pal: { o: '#ff8a1f', y: '#fff3a0' } },
+  headlamp: { x: 8, y: 3, map: ['...ww...', '.kkkkkk.', 'kkkkkkkk'], pal: { w: '#fff3a0', k: '#4a5568' } },
   dollar: {
     x: 7,
     y: 0,

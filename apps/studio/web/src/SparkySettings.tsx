@@ -43,6 +43,7 @@ const HAT_ICONS: Record<(typeof HATS)[number]['id'], string> = {
   mortar: '🎓',
   explorer: '🧭',
   miner: '⛏️',
+  headlamp: '💡',
   dollar: '💲',
 };
 const GLASSES_ICONS: Record<(typeof GLASSES)[number]['id'], string> = {

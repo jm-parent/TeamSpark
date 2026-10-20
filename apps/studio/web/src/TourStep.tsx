@@ -5,9 +5,10 @@ import Err from './Err';
 import { unlock } from './achievementsStore';
 import Journal from './Journal';
 import type { Activity } from './sparkyStore';
-import { analyzeTour, createTour, discardTour, fetchTourMarkdown, fetchTourShot, waitForTour, type TourSession, type TourView } from './tourApi';
+import { createTour, discardTour, fetchTourShot, waitForTour, type TourSession, type TourView } from './tourApi';
 import { bridge, detectExtension, isHttpUrl, listen } from './tourBridge';
-import { formValues, hostOf, markdownRequest, pickShots, storyboard, type TourAnalysis } from './tourFlow';
+import type { TourAnalysis } from './tourFlow';
+import { analyseTour } from './tourPipeline';
 import { simulateTour } from './tourSimulator';
 
 type Props = {
@@ -103,21 +104,7 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots,
       view = await waitForTour(made.id, ctl.signal);
       ctl.signal.throwIfAborted();
       setPhase('analysing');
-      setStatus('Sparky est en train d’analyser…');
-      const title = hostOf(made.target).slice(0, 80);
-      // Le job serveur continue après un abandon : une visite relancée peut recevoir un 429 jusqu'à sa fin.
-      const { analysis } = await analyzeTour(made.id, title, ctl.signal);
-      ctl.signal.throwIfAborted();
-      setStatus('Chargement des captures…');
-      const picked = pickShots(analysis, (view.tour?.shots ?? []).map((s) => s.id));
-      const files = await Promise.all(picked.map(async (p) => ({ file: await fetchTourShot(made.id, p.id, ctl.signal), caption: p.caption })));
-      ctl.signal.throwIfAborted();
-      const markdown = await fetchTourMarkdown(made.id, markdownRequest(analysis, title));
-      ctl.signal.throwIfAborted();
-      fill(formValues(analysis, title));
-      const board = storyboard(analysis.sequences);
-      update({ repoContext: markdown, tourDone: true, tourReviewed: false, tourStepCount: view.steps?.length ?? 0, ...(board && { focus: board }) });
-      onShots(files);
+      const analysis = await analyseTour({ id: made.id, target: made.target, view, signal: ctl.signal, update, fill, onShots, onStatus: setStatus });
       setResult(analysis);
       onAnalysis(analysis);
     } catch (err) {

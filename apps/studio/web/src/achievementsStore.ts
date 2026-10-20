@@ -11,6 +11,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   { id: 'hat-deck', icon: '🎓', title: 'Diplômé FileFlow', hint: 'Générez une vidéo avec FileFlow.', secret: true, reward: { slot: 'hat', id: 'mortar' } },
   { id: 'hat-tour', icon: '🧭', title: 'Explorateur ShowFlow', hint: 'Générez une vidéo avec ShowFlow.', secret: true, reward: { slot: 'hat', id: 'explorer' } },
   { id: 'hat-folder', icon: '⛏️', title: 'Mineur SrcFlow', hint: 'Générez une vidéo avec SrcFlow.', secret: true, reward: { slot: 'hat', id: 'miner' } },
+  { id: 'hat-test', icon: '💡', title: 'Testeur TestFlow', hint: 'Générez une vidéo avec TestFlow.', secret: true, reward: { slot: 'hat', id: 'headlamp' } },
   { id: 'hat-dollar', icon: '💲', title: 'Gros budget', hint: 'Générez une vidéo au niveau « Très coûteux ».', secret: true, reward: { slot: 'hat', id: 'dollar' } },
   { id: 'glasses-sleep', icon: '😴', title: 'Petite sieste', hint: 'Laissez Studio 5 minutes sans rien faire.', secret: true, reward: { slot: 'glasses', id: 'sleep' } },
   { id: 'glasses-star', icon: '🤩', title: 'Fan de TeamSpark', hint: 'Ouvrez TeamSpark depuis la page d’accueil.', secret: true, reward: { slot: 'glasses', id: 'star' } },

@@ -19,6 +19,7 @@ import { unlock } from './achievementsStore';
 import Stepper, { type StepDef } from './Stepper';
 import TourStep from './TourStep';
 import TourReview from './TourReviewStep';
+import TestStep from './TestStep';
 import { discardTour } from './tourApi';
 import type { TourAnalysis } from './tourFlow';
 
@@ -36,6 +37,7 @@ const ALL_STEPS: StepDef[] = [
 const DECK_STEP: StepDef = { id: 'deck', label: 'Présentation' };
 const FOLDER_STEP: StepDef = { id: 'folder', label: 'Dossier' };
 const TOUR_STEP: StepDef = { id: 'tour', label: 'Visite' };
+const TEST_STEP: StepDef = { id: 'test', label: 'Tests' };
 const REVIEW_STEP: StepDef = { id: 'review', label: 'Revue' };
 const stepsFor = (kind: Kind) =>
   kind === 'tech'
@@ -46,7 +48,9 @@ const stepsFor = (kind: Kind) =>
         ? [FOLDER_STEP, ...ALL_STEPS.slice(1)]
         : kind === 'tour'
           ? [TOUR_STEP, REVIEW_STEP, ...ALL_STEPS.slice(1)]
-          : ALL_STEPS.slice(1);
+          : kind === 'test'
+            ? [TEST_STEP, REVIEW_STEP, ...ALL_STEPS.slice(1)]
+            : ALL_STEPS.slice(1);
 const hashFor = (kind: Kind, i: number) => `#/new/${kind}/${i + 1}`;
 
 // Place l'aperçu flottant près du curseur, replié sur l'autre côté s'il sort de la fenêtre.
@@ -57,7 +61,7 @@ const placeTip = (el: HTMLElement, { x, y }: { x: number; y: number }) => {
   el.style.top = `${Math.max(8, y + gap + h > innerHeight ? y - gap - h : y + gap)}px`;
 };
 const parseHash = () => {
-  const m = location.hash.match(/^#\/new\/(tech|general|deck|tour|folder)\/(\d+)$/);
+  const m = location.hash.match(/^#\/new\/(tech|general|deck|tour|folder|test)\/(\d+)$/);
   return m ? { kind: m[1] as Kind, n: Number(m[2]) } : undefined;
 };
 
@@ -272,7 +276,9 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
         ? { quoi: 'J’analyse votre dossier', pourquoi: 'pour lire son code et préparer la vidéo' }
         : repoKind === 'tour'
         ? { quoi: 'J’analyse votre visite', pourquoi: 'pour en tirer les captures et les étapes du parcours' }
-        : { quoi: 'J’analyse votre dépôt', pourquoi: 'pour lire son code et préparer la vidéo' };
+        : repoKind === 'test'
+          ? { quoi: 'Je lance vos tests E2E', pourquoi: 'pour enregistrer le parcours de l’application' }
+          : { quoi: 'J’analyse votre dépôt', pourquoi: 'pour lire son code et préparer la vidéo' };
   useSparkyBusy(repoBusy, repoActivity ?? repoWork, announceRepoCompletion);
   useSparkyBusy(!!loadingExample, { quoi: `Je charge l’exemple « ${loadingExample} »`, pourquoi: 'pour pré-remplir le formulaire' });
   useSparkyBusy(improving, { quoi: 'J’améliore votre texte', pourquoi: 'pour le rendre plus clair et plus percutant' });
@@ -396,7 +402,8 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
     if (id === 'deck' && (!draft.deckDone || repoBusy)) return repoBusy ? 'Analyse en cours…' : 'Analysez d’abord le document.';
     if (id === 'folder' && (!draft.folderDone || repoBusy)) return repoBusy ? 'Analyse en cours…' : 'Analysez d’abord le dossier.';
     if (id === 'tour' && (!draft.tourDone || repoBusy)) return repoBusy ? 'Visite en cours…' : 'Faites d’abord une visite guidée.';
-    if (id === 'review' && !draft.tourReviewed) return 'Validez la revue de la visite pour continuer.';
+    if (id === 'test' && (!draft.tourDone || repoBusy)) return repoBusy ? 'Tests en cours…' : 'Lancez d’abord les tests E2E.';
+    if (id === 'review' && !draft.tourReviewed) return 'Validez la revue du parcours pour continuer.';
     if (id === 'essential' && ['title', 'description', 'useCase'].some((k) => !draft.fields[k as keyof Draft['fields']].trim())) return 'Titre, description et cas d’usage sont obligatoires.';
     if (id === 'media' && draft.logoMode === 'upload' && !logoFile) return 'Importez votre logo (ou choisissez un autre mode).';
   };
@@ -542,7 +549,19 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
         />
       )}
 
-      {kind === 'tour' && step.id === 'review' && <TourReview draft={draft} update={update} analysis={tourAnalysis} onShots={replaceShots} />}
+      {kind === 'test' && (
+        <TestStep
+          draft={draft}
+          update={update}
+          fill={fill}
+          hidden={step.id !== 'test'}
+          onBusy={reportRepoBusy}
+          onShots={replaceShots}
+          onAnalysis={setTourAnalysis}
+        />
+      )}
+
+      {(kind === 'tour' || kind === 'test') && step.id === 'review' && <TourReview draft={draft} update={update} analysis={tourAnalysis} onShots={replaceShots} />}
 
       {step.id === 'essential' && (
         <>
@@ -833,6 +852,12 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
               <p className="hint">{draft.tourStepCount} étapes observées ; le parcours est transmis comme contexte de la génération.</p>
             </RecapCard>
           )}
+          {kind === 'test' && (
+            <RecapCard title="Tests" onEdit={() => go(stepIndex('test'))}>
+              <p className="recap-text">{draft.tourTarget || '—'}</p>
+              <p className="hint">{draft.tourStepCount} étapes enregistrées pendant le test E2E ; le parcours est transmis comme contexte de la génération.</p>
+            </RecapCard>
+          )}
           <RecapCard title="Initiative" onEdit={() => go(stepIndex('essential'))}>
             <p className="recap-name">{draft.fields.title || '—'}</p>
             <p className="recap-text">{draft.fields.description || '—'}</p>
@@ -868,7 +893,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
       <Err text={error} />
       <div className="wizard-nav">
         <button type="button" className="btn ghost" disabled={idx === 0 || busy} onClick={() => go(idx - 1)}>Précédent</button>
-        <button className="btn" data-sparky="next" disabled={busy || ((step.id === 'repo' || step.id === 'deck' || step.id === 'folder' || step.id === 'tour') && repoBusy)}>{last ? (busy ? 'Envoi…' : 'Lancer la génération') : 'Suivant'}</button>
+        <button className="btn" data-sparky="next" disabled={busy || ((step.id === 'repo' || step.id === 'deck' || step.id === 'folder' || step.id === 'tour' || step.id === 'test') && repoBusy)}>{last ? (busy ? 'Envoi…' : 'Lancer la génération') : 'Suivant'}</button>
       </div>
       {last && <p className="hint center">Génération motorisée par votre accès GitHub Copilot</p>}
     </form>

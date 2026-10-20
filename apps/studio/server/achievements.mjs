@@ -2,7 +2,7 @@ import { asKey } from './history.mjs';
 import { TOP_TIER } from './pricing.mjs';
 
 // Succès par compte : { [id]: date de déblocage }, dans `achievements/{compte}.json` (hors `sessions/` et `drafts/`, donc sans expiration).
-export const FLOWS = ['tech', 'general', 'deck', 'tour', 'folder'];
+export const FLOWS = ['tech', 'general', 'deck', 'tour', 'folder', 'test'];
 
 // Succès que seul le navigateur peut constater ; tout autre identifiant est refusé par la route.
 export const CLIENT_IDS = ['glasses-star', 'glasses-sleep', 'improve', 'example', 'feed', 'advice', 'stylist', 'resume', 'download', 'theme', 'extension', 'gauge'];

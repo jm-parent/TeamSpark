@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-export type Kind = 'tech' | 'general' | 'deck' | 'tour' | 'folder';
+export type Kind = 'tech' | 'general' | 'deck' | 'tour' | 'folder' | 'test';
 export type LogoMode = 'ai' | 'upload' | 'none';
 
 export type Draft = {

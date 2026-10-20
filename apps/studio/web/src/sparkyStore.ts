@@ -21,6 +21,7 @@ export const HATS = [
   { id: 'mortar', label: 'Mortier de diplômé', lock: 'hat-deck' },
   { id: 'explorer', label: 'Chapeau d’explorateur', lock: 'hat-tour' },
   { id: 'miner', label: 'Casque de mineur', lock: 'hat-folder' },
+  { id: 'headlamp', label: 'Casque à lampe', lock: 'hat-test' },
   { id: 'dollar', label: 'Haut-de-forme dollar', lock: 'hat-dollar' },
 ] as const satisfies readonly Accessory[];
 export const GLASSES = [

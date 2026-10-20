@@ -7,7 +7,7 @@ const icon = (paths: ReactNode) => (
   </svg>
 );
 
-export const FLOW_NAMES: Record<Kind, string> = { tech: 'TechFlow', general: 'GenFlow', deck: 'FileFlow', tour: 'ShowFlow', folder: 'SrcFlow' };
+export const FLOW_NAMES: Record<Kind, string> = { tech: 'TechFlow', general: 'GenFlow', deck: 'FileFlow', tour: 'ShowFlow', folder: 'SrcFlow', test: 'TestFlow' };
 
 const CARDS: { kind: Kind; logo: ReactNode; text: string; points: string[] }[] = [
   {
@@ -67,6 +67,17 @@ const CARDS: { kind: Kind; logo: ReactNode; text: string; points: string[] }[] =
     ),
     text: 'Votre code est sur votre poste, sans dépôt.',
     points: ['Sélection d’un dossier local (souvent src)', 'Build, binaires et secrets ignorés', 'Analyse du code par l’IA, champs pré-remplis'],
+  },
+  {
+    kind: 'test',
+    logo: icon(
+      <>
+        <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3" />
+        <path d="m8.5 15 2.5 2.5 4.5-4.5" />
+      </>,
+    ),
+    text: 'Vous avez des tests Playwright (.ts) qui parcourent votre site.',
+    points: ['Tests exécutés sur votre poste, avec votre navigateur', 'Captures et clics enregistrés pendant le test', 'Le déroulé des tests devient le contexte de la vidéo'],
   },
 ];
 

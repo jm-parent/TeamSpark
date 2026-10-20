@@ -1,0 +1,18 @@
+{
+  "name": "@teamspark/testflow-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agent local de TestFlow : exécute vos tests Playwright sur votre poste et envoie le parcours à Studio.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@playwright/test": "^1.64.1",
+    "fflate": "^0.8.3"
+  }
+}
