@@ -1652,6 +1652,23 @@ pre {
 .kind-card:hover::before {
   opacity: 1;
 }
+/* Bandeau diagonal dans le coin : carte encore en bêta */
+.kind-beta {
+  position: absolute;
+  top: 1.1rem;
+  right: -2.2rem;
+  width: 8.5rem;
+  padding: 0.2rem 0;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #1a1200;
+  background: #f59e0b;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
 
 /* Génération : barre à reflet, étape active vivante */
 .meter i {

@@ -9,7 +9,7 @@ const icon = (paths: ReactNode) => (
 
 export const FLOW_NAMES: Record<Kind, string> = { tech: 'TechFlow', general: 'GenFlow', deck: 'FileFlow', tour: 'ShowFlow', folder: 'SrcFlow', test: 'TestFlow' };
 
-const CARDS: { kind: Kind; logo: ReactNode; text: string; points: string[] }[] = [
+const CARDS: { kind: Kind; logo: ReactNode; text: string; points: string[]; beta?: boolean }[] = [
   {
     kind: 'tech',
     logo: icon(
@@ -78,6 +78,7 @@ const CARDS: { kind: Kind; logo: ReactNode; text: string; points: string[] }[] =
     ),
     text: 'Vous avez des tests Playwright (.ts) qui parcourent votre site.',
     points: ['Tests exécutés sur votre poste, avec votre navigateur', 'Captures et clics enregistrés pendant le test', 'Le déroulé des tests devient le contexte de la vidéo'],
+    beta: true,
   },
 ];
 
@@ -110,6 +111,7 @@ export default function ChoiceScreen({ onChoose, onFresh, hasDraft }: { onChoose
               e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`);
             }}
           >
+            {c.beta && <span className="kind-beta">Bêta</span>}
             <span className="kind-logo">{c.logo}</span>
             <h2>{FLOW_NAMES[c.kind]}</h2>
             <p>{c.text}</p>
