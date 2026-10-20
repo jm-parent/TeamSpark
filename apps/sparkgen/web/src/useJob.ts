@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getJob, type Job } from './api.ts';
 
-// Polling simple : on s'arrête dès que le job est terminé (done ou error).
+// Polling simple : on s'arrête dès que le job est terminé (done, error ou cancelled).
 const POLL_INTERVAL_MS = 1500;
 
 export function useJob(jobId: string | null) {
@@ -22,7 +22,7 @@ export function useJob(jobId: string | null) {
         if (cancelled) return;
         setJob(next);
         setError(null);
-        if (next.status === 'done' || next.status === 'error') return;
+        if (next.status !== 'queued' && next.status !== 'running') return;
       } catch (e) {
         if (cancelled) return;
         setError(e instanceof Error ? e.message : 'Lecture du job impossible.');

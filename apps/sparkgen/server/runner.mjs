@@ -18,7 +18,7 @@ export function workerEnv({ mode, jobDir, timeoutMs }) {
   return { ...env, SPARKGEN_MODE: mode, SPARKGEN_JOB_DIR: jobDir, SPARKGEN_TIMEOUT_MS: String(timeoutMs) };
 }
 
-function killTree(child) {
+export function killTree(child) {
   const signal = (sig) => {
     try {
       if (process.platform === 'win32') child.kill(sig);

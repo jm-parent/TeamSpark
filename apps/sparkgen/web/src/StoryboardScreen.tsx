@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import type { Scene, Storyboard } from './api.ts';
+import { cancelJob, type Scene, type Storyboard } from './api.ts';
 import { ScenePreview } from './ScenePreview.tsx';
 import { useJob } from './useJob.ts';
 
@@ -64,23 +64,36 @@ function ThemeBar({ storyboard }: { storyboard: Storyboard }) {
 export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () => void }) {
   const { job, error } = useJob(jobId);
   const storyboard = job?.storyboard;
-  const finished = job?.status === 'done' || job?.status === 'error';
+  const finished = !!job && job.status !== 'queued' && job.status !== 'running';
   const lastLog = [...(job?.events ?? [])].reverse().find((e) => e.type === 'log' || e.type === 'warning');
+
+  // Quitter pendant la génération l'annule : sinon elle continuerait en tâche de fond. Sans effet si le job est terminé.
+  const leave = async () => {
+    if (!finished) await cancelJob(jobId).catch(() => {});
+    onBack();
+  };
 
   const back = (
     <div className="app-toolbar">
-      <button type="button" className="secondary" onClick={onBack}>
+      <button type="button" className="secondary" onClick={leave}>
         ← Modifier le script
       </button>
+      {!finished && (
+        <button type="button" className="secondary" onClick={leave}>
+          Annuler la génération
+        </button>
+      )}
     </div>
   );
 
-  if (job?.status === 'error' && !storyboard) {
+  if (finished && job.status !== 'done' && !storyboard) {
     return (
       <>
         {back}
         <section className="panel">
-          <p className="alert" role="alert">{job.error ?? 'La génération a échoué.'}</p>
+          <p className="alert" role="alert">
+            {job.status === 'cancelled' ? 'Génération annulée.' : (job.error ?? 'La génération a échoué.')}
+          </p>
         </section>
       </>
     );
@@ -110,6 +123,7 @@ export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () 
         </p>
       )}
       {job?.status === 'error' && <p className="alert" role="alert">{job.error ?? 'La génération a échoué.'}</p>}
+      {job?.status === 'cancelled' && <p className="alert" role="alert">Génération annulée : les maquettes restantes ne seront pas créées.</p>}
       <ol className="flow">
         {storyboard.scenes.map((scene, i) => (
           <Fragment key={scene.id}>

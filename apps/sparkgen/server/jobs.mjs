@@ -33,7 +33,21 @@ export function createJob({ account, dir }) {
 
 export function endJob(jobId, status) {
   if (!END_STATUSES.includes(status)) throw new Error(`Fin de job inconnue : ${status}.`);
-  requireJob(jobId).status = status;
+  const job = requireJob(jobId);
+  // Un job annulé le reste : la fin du worker tué ne doit pas le repasser en « done » ou « error ».
+  if (job.status !== 'cancelled') job.status = status;
+}
+
+// Annule un job actif (sans effet sinon) et libère tout de suite le compte. Le processus du worker est tué par l'appelant.
+export function cancelJob(jobId) {
+  const job = requireJob(jobId);
+  if (!ACTIVE.includes(job.status)) return false;
+  job.status = 'cancelled';
+  return true;
+}
+
+export function activeJobId(account) {
+  return [...jobs.values()].find((j) => j.account === account && ACTIVE.includes(j.status))?.id;
 }
 
 // Lecture seule de l'état d'un job (utilisée par les routes HTTP).

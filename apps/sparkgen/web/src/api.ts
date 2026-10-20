@@ -33,7 +33,7 @@ export type JobEvent =
 
 export type Job = {
   id: string;
-  status: 'queued' | 'running' | 'done' | 'error';
+  status: 'queued' | 'running' | 'done' | 'error' | 'cancelled';
   events: JobEvent[];
   error: string | null;
   storyboard: Storyboard | null;
@@ -74,3 +74,6 @@ export const createStoryboard = (script: string) =>
   request<{ id: string }>('/storyboards', postScript(script), 'Création du storyboard impossible.');
 
 export const getJob = (id: string) => request<Job>(`/jobs/${id}`, {}, 'Lecture du job impossible.');
+
+export const cancelJob = (id: string) =>
+  request<{ status: Job['status'] }>(`/jobs/${id}/cancel`, { method: 'POST' }, 'Annulation impossible.');

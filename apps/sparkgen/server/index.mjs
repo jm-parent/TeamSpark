@@ -7,11 +7,11 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { requireSession } from '@sparks/auth';
-import { createJob, endJob, getJob, readStoryboard } from './jobs.mjs';
+import { activeJobId, cancelJob, createJob, endJob, getJob, readStoryboard } from './jobs.mjs';
 import { STORYBOARD_LIMITS } from './storyboard.mjs';
 import { buildImproveScriptPrompt } from './prompts.mjs';
 import { createSdkAsk } from './worker.mjs';
-import { startWorker as defaultStartWorker } from './runner.mjs';
+import { killTree, startWorker as defaultStartWorker } from './runner.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const WEB_DIST = fileURLToPath(new URL('../web/dist', import.meta.url));
@@ -83,6 +83,15 @@ export function createApp({
   const states = new Map();
   // Un seul « Améliorer » à la fois par compte.
   const improving = new Set();
+  // Processus worker des jobs en cours, pour pouvoir les tuer à l'annulation.
+  const workers = new Map();
+
+  const cancel = (jobId) => {
+    if (!cancelJob(jobId)) return;
+    const child = workers.get(jobId);
+    if (child) killTree(child);
+    workers.delete(jobId);
+  };
 
   const record = (jobId, event) => {
     const entry = sanitizeEvent(event);
@@ -124,6 +133,9 @@ export function createApp({
     if (error) return c.json({ error }, 400);
 
     const { account, token } = c.get('user');
+    // Un nouveau « Suivant » remplace la génération précédente du compte (un seul job actif par compte).
+    const running = activeJobId(account);
+    if (running) cancel(running);
     let job;
     try {
       job = createJob({ account, dir: jobsDir });
@@ -133,19 +145,32 @@ export function createApp({
     try {
       writeFileSync(join(job.dir, 'request.json'), JSON.stringify({ script }));
       // Si le lancement échoue, le job est terminé en erreur pour ne pas bloquer le compte.
-      startWorker({
+      const worker = startWorker({
         mode: 'storyboard',
         jobId: job.id,
         jobDir: job.dir,
         token,
         timeoutMs: WORKER_TIMEOUT_MS,
         onEvent: (e) => record(job.id, e),
+        onEnd: () => workers.delete(job.id),
       });
+      if (worker?.child) workers.set(job.id, worker.child);
     } catch (err) {
       endJob(job.id, 'error');
       return fail(c, err);
     }
     return c.json({ id: job.id }, 202);
+  });
+
+  api.post('/jobs/:id/cancel', (c) => {
+    try {
+      const job = getJob(c.req.param('id'));
+      if (job.account !== c.get('user').account) throw new Error('Job introuvable.');
+      cancel(job.id);
+      return c.json({ status: getJob(job.id).status });
+    } catch (err) {
+      return fail(c, err, 400);
+    }
   });
 
   // Un job appartient au compte GitHub qui l'a créé : un autre compte obtient « introuvable ».

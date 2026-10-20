@@ -56,12 +56,32 @@ test('un lancement de worker qui échoue libère le compte', async () => {
   assert.equal((await post(retry, '/storyboards', { script: 'a' })).status, 202);
 });
 
-test('un second job pendant un job actif renvoie 409', async () => {
+test('un nouveau script remplace la génération en cours du compte', async () => {
   const app = makeApp({ startWorker: () => {} }, 8);
-  assert.equal((await post(app, '/storyboards', { script: 'a' })).status, 202);
+  const first = await (await post(app, '/storyboards', { script: 'a' })).json();
   const res = await post(app, '/storyboards', { script: 'b' });
-  assert.equal(res.status, 409);
-  assert.match((await res.json()).error, /déjà en cours/);
+  assert.equal(res.status, 202);
+  const old = await (await app.request(`/api/sparkgen/jobs/${first.id}`)).json();
+  assert.equal(old.status, 'cancelled');
+});
+
+test('annuler un job en cours le passe en « cancelled » et libère le compte ; la fin du worker ne le change pas', async () => {
+  let finish;
+  const app = makeApp({ startWorker: ({ jobId }) => (finish = () => endJob(jobId, 'done')) }, 9);
+  const { id } = await (await post(app, '/storyboards', { script: 'a' })).json();
+  const res = await app.request(`/api/sparkgen/jobs/${id}/cancel`, { method: 'POST' });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).status, 'cancelled');
+  finish();
+  assert.equal((await (await app.request(`/api/sparkgen/jobs/${id}`)).json()).status, 'cancelled');
+  assert.equal((await post(app, '/storyboards', { script: 'b' })).status, 202);
+});
+
+test('annuler un job terminé est sans effet ; le job d’un autre compte est introuvable', async () => {
+  const owner = makeApp({}, 10);
+  const { id } = await (await post(owner, '/storyboards', { script: 'a' })).json();
+  assert.equal((await (await owner.request(`/api/sparkgen/jobs/${id}/cancel`, { method: 'POST' })).json()).status, 'done');
+  assert.equal((await makeApp({}, 11).request(`/api/sparkgen/jobs/${id}/cancel`, { method: 'POST' })).status, 404);
 });
 
 test('un job inconnu renvoie 404 ; sans session, 401 ; un autre compte ne le voit pas', async () => {

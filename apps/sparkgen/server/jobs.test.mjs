@@ -37,6 +37,21 @@ test('createJob refuse un compte absent, endJob un statut inconnu', () => {
   jobs.endJob(job.id, 'done');
 });
 
+test('cancelJob : libère le compte, ignore la fin du worker, sans effet sur un job terminé', () => {
+  const job = jobs.createJob({ account: 'compte-annule', dir: root });
+  assert.equal(jobs.activeJobId('compte-annule'), job.id);
+  assert.equal(jobs.cancelJob(job.id), true);
+  assert.equal(jobs.activeJobId('compte-annule'), undefined);
+  jobs.endJob(job.id, 'done');
+  assert.equal(jobs.getJob(job.id).status, 'cancelled');
+  assert.equal(jobs.cancelJob(job.id), false);
+
+  const next = jobs.createJob({ account: 'compte-annule', dir: root });
+  jobs.endJob(next.id, 'done');
+  assert.equal(jobs.cancelJob(next.id), false);
+  assert.equal(jobs.getJob(next.id).status, 'done');
+});
+
 test('readStoryboard : null sans fichier, contenu sinon', () => {
   const job = jobs.createJob({ account: 'compte-lecture', dir: root });
   assert.equal(jobs.readStoryboard(job.id), null);
