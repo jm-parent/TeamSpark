@@ -392,6 +392,7 @@ app.post('/api/improve-focus', bodyLimit({ maxSize: 32_000, onError: (c) => c.js
       ...ctx,
       tone: clip(b.tone, 500),
       language: b.language === 'en' ? 'en' : 'fr',
+      duration: Number.isInteger(b.duration) && b.duration > 0 ? Math.min(b.duration, 600) : undefined,
     });
     return c.json({ focus: improved });
   } catch {

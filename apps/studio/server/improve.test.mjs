@@ -18,6 +18,11 @@ test('sans intention : le prompt demande une génération depuis le contexte, da
   assert.match(buildImprovePrompt({ focus: 'x', title: 't' }), /français/);
 });
 
+test('la durée cible apparaît dans le prompt seulement si elle est fournie', () => {
+  assert.match(buildImprovePrompt({ focus: 'x', duration: 30 }), /Durée visée : 30 secondes/);
+  assert.doesNotMatch(buildImprovePrompt({ focus: 'x' }), /Durée visée/);
+});
+
 test('nettoyage : retire les balises de code, rogne et limite la taille', () => {
   assert.equal(cleanImproved('```text\n1. Scène\n```'), '1. Scène');
   assert.equal(cleanImproved('  ok  '), 'ok');

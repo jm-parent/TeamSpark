@@ -2060,6 +2060,11 @@ pre {
   cursor: pointer;
   padding: 0 0.1rem;
 }
+.sparky-bubble .bubble-action {
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+}
 .sparky.bl .sparky-bubble {
   left: 0;
 }

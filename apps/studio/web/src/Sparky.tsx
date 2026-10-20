@@ -278,6 +278,11 @@ export default function Sparky({ onFeedback }: { onFeedback: () => void }) {
             role={shown.kind === 'error' ? 'alert' : 'status'}
           >
             <span>{shown.text}</span>
+            {shown.actions?.map((a) => (
+              <button key={a.label} type="button" className="bubble-action" onClick={() => (trip.current?.abort(), sparkyDismiss(shown.id), a.run())}>
+                {a.label}
+              </button>
+            ))}
             <button type="button" aria-label="Fermer le message" onClick={() => (trip.current?.abort(), sparkyDismiss(shown.id))}>✕</button>
           </div>
         )}

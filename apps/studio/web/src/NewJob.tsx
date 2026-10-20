@@ -14,7 +14,7 @@ import { MediaUsagePicker } from './MediaUsagePicker';
 import { StepBox } from './StepBox';
 import { CostEstimate, MIN_DURATION, ModelPicker, modelId, useModels } from './ModelPicker';
 import RepoStep from './RepoStep';
-import { useSparkyBusy, useSparkyStep, type Activity } from './sparkyStore';
+import { sparkySay, useSparkyBusy, useSparkyStep, type Activity } from './sparkyStore';
 import { unlock } from './achievementsStore';
 import Stepper, { type StepDef } from './Stepper';
 import TourStep from './TourStep';
@@ -419,14 +419,24 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
     ['Statut', draft.fields.status],
   ] as const;
 
-  async function improve() {
+  // Durée changée : si un brief existe, Sparky propose de le réécrire pour la nouvelle durée.
+  function changeDuration(d: number) {
+    update({ duration: d });
+    if (d !== duration && draft.focus.trim())
+      sparkySay('Est-ce que tu veux qu’on adapte le script de la vidéo ?', 'advice', [
+        { label: 'Accepter', run: () => void improve(d) },
+        { label: 'Refuser', run: () => {} },
+      ]);
+  }
+
+  async function improve(targetDuration?: number) {
     setImproving(true);
     setImproveError('');
     try {
       const r = await fetch('/api/improve-focus', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...draft.fields, focus: draft.focus, language: draft.language, tone: draft.toneChoice === 'custom' ? draft.customTone : draft.toneChoice }),
+        body: JSON.stringify({ ...draft.fields, focus: draft.focus, language: draft.language, tone: draft.toneChoice === 'custom' ? draft.customTone : draft.toneChoice, ...(targetDuration && { duration: targetDuration }) }),
       });
       const body = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(body.error ?? 'Amélioration impossible, réessayez.');
@@ -718,7 +728,13 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
 
       {step.id === 'style' && (
         <>
-        <StepBox num={`${idx + 1}.1`} title="Langue & Orientation du contenu" desc="Choisissez la langue d’expression et précisez les éléments clés attendus dans la capsule." badge="Étape requise">
+        <StepBox num={`${idx + 1}.1`} title="Composition, Durée & Puissance" desc="Ajustez le ratio d’images, le calibrage du timing et le profil de rendu de l’IA.">
+          <MediaUsagePicker value={draft.imageUsage} onChange={(imageUsage) => update({ imageUsage })} />
+          <DurationPicker value={duration} onChange={changeDuration} />
+          <ModelPicker info={info} failed={failed} value={draft.model} onChange={(model) => update({ model })} />
+          <CostEstimate info={info} model={draft.model} duration={duration} logoAi={draft.logoMode === 'ai'} />
+        </StepBox>
+        <StepBox num={`${idx + 1}.2`} title="Langue & Orientation du contenu" desc="Choisissez la langue d’expression et précisez les éléments clés attendus dans la capsule." badge="Étape requise">
           <div className="field-group">
             <span className="field-title">Langue de la vidéo</span>
             <div className="choices two" role="radiogroup" aria-label="Langue de la vidéo" data-sparky="language">
@@ -747,8 +763,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
             />
           </label>
           <div className="focus-actions">
-            <button type="button" className="btn ghost" data-sparky="improve" disabled={improving} onClick={improve}>
-              {draft.focus.trim() ? (improving ? 'Amélioration…' : 'Améliorer ✨') : improving ? 'Génération…' : 'Générer ✨'}
+            <button type="button" className="btn ghost" data-sparky="improve" disabled={improving}             onClick={() => improve()}>              {draft.focus.trim() ? (improving ? 'Amélioration…' : 'Améliorer ✨') : improving ? 'Génération…' : 'Générer ✨'}
             </button>
             {beforeImprove !== undefined && !improving && (
               <button type="button" className="link" onClick={() => (update({ focus: beforeImprove }), setBeforeImprove(undefined))}>Annuler</button>
@@ -757,7 +772,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
           </div>
           <Err text={improveError} />
         </StepBox>
-        <StepBox num={`${idx + 1}.2`} title="Ton de l’animation & Style visuel" desc="Définissez l’ambiance graphique, la dynamique de transition et le rythme.">
+        <StepBox num={`${idx + 1}.3`} title="Ton de l’animation & Style visuel" desc="Définissez l’ambiance graphique, la dynamique de transition et le rythme.">
           <div className="field-group">
             <span className="field-title">Sélectionner un ton</span>
             <div className="choices wrap" role="radiogroup" aria-label="Ton de l’animation" data-sparky="tone">
@@ -815,12 +830,6 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
               <textarea rows={2} maxLength={500} value={draft.customTone} onChange={(e) => update({ customTone: e.target.value })} placeholder="Décrivez le style, le rythme ou l’ambiance souhaités" />
             </label>
           )}
-        </StepBox>
-        <StepBox num={`${idx + 1}.3`} title="Composition, Durée & Puissance" desc="Ajustez le ratio d’images, le calibrage du timing et le profil de rendu de l’IA.">
-          <MediaUsagePicker value={draft.imageUsage} onChange={(imageUsage) => update({ imageUsage })} />
-          <DurationPicker value={duration} onChange={(d) => update({ duration: d })} />
-          <ModelPicker info={info} failed={failed} value={draft.model} onChange={(model) => update({ model })} />
-          <CostEstimate info={info} model={draft.model} duration={duration} logoAi={draft.logoMode === 'ai'} />
         </StepBox>
         </>
       )}

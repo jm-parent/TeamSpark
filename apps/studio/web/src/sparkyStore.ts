@@ -104,7 +104,8 @@ export type Gear = 'walk' | 'ladder' | 'wings' | 'jetpack';
 export const pickGear = (dx: number, dy: number): Gear => (dy <= 48 ? 'walk' : dy > 420 || dx > 700 ? 'jetpack' : dy > 200 ? 'wings' : 'ladder');
 
 export type BubbleKind = 'error' | 'hint' | 'advice';
-export type Bubble = { id: number; text: string; kind: BubbleKind };
+export type BubbleAction = { label: string; run: () => void };
+export type Bubble = { id: number; text: string; kind: BubbleKind; actions?: BubbleAction[] };
 type Snap = {
   prefs: Prefs;
   bubble?: Bubble;
@@ -199,13 +200,13 @@ export function setPrefs(patch: Partial<Prefs>) {
 
 export const BUBBLE_MS = { hint: 6_000, advice: 12_000, error: 12_000 } as const;
 
-export function sparkySay(text: string, kind: BubbleKind): number {
+export function sparkySay(text: string, kind: BubbleKind, actions?: BubbleAction[]): number {
   if (kind !== 'error' && snap.bubble?.kind === 'error') return 0; // une erreur ne cède la place qu'à sa fermeture ou à son expiration
   clearTimeout(timers.bubble);
   const id = ++bubbleId;
   sparkyActivity();
   if (kind === 'error') sparkyReact('error');
-  set({ bubble: { id, text, kind } });
+  set({ bubble: { id, text, kind, actions } });
   timers.bubble = setTimeout(() => sparkyDismiss(id), BUBBLE_MS[kind]); // comme un toast : le message s'efface tout seul
   return id;
 }
