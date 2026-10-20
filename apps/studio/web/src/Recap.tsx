@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { withBase } from './base';
 import Confetti from './Confetti';
+import { duration } from './format';
 import { unlock } from './achievementsStore';
 import Journal from './Journal';
 import Ticker from './Ticker';
@@ -28,7 +29,9 @@ export default function Recap({ job, onReset }: { job: JobView; onReset: () => v
         <h1>
           « <em className="plain">{job.title}</em> » {r.partial ? <>: génération <em>incomplète</em></> : <>est <em>prêt</em></>}
         </h1>
-        <span className="tag">{r.partial ? 'Traitement interrompu : résultat partiel' : 'Traitement terminé avec succès'}</span>
+        <span className="tag">
+          {r.partial ? 'Traitement interrompu : résultat partiel' : 'Traitement terminé avec succès'} · durée totale {duration(job.durationMs)}
+        </span>
       </div>
       {r.partial && job.error && <p className="error" role="alert">{job.error}</p>}
 

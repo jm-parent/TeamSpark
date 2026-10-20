@@ -25,7 +25,7 @@ export async function startDeckAnalysis(file: File): Promise<string> {
   return body.id;
 }
 
-export async function waitForAnalysis<T = DeckAnalysis>(id: string, signal?: AbortSignal): Promise<{ title: string; analysis: T }> {
+export async function waitForAnalysis<T = DeckAnalysis>(id: string, signal?: AbortSignal): Promise<{ title: string; analysis: T; durationMs: number }> {
   let said = '';
   for (;;) {
     signal?.throwIfAborted();
@@ -34,7 +34,7 @@ export async function waitForAnalysis<T = DeckAnalysis>(id: string, signal?: Abo
     const j = await r.json();
     if (j.status === 'error') throw Object.assign(new Error(j.error ?? 'Analyse impossible.'), { log: (j.log ?? []) as string[] });
     if (!r.ok) throw new Error(j.error ?? 'Analyse impossible.');
-    if (j.status === 'done') return { title: j.title, analysis: j.analysis };
+    if (j.status === 'done') return { title: j.title, analysis: j.analysis, durationMs: j.durationMs };
     const line = j.say?.at(-1) as string | undefined;
     if (line && line !== said) {
       said = line;

@@ -5,6 +5,7 @@ export type JobView = {
   id: string;
   title: string;
   status: 'queued' | 'running' | 'done' | 'error';
+  durationMs?: number;
   steps: Step[];
   log: string[];
   usage?: {

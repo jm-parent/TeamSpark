@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import AnalysisRecap, { type AnalysisSummary } from './AnalysisRecap';
+import AnalysisRecap, { type AnalysisSummary, type Recap } from './AnalysisRecap';
 import { startFolderAnalysis, waitForAnalysis } from './deckApi';
 import type { Draft } from './draft';
 import Err from './Err';
@@ -28,7 +28,7 @@ export default function FolderStep({ draft, update, fill, hidden, onBusy }: Prop
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [errorLog, setErrorLog] = useState<string[]>([]);
-  const [result, setResult] = useState<AnalysisSummary>();
+  const [result, setResult] = useState<Recap>();
   const abort = useRef<AbortController | undefined>(undefined);
   const fallbackInput = useRef<HTMLInputElement>(null);
   const busy = !!status;
@@ -81,10 +81,10 @@ export default function FolderStep({ draft, update, fill, hidden, onBusy }: Prop
       setStatus('Envoi du code…');
       const id = await startFolderAnalysis(zipFiles(picked.scan.files), picked.name);
       setStatus('Sparky est en train d’analyser…');
-      const { analysis: a } = await waitForAnalysis<CodeAnalysis>(id, abort.current.signal);
+      const { analysis: a, durationMs } = await waitForAnalysis<CodeAnalysis>(id, abort.current.signal);
       fill({ title: picked.name, description: a.description, useCase: a.useCase, audience: a.audience, features: a.features });
       update({ repoContext: a.markdown, analysisText: a.markdown, folderName: picked.name, folderFileCount: picked.scan.files.size, folderDone: true });
-      setResult(a);
+      setResult({ ...a, durationMs });
     } catch (err) {
       if (!isAbort(err)) {
         setError((err as Error).message);

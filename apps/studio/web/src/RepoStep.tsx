@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import AnalysisRecap, { type AnalysisSummary } from './AnalysisRecap';
+import AnalysisRecap, { type AnalysisSummary, type Recap } from './AnalysisRecap';
 import Err from './Err';
 import type { Draft } from './draft';
 import { waitForAnalysis } from './deckApi';
@@ -23,7 +23,7 @@ export default function RepoStep({ draft, update, fill, hidden, onBusy }: Props)
   const [error, setError] = useState('');
   const [importing, setImporting] = useState(false);
   const [analyzing, setAnalyzing] = useState('');
-  const [result, setResult] = useState<AnalysisSummary>();
+  const [result, setResult] = useState<Recap>();
 
   const busy = importing || !!analyzing;
   const activity = analyzing
@@ -44,11 +44,11 @@ export default function RepoStep({ draft, update, fill, hidden, onBusy }: Props)
       });
       const { id, error: err } = await start.json();
       if (!start.ok) throw new Error(err ?? 'Analyse impossible.');
-      const { analysis } = await waitForAnalysis<Analysis>(id);
+      const { analysis, durationMs } = await waitForAnalysis<Analysis>(id);
       const a = analysis;
       fill({ useCase: a.useCase, audience: a.audience, features: a.features });
       update({ repoContext: a.markdown + '\n\n' + baseContext, analysisText: a.markdown });
-      setResult(a);
+      setResult({ ...a, durationMs });
     } catch (err) {
       setError(`Analyse du code : ${(err as Error).message}`);
     } finally {

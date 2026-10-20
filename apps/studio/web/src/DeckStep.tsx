@@ -21,7 +21,7 @@ export default function DeckStep({ draft, update, fill, hidden, onBusy, onSlides
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [errorLog, setErrorLog] = useState<string[]>([]);
-  const [result, setResult] = useState<DeckAnalysis>();
+  const [result, setResult] = useState<DeckAnalysis & { durationMs?: number }>();
   const busy = !!status;
   const activity = status.startsWith('Envoi du document')
     ? { quoi: 'J’envoie votre document', pourquoi: 'pour démarrer son analyse' }
@@ -41,14 +41,14 @@ export default function DeckStep({ draft, update, fill, hidden, onBusy, onSlides
     try {
       const id = await startDeckAnalysis(file);
       setStatus('Sparky est en train d’analyser…');
-      const { title, analysis: a } = await waitForAnalysis(id);
+      const { title, analysis: a, durationMs } = await waitForAnalysis(id);
       setStatus('Chargement des slides…');
       const picked = await Promise.all(a.slides.map(async (s) => ({ file: await fetchSlide(id, s.n), caption: s.caption })));
       fill({ title, description: a.description, useCase: a.useCase, audience: a.audience, features: a.features });
       // Le storyboard proposé devient le « contenu souhaité », modifiable à l'étape Style, et sert de fil narratif à /brag.
       const storyboard = a.sequences.map((s, i) => `${i + 1}. ${[s.title, s.description].filter(Boolean).join(' — ')}`).join('\n');
       update({ repoContext: a.markdown, analysisText: a.markdown, deckJobId: id, deckSlideCount: a.slideCount, deckDone: true, ...(storyboard && { focus: storyboard }) });
-      setResult(a);
+      setResult({ ...a, durationMs });
       onSlides(picked);
     } catch (err) {
       setError((err as Error).message);

@@ -98,6 +98,7 @@ const videoPrompt = () => {
     '- Une autre session rédige la fiche project.md après toi : ne crée ni ne modifie project.md ni _spotlight/. Laisse le résultat dans brag-output/ (brag.mp4, share-copy.txt).',
     `- Dosage des images dans les scènes : ${brief.imageUsage ?? 50}/100. Plus la valeur est basse, moins tu utilises d'images (captures, photos, illustrations) et davantage tu privilégies les autres moyens visuels ; à 50, garde un équilibre naturel ; plus elle est élevée, plus tu privilégies les images pertinentes. C'est une préférence, pas un quota : ne force pas une image dans chaque scène et évite les images décoratives ou redondantes.`,
     brief.tone && "- Applique le ton transmis à --tone au rythme, à la vitesse des transitions, au motion design, à l'ambiance et au texte ou à la narration.",
+    "- Aucune musique sur la vidéo : ni musique de fond, ni bande sonore, ni effet sonore. Ne mets aucune piste audio musicale dans la composition.",
     "- Ne réinstalle aucun skill ; si Hyperframes signale un problème, corrige-le ou omets la vidéo comme prévu par le skill.",
     `- Efficacité (temps total disponible : environ ${Math.floor(remaining() / 60_000)} minutes) :`,
     `  * Hyperframes est déjà installé et vérifié : n'exécute ni \`doctor\` ni installation. Utilise exactement \`${hf}\` (ex. \`${hf} check\`), jamais \`@latest\` ni une autre version.`,
@@ -143,6 +144,7 @@ const resumePrompt = (missing) =>
     brief.language === 'en' && "Tout texte destiné au public (project.md, vidéo) reste en anglais.",
     missing.includes('project.md') &&
       "Écris d'abord _spotlight/<slug>/project.md (format spark-gen) avec le logo et les images existants. Si brag-output*/brag.mp4 existe, copie-le dans _spotlight/<slug>/ et ajoute `video: brag.mp4` et `duration:`.",
+    missing.includes('la vidéo brag.mp4') && 'Aucune musique sur la vidéo : ni musique de fond, ni bande sonore, ni effet sonore.',
     missing.includes('la vidéo brag.mp4') &&
       (composeStarted()
         ? "La composition brag-output*/composition/index.html existe : ne la réécris pas. Lance `check` puis un seul rendu `--quality draft --output ../brag.mp4`, en arrière-plan (mode \"async\", initial_wait court) et suis sa sortie avec read_bash, en attendant environ une minute entre deux lectures. Ne touche pas à project.md : la fiche est rédigée ensuite."

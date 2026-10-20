@@ -17,6 +17,18 @@ const probe = (file, args) => {
   }
 };
 
+// Vidéo muette : retire toute piste audio sans réencoder l'image. ponytail: sans ffprobe/ffmpeg sur le serveur, rien n'est retiré.
+const muteVideo = (file) => {
+  if (!probe(file, ['-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0'])) return;
+  const out = `${file}.muted.mp4`;
+  try {
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', file, '-map', '0:v', '-c', 'copy', '-an', out], { timeout: 120_000, stdio: 'ignore' });
+    renameSync(out, file);
+  } catch {
+    rmSync(out, { force: true });
+  }
+};
+
 const kindOf = (name) =>
   name === 'project.md' ? 'md' : /^logo\./.test(name) ? 'logo' : /\.(mp4|webm)$/i.test(name) ? 'video' : 'image';
 
@@ -152,6 +164,7 @@ export function buildResult(jobDir, requestedDuration, status = '', { brief, par
   let videoSeconds;
   if (project.video) {
     const videoFile = join(dir, decodeURIComponent(project.video.split('/').pop()));
+    muteVideo(videoFile);
     const size = statSync(videoFile).size;
     if (size > MAX_VIDEO_BYTES) warnings.push(`brag.mp4 dépasse 20 Mo (${(size / 1048576).toFixed(1)} Mo).`);
     const dur = Number(probe(videoFile, ['-show_entries', 'format=duration', '-of', 'csv=p=0']));

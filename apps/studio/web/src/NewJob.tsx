@@ -738,7 +738,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
           </div>
           <Err text={improveError} />
         </StepBox>
-        <StepBox num={`${idx + 1}.2`} title="Ton de l’animation & Style visuel" desc="Définissez l’ambiance graphique, la dynamique de transition et le rythme audio.">
+        <StepBox num={`${idx + 1}.2`} title="Ton de l’animation & Style visuel" desc="Définissez l’ambiance graphique, la dynamique de transition et le rythme.">
           <div className="field-group">
             <span className="field-title">Sélectionner un ton</span>
             <div className="choices wrap" role="radiogroup" aria-label="Ton de l’animation" data-sparky="tone">
