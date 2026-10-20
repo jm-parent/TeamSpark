@@ -3051,6 +3051,16 @@ pre {
 .hist-main small {
   color: var(--text-2);
 }
+.hist-title-input {
+  font: inherit;
+  font-weight: 700;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--field);
+  color: inherit;
+  width: 100%;
+}
 .hist-badges {
   display: flex;
   gap: 0.4rem;

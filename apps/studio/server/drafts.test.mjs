@@ -32,6 +32,17 @@ test('sauvegarde, lecture et fichiers du brouillon', async () => {
   assert.deepEqual((await drafts.get(42, 'd1')).files, []);
 });
 
+test('renommage : titre et champ du formulaire changés, expiration inchangée', async () => {
+  const { drafts, advance } = setup();
+  await drafts.save(42, 'd2', { state, title: 'Ancien', flow: 'tech', step: 'repo' });
+  advance(1000);
+  assert.equal(await drafts.rename(42, 'd2', 'Nouveau'), true);
+  assert.equal((await drafts.list(42))[0].title, 'Nouveau');
+  assert.equal((await drafts.get(42, 'd2')).state.draft.fields.title, 'Nouveau');
+  assert.equal(await drafts.rename(7, 'd2', 'Intrus'), false);
+  assert.equal(await drafts.rename(42, 'absent', 'x'), false);
+});
+
 test('isolation entre comptes, validation des noms et des fichiers', async () => {
   const { drafts } = setup();
   await drafts.save(42, 'd1', { state });

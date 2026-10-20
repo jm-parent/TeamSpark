@@ -215,6 +215,14 @@ export function createHistory(store, { jobDir, now = Date.now, ttlMs = HISTORY_T
       await store.del(`sessions/${asKey(owner)}/${asKey(id)}/`);
     },
 
+    // Renomme une archive ; savedAt est conservé pour que le renommage ne prolonge pas la rétention. false si absente, expirée ou d'un autre compte.
+    async rename(id, owner, title) {
+      const meta = await readMeta(asKey(owner), asKey(id));
+      if (!meta || String(meta.owner) !== String(owner)) return false;
+      await store.put(`sessions/${asKey(owner)}/${asKey(id)}/meta.json`, Buffer.from(JSON.stringify({ ...meta, brief: { ...meta.brief, title } })));
+      return true;
+    },
+
     exists: async (id, owner) => Boolean(await readMeta(asKey(owner), asKey(id))),
 
     // Supprime les sessions plus vieilles que la rétention (la règle de cycle de vie Azure fait de même côté stockage).

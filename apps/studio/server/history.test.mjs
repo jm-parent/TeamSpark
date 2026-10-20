@@ -104,6 +104,21 @@ test('suppression et purge', async () => {
   assert.deepEqual(await store.list('sessions/'), []);
 });
 
+test('renommage : titre changé, expiration inchangée, autre compte et session absente refusés', async () => {
+  const { jobs, history, advance } = setup();
+  await history.save(finishedJob(jobs, 'r1'));
+  advance(1000);
+  assert.equal(await history.rename('r1', 42, 'Nouveau nom'), true);
+  assert.equal((await history.list(42))[0].title, 'Nouveau nom');
+  assert.equal(await history.rename('r1', 7, 'Intrus'), false);
+  assert.equal(await history.rename('absente', 42, 'x'), false);
+
+  advance(HISTORY_TTL_MS - 1500);
+  assert.equal((await history.list(42)).length, 1);
+  advance(1000);
+  assert.deepEqual(await history.list(42), []);
+});
+
 test('identifiants invalides refusés (pas de traversée de chemin)', async () => {
   const { history } = setup();
   await assert.rejects(history.restore('../x', 42));

@@ -136,6 +136,18 @@ app.delete('/api/history/:id', guarded('Historique', async (c) => {
   forget(id, user.id); // la copie restaurée sur disque disparaît aussi
   return c.json({ ok: true });
 }));
+app.patch('/api/history/:id', bodyLimit({ maxSize: 1_000, onError: (c) => c.json({ error: 'Titre trop long.' }, 413) }), guarded('Historique', async (c) => {
+  const user = c.get('user');
+  const id = c.req.param('id');
+  if (!SESSION_ID.test(id)) return c.json({ error: 'Introuvable.' }, 404);
+  const body = await c.req.json().catch(() => ({}));
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
+  if (!title || title.length > 80) return c.json({ error: 'Le titre doit faire de 1 à 80 caractères.' }, 400);
+  if (activeJobs(user.id).some((j) => j.id === id)) return c.json({ error: 'Génération en cours : renommage impossible.' }, 409);
+  // Archive et brouillon sont renommés s'ils existent (un identifiant peut être présent dans les deux le temps d'une archivage).
+  const [archived, draft] = await Promise.all([history.rename(id, user.id, title), draftStore.rename(user.id, id, title)]);
+  return archived || draft ? c.json({ ok: true, title }) : c.json({ error: 'Introuvable.' }, 404);
+}));
 
 // Succès : ceux d'une génération sont gagnés côté serveur (archiver) ; le navigateur ne peut déclarer que ceux de CLIENT_IDS.
 app.get('/api/achievements', guarded('Succès', async (c) => c.json({ unlocked: await achievements.get(c.get('user').id) })));

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FLOW_NAMES } from './ChoiceScreen';
 import { duration, eur } from './format';
 
@@ -51,6 +51,9 @@ export default function History({ onBack }: { onBack: () => void }) {
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<{ id: string; value: string }>();
+  // Une seule fin par édition : Entrée puis perte de focus, ou Échap puis démontage, ne doivent pas enregistrer deux fois.
+  const settled = useRef(false);
 
   const load = () =>
     fetch('/api/history')
@@ -79,6 +82,33 @@ export default function History({ onBack }: { onBack: () => void }) {
     }
   };
 
+  const renamable = (i: Item) => i.status !== 'running' && i.status !== 'queued';
+  const startEdit = (i: Item) => {
+    settled.current = false;
+    setEditing({ id: i.id, value: i.title });
+  };
+  const finish = (i: Item, value: string, save: boolean) => {
+    if (settled.current) return;
+    settled.current = true;
+    setEditing(undefined);
+    const title = value.trim();
+    if (save && title && title !== i.title) void rename(i.id, title);
+  };
+  const rename = async (id: string, title: string) => {
+    try {
+      const r = await fetch(`/api/history/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title }),
+      });
+      const body = (await r.json().catch(() => ({}))) as { error?: string };
+      if (!r.ok) throw new Error(body.error || 'Renommage impossible, réessayez.');
+      setItems((list) => list?.map((x) => (x.id === id ? { ...x, title } : x)));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Renommage impossible, réessayez.');
+    }
+  };
+
   return (
     <section className="card history">
       <h2>Historique des sessions</h2>
@@ -92,7 +122,28 @@ export default function History({ onBack }: { onBack: () => void }) {
           return (
             <li key={i.id} className="hist-item">
               <div className="hist-main">
-                <b>{i.title || 'Sans titre'}</b>
+                {editing?.id === i.id ? (
+                  <input
+                    className="hist-title-input"
+                    aria-label="Nom de la session"
+                    value={editing.value}
+                    maxLength={80}
+                    autoFocus
+                    onChange={(e) => setEditing({ id: i.id, value: e.target.value })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') finish(i, editing.value, true);
+                      else if (e.key === 'Escape') finish(i, editing.value, false);
+                    }}
+                    onBlur={() => finish(i, editing.value, true)}
+                  />
+                ) : (
+                  <b
+                    onDoubleClick={() => renamable(i) && startEdit(i)}
+                    title={renamable(i) ? 'Double-cliquez pour renommer' : undefined}
+                  >
+                    {i.title || 'Sans titre'}
+                  </b>
+                )}
                 <span className="hist-badges">
                   <span className="badge">{i.status === 'draft' ? 'Formulaire' : i.kind === 'video' ? 'Vidéo' : 'Analyse'}</span>
                   <span className={`badge ${tone}`}>{label}</span>
@@ -110,7 +161,10 @@ export default function History({ onBack }: { onBack: () => void }) {
                     <button type="button" className="link" onClick={() => setConfirm(undefined)}>Annuler</button>
                   </>
                 ) : (
-                  <button type="button" className="link" onClick={() => setConfirm(i.id)}>Supprimer</button>
+                  <>
+                    <button type="button" className="link" onClick={() => startEdit(i)}>Renommer</button>
+                    <button type="button" className="link" onClick={() => setConfirm(i.id)}>Supprimer</button>
+                  </>
                 )}
               </div>
             </li>

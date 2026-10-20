@@ -107,6 +107,15 @@ export function createDrafts(store, { now = Date.now, idleMs = DRAFT_IDLE_MS, ma
       await store.del(base(owner, id));
     },
 
+    // Le champ du formulaire est mis à jour aussi : l'auto-sauvegarde suivante ne réécrit pas l'ancien nom. updatedAt conservé.
+    async rename(owner, id, title) {
+      const d = await read(owner, id);
+      if (!d) return false;
+      const state = { ...d.state, draft: { ...d.state?.draft, fields: { ...d.state?.draft?.fields, title } } };
+      await store.put(`${base(owner, id)}draft.json`, Buffer.from(JSON.stringify({ ...d, title, state })));
+      return true;
+    },
+
     async purge() {
       const sessions = new Map();
       for (const { key, at } of await store.list('drafts/')) {
