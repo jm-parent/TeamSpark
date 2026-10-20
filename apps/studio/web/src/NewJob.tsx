@@ -797,7 +797,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
             >
               <video
                 key={previewTone.preview}
-                src={`/tone-previews/${previewTone.preview}.mp4`}
+                src={`${import.meta.env.BASE_URL}tone-previews/${previewTone.preview}.mp4`}
                 autoPlay
                 loop
                 muted
