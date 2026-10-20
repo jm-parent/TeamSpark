@@ -1,7 +1,7 @@
 import SparkyArt from './SparkyArt';
 import useModal from './useModal';
 import { unlock } from './achievementsStore';
-import { COLORS, DEFAULT_PREFS, GLASSES, HATS, isLocked, setPrefs as savePrefs, useSparky, type Accessory, type Prefs } from './sparkyStore';
+import { BUBBLE_SCALE, COLORS, DEFAULT_PREFS, GLASSES, HATS, isLocked, setPrefs as savePrefs, useSparky, type Accessory, type Prefs } from './sparkyStore';
 
 const setPrefs = (patch: Partial<Prefs>) => (savePrefs(patch), unlock('stylist'));
 
@@ -76,6 +76,10 @@ export default function SparkySettings({ open, onClose }: { open: boolean; onClo
       </fieldset>
       <AccessoryPicker legend="Chapeau" name="sparky-hat" items={HATS} value={prefs.hat} icons={HAT_ICONS} onChange={(hat) => setPrefs({ hat })} />
       <AccessoryPicker legend="Lunettes" name="sparky-glasses" items={GLASSES} value={prefs.glasses} icons={GLASSES_ICONS} onChange={(glasses) => setPrefs({ glasses })} />
+      <label className="sparky-bubble-size">
+        <span>Taille des bulles · {Math.round(prefs.bubbleScale * 100)} %</span>
+        <input type="range" min={BUBBLE_SCALE.min} max={BUBBLE_SCALE.max} step={BUBBLE_SCALE.step} value={prefs.bubbleScale} onChange={(e) => setPrefs({ bubbleScale: Number(e.target.value) })} />
+      </label>
       <label className="check">
         <input type="checkbox" checked={prefs.visible} onChange={(e) => setPrefs({ visible: e.target.checked })} /> Afficher Sparky (sinon, les messages restent dans la page)
       </label>

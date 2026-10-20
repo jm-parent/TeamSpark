@@ -168,8 +168,14 @@ test("un long travail fatigue Sparky, la fin du travail le repose", (t) => {
 
 test('les préférences invalides retombent sur les défauts', () => {
   assert.deepEqual(sanitizePrefs(null), DEFAULT_PREFS);
-  assert.deepEqual(sanitizePrefs({ color: 'rose', hat: 'crown', glasses: 'sun', visible: false }), { color: 'rose', hat: 'crown', glasses: 'sun', visible: false });
-  assert.deepEqual(sanitizePrefs({ color: 'noir', hat: 3, glasses: {}, visible: 'oui' }), DEFAULT_PREFS);
+  assert.deepEqual(sanitizePrefs({ color: 'rose', hat: 'crown', glasses: 'sun', visible: false, bubbleScale: 1.3 }), { color: 'rose', hat: 'crown', glasses: 'sun', visible: false, bubbleScale: 1.3 });
+  assert.deepEqual(sanitizePrefs({ color: 'noir', hat: 3, glasses: {}, visible: 'oui', bubbleScale: 'grand' }), DEFAULT_PREFS);
+});
+
+test('la taille des bulles reste entre 80 % et 160 %, par pas de 10 %', () => {
+  assert.equal(sanitizePrefs({ bubbleScale: 0.2 }).bubbleScale, 0.8);
+  assert.equal(sanitizePrefs({ bubbleScale: 9 }).bubbleScale, 1.6);
+  assert.equal(sanitizePrefs({ bubbleScale: 1.23 }).bubbleScale, 1.2);
 });
 
 test('chaque message disparaît tout seul, erreurs comprises', (t) => {

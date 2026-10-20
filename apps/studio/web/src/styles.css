@@ -1953,12 +1953,13 @@ pre {
 .sparky-bubble {
   bottom: calc(100% + 6px);
   width: max-content;
-  max-width: min(300px, calc(100vw - 24px));
+  max-width: min(calc(300px * var(--bubble-scale, 1)), calc(100vw - 24px));
   max-height: 40vh;
   overflow: auto;
-  padding: 0.55rem 0.7rem;
+  padding: calc(0.55rem * var(--bubble-scale, 1)) calc(0.7rem * var(--bubble-scale, 1));
+  font-size: calc(13px * var(--bubble-scale, 1));
   display: flex;
-  gap: 0.5rem;
+  gap: calc(0.5rem * var(--bubble-scale, 1));
   align-items: flex-start;
 }
 .sparky-bubble.error {
@@ -2165,6 +2166,11 @@ pre {
 .sp-swatch input:focus-visible + span {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+.sparky-bubble-size {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 13px;
 }
 .sparky-accessory-picker {
   min-width: 0;

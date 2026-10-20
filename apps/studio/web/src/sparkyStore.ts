@@ -32,8 +32,9 @@ export const GLASSES = [
   { id: 'pirate', label: 'Cache-œil de pirate', lock: 'glasses-pirate' },
 ] as const satisfies readonly Accessory[];
 
-export type Prefs = { color: string; hat: string; glasses: string; visible: boolean };
-export const DEFAULT_PREFS: Prefs = { color: 'bleu', hat: 'none', glasses: 'none', visible: true };
+export type Prefs = { color: string; hat: string; glasses: string; visible: boolean; bubbleScale: number };
+export const DEFAULT_PREFS: Prefs = { color: 'bleu', hat: 'none', glasses: 'none', visible: true, bubbleScale: 1 };
+export const BUBBLE_SCALE = { min: 0.8, max: 1.6, step: 0.1 } as const;
 export const PREFS_KEY = 'studio-sparky';
 
 // Succès débloqués ; tant qu'ils ne sont pas connus, aucun accessoire n'est retiré.
@@ -50,6 +51,9 @@ export function sanitizePrefs(raw: unknown): Prefs {
     hat: oneOf(HATS, o.hat, DEFAULT_PREFS.hat),
     glasses: oneOf(GLASSES, o.glasses, DEFAULT_PREFS.glasses),
     visible: typeof o.visible === 'boolean' ? o.visible : DEFAULT_PREFS.visible,
+    bubbleScale: typeof o.bubbleScale === 'number' && Number.isFinite(o.bubbleScale)
+      ? Math.round(Math.min(BUBBLE_SCALE.max, Math.max(BUBBLE_SCALE.min, o.bubbleScale)) * 10) / 10
+      : DEFAULT_PREFS.bubbleScale,
   };
 }
 

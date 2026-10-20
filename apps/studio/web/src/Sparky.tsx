@@ -274,7 +274,7 @@ export default function Sparky({ onFeedback }: { onFeedback: () => void }) {
           <div
             key={shown.id}
             className={`sparky-bubble ${shown.kind}${leaving ? ' leaving' : ''}`}
-            style={{ '--ttl': `${BUBBLE_MS[shown.kind]}ms` } as CSSProperties}
+            style={{ '--ttl': `${BUBBLE_MS[shown.kind]}ms`, '--bubble-scale': prefs.bubbleScale } as CSSProperties}
             role={shown.kind === 'error' ? 'alert' : 'status'}
           >
             <span>{shown.text}</span>
