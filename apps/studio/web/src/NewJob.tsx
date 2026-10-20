@@ -763,7 +763,8 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
             />
           </label>
           <div className="focus-actions">
-            <button type="button" className="btn ghost" data-sparky="improve" disabled={improving}             onClick={() => improve()}>              {draft.focus.trim() ? (improving ? 'Amélioration…' : 'Améliorer ✨') : improving ? 'Génération…' : 'Générer ✨'}
+            <button type="button" className="btn ghost" data-sparky="improve" disabled={improving} onClick={() => improve()}>
+              {draft.focus.trim() ? (improving ? 'Amélioration…' : 'Améliorer ✨') : improving ? 'Génération…' : 'Générer ✨'}
             </button>
             {beforeImprove !== undefined && !improving && (
               <button type="button" className="link" onClick={() => (update({ focus: beforeImprove }), setBeforeImprove(undefined))}>Annuler</button>
