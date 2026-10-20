@@ -56,10 +56,10 @@ export async function waitForTour(id: string, signal: AbortSignal): Promise<Tour
   }
 }
 
-export async function analyzeTour(id: string, title: string, onLog: (line: string) => void, signal?: AbortSignal) {
+export async function analyzeTour(id: string, title: string, signal?: AbortSignal) {
   const r = await fetch(`/api/tours/${id}/analyze`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ title }) });
   const { id: jobId } = await json<{ id: string }>(r, 'Analyse impossible.');
-  return waitForAnalysis<TourAnalysis>(jobId, onLog, signal);
+  return waitForAnalysis<TourAnalysis>(jobId, signal);
 }
 
 export const fetchTourMarkdown = (id: string, body: object) =>

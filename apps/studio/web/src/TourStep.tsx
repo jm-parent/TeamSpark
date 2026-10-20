@@ -103,10 +103,10 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots,
       view = await waitForTour(made.id, ctl.signal);
       ctl.signal.throwIfAborted();
       setPhase('analysing');
-      setStatus('Analyse de la visite…');
+      setStatus('Sparky est en train d’analyser…');
       const title = hostOf(made.target).slice(0, 80);
       // Le job serveur continue après un abandon : une visite relancée peut recevoir un 429 jusqu'à sa fin.
-      const { analysis } = await analyzeTour(made.id, title, (line) => { if (!ctl.signal.aborted) setStatus(line); }, ctl.signal);
+      const { analysis } = await analyzeTour(made.id, title, ctl.signal);
       ctl.signal.throwIfAborted();
       setStatus('Chargement des captures…');
       const picked = pickShots(analysis, (view.tour?.shots ?? []).map((s) => s.id));

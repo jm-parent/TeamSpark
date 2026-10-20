@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { buildResult } from './package.mjs';
 import { readAnalysis } from './analysis.mjs';
 import { isFoundryToken } from './foundry.mjs';
+import { createNarrator } from './narrator.mjs';
 import { USD_TO_EUR, ratesFor } from './pricing.mjs';
 
 const WORKER = process.env.STUDIO_WORKER ?? fileURLToPath(new URL('./worker.mjs', import.meta.url)); // STUDIO_WORKER : substitut pour les tests
@@ -174,6 +175,7 @@ export function createJob({ id, owner, token, brief, kind = 'video', flow, input
     stepIdx: -1,
     listeners: new Set(),
     createdAt: Date.now(),
+    narrator: kind === 'analyze' ? createNarrator({ token, model: brief.model }) : undefined,
   };
   jobs.set(id, job);
   queue.push(job);
@@ -210,6 +212,7 @@ export const atAccountLimit = (owner) =>
 
 // Fin de job : durée totale, fin de l'étape en cours, coût en tokens de chaque étape (les événements d'usage portent l'étape active).
 const finish = (job) => {
+  job.narrator?.stop();
   job.endedAt = Date.now();
   job.durationMs = job.endedAt - (job.startedAt ?? job.createdAt);
   for (const s of job.steps) {
@@ -218,12 +221,13 @@ const finish = (job) => {
   }
 };
 
-export const publicView = ({ id, status, steps, log, error, result, analysis, brief, usage, durationMs }) => ({
+export const publicView = ({ id, status, steps, log, error, result, analysis, brief, usage, durationMs, narrator }) => ({
   id,
   status,
   durationMs,
   steps,
   log: log.slice(-50),
+  say: narrator?.recent() ?? [],
   error,
   title: brief.title,
   analysis,
@@ -304,6 +308,7 @@ function start(job) {
       step.log.push(text);
       if (step.log.length > STEP_LOG_MAX) step.log.shift();
       publish(job, { type: 'log', step: step.id, text });
+      job.narrator?.push(ev.text);
     } else if (ev.type === 'usage' && ev.data && typeof ev.data === 'object') job.usageEvents.push({ ...ev.data, step: stepFor(job, ev.step).id });
     else if (ev.type === 'error') failure = ev.message;
   });

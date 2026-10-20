@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import AnalysisRecap, { type AnalysisSummary } from './AnalysisRecap';
 import { startFolderAnalysis, waitForAnalysis } from './deckApi';
 import type { Draft } from './draft';
 import Err from './Err';
@@ -14,7 +15,7 @@ type Props = {
   onBusy: (busy: boolean, activity?: Activity) => void;
 };
 
-type CodeAnalysis = { useCase: string; audience: string; features: string; description: string; markdown: string };
+type CodeAnalysis = AnalysisSummary & { useCase: string; features: string; markdown: string };
 type Picked = { name: string; scan: ScanResult };
 
 const mo = (n: number) => `${(n / 1_000_000).toFixed(1)} Mo`;
@@ -27,6 +28,7 @@ export default function FolderStep({ draft, update, fill, hidden, onBusy }: Prop
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [errorLog, setErrorLog] = useState<string[]>([]);
+  const [result, setResult] = useState<AnalysisSummary>();
   const abort = useRef<AbortController | undefined>(undefined);
   const fallbackInput = useRef<HTMLInputElement>(null);
   const busy = !!status;
@@ -73,13 +75,16 @@ export default function FolderStep({ draft, update, fill, hidden, onBusy }: Prop
     if (!picked) return;
     setError('');
     setErrorLog([]);
+    setResult(undefined);
     abort.current = new AbortController();
     try {
       setStatus('Envoi du code…');
       const id = await startFolderAnalysis(zipFiles(picked.scan.files), picked.name);
-      const { analysis: a } = await waitForAnalysis<CodeAnalysis>(id, setStatus, abort.current.signal);
+      setStatus('Sparky est en train d’analyser…');
+      const { analysis: a } = await waitForAnalysis<CodeAnalysis>(id, abort.current.signal);
       fill({ title: picked.name, description: a.description, useCase: a.useCase, audience: a.audience, features: a.features });
       update({ repoContext: a.markdown, analysisText: a.markdown, folderName: picked.name, folderFileCount: picked.scan.files.size, folderDone: true });
+      setResult(a);
     } catch (err) {
       if (!isAbort(err)) {
         setError((err as Error).message);
@@ -137,6 +142,7 @@ export default function FolderStep({ draft, update, fill, hidden, onBusy }: Prop
           Dossier « {draft.folderName} » analysé ({draft.folderFileCount} fichiers). Relisez et complétez les champs aux étapes suivantes.
         </p>
       )}
+      {result && <AnalysisRecap result={result} />}
       {error && <Err text={error} />}
       {error && errorLog.length > 0 && <Journal log={errorLog} open />}
       {draft.analysisText && (

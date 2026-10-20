@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchSlide, startDeckAnalysis, waitForAnalysis, type DeckAnalysis } from './deckApi';
 import type { Draft } from './draft';
+import AnalysisRecap from './AnalysisRecap';
 import Err from './Err';
 import Journal from './Journal';
 import type { Activity } from './sparkyStore';
@@ -39,7 +40,8 @@ export default function DeckStep({ draft, update, fill, hidden, onBusy, onSlides
     setStatus('Envoi du document…');
     try {
       const id = await startDeckAnalysis(file);
-      const { title, analysis: a } = await waitForAnalysis(id, setStatus);
+      setStatus('Sparky est en train d’analyser…');
+      const { title, analysis: a } = await waitForAnalysis(id);
       setStatus('Chargement des slides…');
       const picked = await Promise.all(a.slides.map(async (s) => ({ file: await fetchSlide(id, s.n), caption: s.caption })));
       fill({ title, description: a.description, useCase: a.useCase, audience: a.audience, features: a.features });
@@ -74,22 +76,7 @@ export default function DeckStep({ draft, update, fill, hidden, onBusy, onSlides
           <p className="hint" role="status">
             Document analysé ({draft.deckSlideCount > 0 ? `${draft.deckSlideCount} aperçus` : 'texte et notes uniquement, aperçus indisponibles'}). Relisez et complétez les champs aux étapes suivantes.
           </p>
-          {result && (
-            <div className="deck-recap">
-              {result.description && <p><b>Ce que l’IA a compris :</b> {result.description}</p>}
-              {result.audience && <p><b>Public :</b> {result.audience}</p>}
-              {result.sequences.length > 0 && (
-                <>
-                  <p><b>Proposition de vidéo</b> (modifiable à l’étape « Style &amp; durée ») :</p>
-                  <ol>
-                    {result.sequences.map((s, i) => (
-                      <li key={i}><b>{s.title}</b>{s.description && ` — ${s.description}`}</li>
-                    ))}
-                  </ol>
-                </>
-              )}
-            </div>
-          )}
+          {result && <AnalysisRecap result={result} />}
         </>
       )}
       {error && <Err text={error} />}

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
+import AnalysisRecap, { type AnalysisSummary } from './AnalysisRecap';
 import Err from './Err';
 import type { Draft } from './draft';
+import { waitForAnalysis } from './deckApi';
 import type { Activity } from './sparkyStore';
 
 type RepoImport = { fields: Record<string, string>; context: string; repo: { source: string; isPublic: boolean; hasReadme: boolean } };
-type Analysis = { useCase: string; audience: string; features: string; markdown: string };
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+type Analysis = AnalysisSummary & { useCase: string; features: string; markdown: string };
 
 type Props = {
   draft: Draft;
@@ -23,6 +23,7 @@ export default function RepoStep({ draft, update, fill, hidden, onBusy }: Props)
   const [error, setError] = useState('');
   const [importing, setImporting] = useState(false);
   const [analyzing, setAnalyzing] = useState('');
+  const [result, setResult] = useState<AnalysisSummary>();
 
   const busy = importing || !!analyzing;
   const activity = analyzing
@@ -34,7 +35,7 @@ export default function RepoStep({ draft, update, fill, hidden, onBusy }: Props)
   useEffect(() => onBusy(busy, activity), [busy, activity?.quoi, activity?.pourquoi, onBusy]);
 
   async function analyzeCode(baseContext: string) {
-    setAnalyzing('Démarrage…');
+    setAnalyzing('Sparky est en train d’analyser…');
     try {
       const start = await fetch('/api/analyze', {
         method: 'POST',
@@ -43,19 +44,11 @@ export default function RepoStep({ draft, update, fill, hidden, onBusy }: Props)
       });
       const { id, error: err } = await start.json();
       if (!start.ok) throw new Error(err ?? 'Analyse impossible.');
-      for (;;) {
-        await sleep(3000);
-        const r = await fetch(`/api/jobs/${id}`);
-        const j = await r.json();
-        if (!r.ok || j.status === 'error') throw new Error(j.error ?? 'Analyse impossible.');
-        if (j.status === 'done') {
-          const a = j.analysis as Analysis;
-          fill({ useCase: a.useCase, audience: a.audience, features: a.features });
-          update({ repoContext: a.markdown + '\n\n' + baseContext, analysisText: a.markdown });
-          return;
-        }
-        setAnalyzing(j.log?.at(-1) ?? 'Analyse en cours…');
-      }
+      const { analysis } = await waitForAnalysis<Analysis>(id);
+      const a = analysis;
+      fill({ useCase: a.useCase, audience: a.audience, features: a.features });
+      update({ repoContext: a.markdown + '\n\n' + baseContext, analysisText: a.markdown });
+      setResult(a);
     } catch (err) {
       setError(`Analyse du code : ${(err as Error).message}`);
     } finally {
@@ -67,6 +60,7 @@ export default function RepoStep({ draft, update, fill, hidden, onBusy }: Props)
   async function importRepo() {
     setError('');
     setNote('');
+    setResult(undefined);
     update({ analysisText: '' });
     setImporting(true);
     try {
@@ -118,9 +112,10 @@ export default function RepoStep({ draft, update, fill, hidden, onBusy }: Props)
       <button type="button" className="btn ghost" data-sparky="repoImport" disabled={importing || !!analyzing || !draft.repoUrl.trim()} onClick={importRepo}>
         {importing ? 'Import…' : draft.repoDone ? 'Ré-importer' : 'Importer'}
       </button>
-      {analyzing && <p className="hint" role="status">Analyse du code en cours : {analyzing}</p>}
+      {analyzing && <p className="hint" role="status">{analyzing}</p>}
       {note && <p className="hint" role="status">{note}</p>}
       {!note && draft.repoDone && <p className="hint">Dépôt importé : vous pouvez passer à l'étape suivante.</p>}
+      {result && <AnalysisRecap result={result} />}
       {error && <Err text={error} />}
       {draft.analysisText && (
         <details>

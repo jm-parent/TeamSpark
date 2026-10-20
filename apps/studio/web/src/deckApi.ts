@@ -1,4 +1,5 @@
 import { withBase } from './base';
+import { sparkySay } from './sparkyStore';
 
 export type DeckAnalysis = {
   description: string;
@@ -24,7 +25,8 @@ export async function startDeckAnalysis(file: File): Promise<string> {
   return body.id;
 }
 
-export async function waitForAnalysis<T = DeckAnalysis>(id: string, onLog: (line: string) => void, signal?: AbortSignal): Promise<{ title: string; analysis: T }> {
+export async function waitForAnalysis<T = DeckAnalysis>(id: string, signal?: AbortSignal): Promise<{ title: string; analysis: T }> {
+  let said = '';
   for (;;) {
     signal?.throwIfAborted();
     await sleep(3000);
@@ -33,7 +35,11 @@ export async function waitForAnalysis<T = DeckAnalysis>(id: string, onLog: (line
     if (j.status === 'error') throw Object.assign(new Error(j.error ?? 'Analyse impossible.'), { log: (j.log ?? []) as string[] });
     if (!r.ok) throw new Error(j.error ?? 'Analyse impossible.');
     if (j.status === 'done') return { title: j.title, analysis: j.analysis };
-    onLog(j.log?.at(-1) ?? 'Analyse en cours…');
+    const line = j.say?.at(-1) as string | undefined;
+    if (line && line !== said) {
+      said = line;
+      sparkySay(line, 'hint');
+    }
   }
 }
 
