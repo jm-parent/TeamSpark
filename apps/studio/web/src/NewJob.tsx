@@ -8,7 +8,7 @@ import { EMPTY, useDraft, clearDraft, type Draft, type Kind, type LogoMode } fro
 import { fetchDraftFile, loadDraft, newFileName } from './draftApi';
 import { useDraftSync } from './useDraftSync';
 import Err from './Err';
-import { examples, imageUsageLevel, loadExampleImage, statusPresets, tonePresets } from './examples';
+import { examples, imageUsageLevel, loadExampleImage, sceneRange, statusPresets, tonePresets } from './examples';
 import { DurationPicker } from './DurationPicker';
 import { MediaUsagePicker } from './MediaUsagePicker';
 import { StepBox } from './StepBox';
@@ -422,11 +422,13 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
   // Durée changée : si un brief existe, Sparky propose de le réécrire pour la nouvelle durée.
   function changeDuration(d: number) {
     update({ duration: d });
-    if (d !== duration && draft.focus.trim())
-      sparkySay('Est-ce que tu veux qu’on adapte le script de la vidéo ?', 'advice', [
+    if (d !== duration && draft.focus.trim()) {
+      const [min, max] = sceneRange(d);
+      sparkySay(`Pour ${d} secondes, il faut entre ${min} et ${max} scènes. Est-ce que tu veux qu’on adapte le script de la vidéo ?`, 'advice', [
         { label: 'Accepter', run: () => void improve(d) },
         { label: 'Refuser', run: () => {} },
       ]);
+    }
   }
 
   async function improve(targetDuration?: number) {
@@ -436,7 +438,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
       const r = await fetch('/api/improve-focus', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...draft.fields, focus: draft.focus, language: draft.language, tone: draft.toneChoice === 'custom' ? draft.customTone : draft.toneChoice, ...(targetDuration && { duration: targetDuration }) }),
+        body: JSON.stringify({ ...draft.fields, focus: draft.focus, analysisText: draft.analysisText, language: draft.language, tone: draft.toneChoice === 'custom' ? draft.customTone : draft.toneChoice, ...(targetDuration && { duration: targetDuration }) }),
       });
       const body = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(body.error ?? 'Amélioration impossible, réessayez.');

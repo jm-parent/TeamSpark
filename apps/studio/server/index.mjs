@@ -379,7 +379,7 @@ app.post('/api/improve-focus', bodyLimit({ maxSize: 32_000, onError: (c) => c.js
   const user = c.get('user');
   const b = await c.req.json().catch(() => ({}));
   const focus = clip(b.focus, 4000);
-  const ctx = { title: clip(b.title, 80), description: clip(b.description, 2000), useCase: clip(b.useCase, 4000), audience: clip(b.audience, 1000), features: clip(b.features, 3000) };
+  const ctx = { title: clip(b.title, 80), description: clip(b.description, 2000), useCase: clip(b.useCase, 4000), audience: clip(b.audience, 1000), features: clip(b.features, 3000), document: clip(b.analysisText, 6000) };
   if (!focus && !Object.values(ctx).some(Boolean)) return c.json({ error: 'Renseignez d’abord le titre et la description.' }, 400);
   if (improving.has(user.id)) return c.json({ error: 'Une amélioration est déjà en cours.' }, 429);
   improving.add(user.id);
