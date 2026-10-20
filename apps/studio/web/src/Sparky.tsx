@@ -232,6 +232,7 @@ export default function Sparky({ onFeedback }: { onFeedback: () => void }) {
     if (advising || trip.current) return;
     sparkyDismiss();
     setAdvising(true);
+    let msg = 'Je n’arrive pas à réfléchir, réessayez dans un instant.';
     try {
       const { step, filled } = getSparkyContext();
       const targets = visibleTargets();
@@ -242,14 +243,17 @@ export default function Sparky({ onFeedback }: { onFeedback: () => void }) {
         body: JSON.stringify({ step, filled, targets, lastError }),
       });
       const body = await r.json().catch(() => ({}));
-      if (!r.ok || !body.text) throw new Error();
+      if (!r.ok || !body.text) {
+        if (r.status === 429 && body.error) msg = body.error;
+        throw new Error();
+      }
       const el = body.target && targets.includes(body.target) ? findTarget(body.target) : undefined;
       sparkySay(body.text, 'advice');
       unlock('advice');
       if (el) void showTarget(el);
     } catch {
       sparkyReact('confused');
-      sparkySay('Je n’arrive pas à réfléchir, réessayez dans un instant.', 'hint');
+      sparkySay(msg, 'hint');
     } finally {
       setAdvising(false);
     }

@@ -14,6 +14,8 @@ const WORKER = process.env.STUDIO_WORKER ?? fileURLToPath(new URL('./worker.mjs'
 const JOBS_ROOT = process.env.STUDIO_JOBS_DIR ?? join(tmpdir(), 'teamspark-studio');
 const MAX_RUNNING = Number(process.env.STUDIO_MAX_JOBS ?? 5);
 const MAX_PER_ACCOUNT = Number(process.env.STUDIO_MAX_JOBS_PER_ACCOUNT ?? 5);
+// Plafond propre à Foundry : le TPM du déploiement est partagé par tous les jobs (≈ 350 k TPM par génération active).
+const FOUNDRY_MAX_RUNNING = Number(process.env.FOUNDRY_MAX_RUNNING ?? 3);
 export const ACCOUNT_LIMIT_MESSAGE = `Trop de procédures en cours pour ce compte (${MAX_PER_ACCOUNT} maximum). Attendez qu’une se termine.`;
 const TTL_MS = 2 * 3600_000;
 const JOB_TIMEOUT_MS = 40 * 60_000;
@@ -22,6 +24,7 @@ const SECRETS = ['SESSION_SECRET', 'GITHUB_CLIENT_SECRET', 'GITHUB_CLIENT_ID'];
 const ACCESS_DENIED = 'Accès GitHub Copilot refusé : jeton expiré ou compte sans abonnement Copilot. Reconnectez-vous.';
 const ACCESS_DENIED_HINT = `${ACCESS_DENIED} Si votre compte y est autorisé, activez le modèle de l'équipe dans « Paramètres ».`;
 const FOUNDRY_DENIED = "Accès au modèle de l'équipe (Foundry) refusé ou indisponible. Réessayez plus tard ou contactez l'administrateur.";
+const QUOTA_REACHED = "Quota du modèle de l'équipe (Foundry) atteint : réessayez dans quelques minutes.";
 const NANO_AIU_PER_AIU = 1_000_000_000;
 const STEP_LOG_MAX = 150;
 
@@ -79,6 +82,7 @@ const jobs = new Map();
 let archiver = () => {};
 const queue = [];
 let running = 0;
+let runningFoundry = 0;
 
 // Message d'accès refusé adapté au moteur ; undefined si l'échec n'est pas une erreur d'authentification.
 export const denied = (engine, failure) => {
@@ -86,6 +90,9 @@ export const denied = (engine, failure) => {
   if (!/401|Bad credentials|No GitHub OAuth token/i.test(failure)) return undefined;
   return process.env.FOUNDRY_ENDPOINT ? ACCESS_DENIED_HINT : ACCESS_DENIED;
 };
+
+// Limitation de débit (429) : message clair à la place de la réponse brute du SDK ; undefined sinon.
+export const quotaReached = (failure) => (/\b429\b|rate.?limit/i.test(String(failure ?? '')) ? QUOTA_REACHED : undefined);
 
 // Historique : appelé quand un job est terminé (réussi ou en erreur), sans bloquer ni faire échouer le runner.
 export const setArchiver = (fn) => void (archiver = fn);
@@ -245,12 +252,25 @@ export const publicView = ({ id, status, steps, log, error, result, analysis, br
   },
 });
 
+const canRun = (job) => job.engine !== 'foundry' || runningFoundry < FOUNDRY_MAX_RUNNING;
+
 function pump() {
-  while (running < MAX_RUNNING && queue.length) run(queue.shift());
+  while (running < MAX_RUNNING) {
+    const i = queue.findIndex(canRun);
+    if (i < 0) break;
+    run(queue.splice(i, 1)[0]);
+  }
+}
+
+// Libère les compteurs du job (une seule fois par job, quel que soit le chemin de fin).
+function release(job) {
+  running--;
+  if (job.engine === 'foundry') runningFoundry--;
 }
 
 function run(job) {
   running++;
+  if (job.engine === 'foundry') runningFoundry++;
   job.status = 'running';
   job.startedAt = Date.now();
   setStep(job, job.steps[0].id);
@@ -263,7 +283,7 @@ function run(job) {
       start(job);
     },
     (e) => {
-      running--;
+      release(job);
       job.status = 'error';
       job.error = e.message;
       if (e.detail) job.log.push(e.detail);
@@ -315,12 +335,12 @@ function start(job) {
 
   child.on('close', (code) => {
     clearTimeout(timer);
-    running--;
+    release(job);
     killTree(child, false); // ne laisse pas de rendu ou de Chrome orphelin derrière un worker terminé
     job.usage = summarizeUsage(job.usageEvents);
     try {
       if (code !== 0 && !failure) failure = `Le processus de génération s'est arrêté (code ${code}).`;
-      if (failure) throw new Error(denied(job.engine, failure) ?? failure);
+      if (failure) throw new Error(denied(job.engine, failure) ?? quotaReached(failure) ?? failure);
       if (job.kind === 'analyze') job.analysis = readAnalysis(jobDir(job.id));
       else {
         setStep(job, 'package');

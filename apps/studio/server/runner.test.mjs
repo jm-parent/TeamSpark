@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as runner from './runner.mjs';
+import { FOUNDRY_TOKEN } from './foundry.mjs';
 
 test('applyStep : la fiche passe après le rendu et se valide à sa fin', () => {
   const steps = ['plan', 'video-compose', 'video-render', 'fiche', 'package'].map((id) => ({ id, state: 'todo' }));
@@ -79,6 +80,25 @@ test('activeJobs : une génération vidéo en cours est listée pour son propri�
   await new Promise((r) => setTimeout(r, 200));
   assert.equal(job.status, 'error');
   assert.deepEqual(runner.activeJobs('u1'), []);
+});
+
+test('429 : message de quota clair, les autres erreurs sont inchangées', () => {
+  assert.match(runner.quotaReached('Génération incomplète : 429 Too Many Requests'), /Quota du modèle/);
+  assert.match(runner.quotaReached('rate limit exceeded'), /Quota du modèle/);
+  assert.equal(runner.quotaReached('Délai dépassé.'), undefined);
+  assert.equal(runner.quotaReached(undefined), undefined);
+});
+
+test('Foundry : au plus FOUNDRY_MAX_RUNNING jobs à la fois, sans bloquer les autres moteurs', async () => {
+  const held = () => new Promise((_, reject) => setTimeout(() => reject(new Error('fin du test')), 200));
+  const make = (id, token) => runner.createJob({ id, owner: 'f1', token, brief: { title: id, logoMode: 'none' }, prepare: held });
+  const foundry = ['fx-1', 'fx-2', 'fx-3', 'fx-4'].map((id) => make(id, FOUNDRY_TOKEN));
+  const copilot = make('cp-1', 'gho_test');
+
+  assert.deepEqual(foundry.map((j) => j.status), ['running', 'running', 'running', 'queued']);
+  assert.equal(copilot.status, 'running');
+  await new Promise((r) => setTimeout(r, 260));
+  assert.equal(foundry[3].status, 'running', 'le job en attente part dès qu’une place se libère');
 });
 
 test('summarizeUsage aggregates tokens, Copilot AIUs, and API estimates by model', () => {

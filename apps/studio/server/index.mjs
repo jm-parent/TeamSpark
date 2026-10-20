@@ -21,7 +21,7 @@ import { listModels } from './models.mjs';
 import { readQuota } from './quota.mjs';
 import { adviseUser, cleanContext } from './sparky.mjs';
 import { DEFAULT_TIER, ESTIMATE } from './pricing.mjs';
-import { createJob, getJob, atAccountLimit, ACCOUNT_LIMIT_MESSAGE, hasJob, activeJobs, jobDir, newJobDir, publicView, adopt, forget, setArchiver } from './runner.mjs';
+import { createJob, getJob, atAccountLimit, ACCOUNT_LIMIT_MESSAGE, hasJob, activeJobs, jobDir, newJobDir, publicView, adopt, forget, setArchiver, quotaReached } from './runner.mjs';
 import { blobContainerStore, createHistory, fsStore } from './history.mjs';
 import { CLIENT_IDS, FLOWS, createAchievements, idsForJob } from './achievements.mjs';
 import { FeedbackError, createFeedback } from './feedback.mjs';
@@ -411,8 +411,9 @@ app.post('/api/sparky-advice', bodyLimit({ maxSize: 4_000, onError: (c) => c.jso
   try {
     const model = (await listModels(user.id, user.token)).some((m) => m.id === ANALYSIS_MODEL) ? ANALYSIS_MODEL : '';
     return c.json(await adviseUser({ token: user.token, model, ...cleanContext(await c.req.json().catch(() => ({}))) }));
-  } catch {
-    return c.json({ error: 'Conseil indisponible, réessayez.' }, 502);
+  } catch (e) {
+    const quota = quotaReached(e?.message ?? e);
+    return quota ? c.json({ error: quota }, 429) : c.json({ error: 'Conseil indisponible, réessayez.' }, 502);
   } finally {
     advising.delete(user.id);
   }
