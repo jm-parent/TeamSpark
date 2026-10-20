@@ -71,13 +71,13 @@ npm run dev
 
 `npm run dev` démarre le portail ; son manifeste est généré à chaque démarrage.
 
-Studio et Gen se lancent derrière **Sparks**, qui porte la connexion GitHub unique. Copiez [`apps/sparks/.env.example`](apps/sparks/.env.example) vers `apps/sparks/.env` (identifiants de l’application OAuth GitHub, `SESSION_SECRET` aléatoire d’au moins 32 caractères, `PUBLIC_URL=http://localhost:5170`) et [`apps/studio/.env.example`](apps/studio/.env.example) vers `apps/studio/.env` (mêmes `SESSION_SECRET` et `PUBLIC_URL`, sans identifiants OAuth). Gen utilise le même `SESSION_SECRET` (`apps/sparkgen/.env`). L’URL de callback de l’application OAuth est `http://localhost:5170/auth/callback`.
+Studio et StoryBoard se lancent derrière **Sparks**, qui porte la connexion GitHub unique. Copiez [`apps/sparks/.env.example`](apps/sparks/.env.example) vers `apps/sparks/.env` (identifiants de l’application OAuth GitHub, `SESSION_SECRET` aléatoire d’au moins 32 caractères, `PUBLIC_URL=http://localhost:5170`) et [`apps/studio/.env.example`](apps/studio/.env.example) vers `apps/studio/.env` (mêmes `SESSION_SECRET` et `PUBLIC_URL`, sans identifiants OAuth). StoryBoard utilise le même `SESSION_SECRET` (`apps/sparkgen/.env`). L’URL de callback de l’application OAuth est `http://localhost:5170/auth/callback`.
 
 ```sh
 npm run sparks:dev
 ```
 
-Cette commande démarre le gateway Sparks (API sur le port 3000), Studio (API 3001, Vite 5173) et Gen (API 3002, Vite 5174). Ouvrez **http://localhost:5170** : l’accueil Sparks relaie `/studio/` et `/gen/` vers leurs interfaces. La génération utilise votre session GitHub Copilot.
+Cette commande démarre le gateway Sparks (API sur le port 3000), Studio (API 3001, Vite 5173) et StoryBoard (API 3002, Vite 5174). Ouvrez **http://localhost:5170** : l’accueil Sparks relaie `/studio/` et `/gen/` vers leurs interfaces. La génération utilise votre session GitHub Copilot.
 
 Chaque app se lance aussi seule (`npm run studio:dev`, `npm run sparkgen:dev`), mais la connexion passe toujours par Sparks.
 
@@ -129,7 +129,7 @@ npm run sparks:test
 npm run sparkgen:test
 ```
 
-Les conteneurs se construisent depuis la racine. Studio et Gen partagent l’image de base `docker/base.Dockerfile` (Chrome headless, ffmpeg, Hyperframes et ses skills) :
+Les conteneurs se construisent depuis la racine. Studio et StoryBoard partagent l’image de base `docker/base.Dockerfile` (Chrome headless, ffmpeg, Hyperframes et ses skills) :
 
 ```sh
 docker build -f docker/base.Dockerfile -t teamspark-base docker
@@ -144,7 +144,7 @@ L’image Studio inclut LibreOffice et Poppler pour la conversion des documents 
 
 Deux environnements (dev et production), trois Container Apps chacun, et une seule image par version : chaque merge sur `main` est déployé en dev, et publier une GitHub Release `vX.Y.Z` promeut les mêmes images en production après approbation. Détails, mise en place et retour arrière : [`docs/release.md`](docs/release.md).
 
-La CI (`ci.yml`, sur chaque pull request et sur `main`) exécute les tests de tous les workspaces, le typecheck de l’extension et les builds. Les apps se déploient indépendamment (`deploy-app.yml`) ; un changement dans `packages/**` les concerne toutes. Studio et Gen partagent l’image de base `docker/base.Dockerfile`, reconstruite seulement quand ce fichier change.
+La CI (`ci.yml`, sur chaque pull request et sur `main`) exécute les tests de tous les workspaces, le typecheck de l’extension et les builds. Les apps se déploient indépendamment (`deploy-app.yml`) ; un changement dans `packages/**` les concerne toutes. Studio et StoryBoard partagent l’image de base `docker/base.Dockerfile`, reconstruite seulement quand ce fichier change.
 - **Sparks** (`teamspark-sparks`) : seule app avec l’ingress public. Elle porte `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `SESSION_SECRET`, `PUBLIC_URL` (son URL publique), `STUDIO_URL` et `GEN_URL` (URL interne des deux autres apps).
-- **Studio** et **Gen** : ingress interne à l’environnement Container Apps. Elles ne reçoivent que `SESSION_SECRET` (identique à Sparks) ; plus aucun identifiant OAuth. `PUBLIC_URL` de Studio est l’URL publique de Sparks.
+- **Studio** et **StoryBoard** : ingress interne à l’environnement Container Apps. Elles ne reçoivent que `SESSION_SECRET` (identique à Sparks) ; plus aucun identifiant OAuth. `PUBLIC_URL` de Studio est l’URL publique de Sparks.
 - L’URL de callback de l’application OAuth GitHub est `<PUBLIC_URL de Sparks>/auth/callback`.

@@ -1,6 +1,6 @@
-# Architecture : Sparks, TeamSpark, Studio, Gen et extension
+# Architecture : Sparks, TeamSpark, Studio, StoryBoard et extension
 
-Sparks regroupe les outils de l'équipe : Studio, Gen et le portail TeamSpark. Le portail TeamSpark (`apps/teamspark`) reste à part : il n'utilise pas Copilot. Studio (`apps/studio`) et Gen (`apps/sparkgen`, affiché « Gen ») sont déployés séparément derrière le gateway Sparks (`apps/sparks`), qui porte la seule connexion GitHub. L'extension de visite guidée (`apps/extension`) dépose ses captures dans Studio.
+Sparks regroupe les outils de l'équipe : Studio, StoryBoard et le portail TeamSpark. Le portail TeamSpark (`apps/teamspark`) reste à part : il n'utilise pas Copilot. Studio (`apps/studio`) et StoryBoard (`apps/sparkgen`) sont déployés séparément derrière le gateway Sparks (`apps/sparks`), qui porte la seule connexion GitHub. L'extension de visite guidée (`apps/extension`) dépose ses captures dans Studio.
 
 Le portail et Studio ne partagent aucun appel à l'exécution. Leur seul couplage est le contrat `project.md` : Studio le valide avec `loadProjects` (importé du portail), puis l'archive produite est déposée à la main dans `apps/teamspark/projects/`.
 
@@ -15,7 +15,7 @@ flowchart LR
     proxy["proxy Hono"]
   end
   proxy -->|"/studio/* (préfixe retiré)<br/>/ext/* (extension)"| studio["Studio — ingress interne"]
-  proxy -->|"/gen/* (préfixe retiré)"| gen["Gen (sparkgen) — ingress interne"]
+  proxy -->|"/gen/* (préfixe retiré)"| gen["StoryBoard (sparkgen) — ingress interne"]
   oauth -->|"cookie sparks_session<br/>(jeton GitHub chiffré AES-256-GCM)"| user
   gh[("GitHub OAuth")] <--> oauth
   auth[["packages/auth"]] -.-> sparks & studio & gen
@@ -183,19 +183,22 @@ az storage account management-policy create --account-name <compte> --policy '{"
 # puis, sur la Container App : STUDIO_HISTORY_URL=https://<compte>.blob.core.windows.net/studio-history
 ```
 
-## SparkGen (apps/sparkgen)
+## StoryBoard (apps/sparkgen)
 
-SparkGen est une app indépendante (`apps/sparkgen`) : aucune dépendance d'exécution avec Studio. La carte SparkGen de l'accueil de Studio ouvre son URL, définie par `VITE_SPARKGEN_URL` (défaut `http://localhost:5174`).
+StoryBoard (dossier `apps/sparkgen`, route `/gen/`) est une app indépendante : aucune dépendance d'exécution avec Studio. Sa carte sur l'accueil Sparks ouvre `/gen/` ; en local, le front écoute sur `http://localhost:5174`.
 
 - **Ports** : API Hono sur 3002 (`/api/sparkgen`, variable `SPARKGEN_PORT`) ; front Vite sur 5174 (fixé dans `vite.config.ts`, `strictPort`), qui proxifie `/api/sparkgen` et `/auth`.
-- **Modules serveur** (`apps/sparkgen/server/`) : `storyboard.mjs` (schéma, bornes, validation, édition), `extract.mjs` (lecture pptx et docx, contrôle ZIP), `jobs.mjs` (dossiers de job, un job actif par compte), `runner.mjs` (lancement du worker en processus enfant), `worker.mjs` (modes `storyboard` et `render`), `prompts.mjs` (prompts IA), `index.mjs` (routes Hono).
-- **Flux** : entrées (pptx, docx, images, texte) → job `storyboard` (extraction, appel IA, `storyboard.json` en brouillon) → édition, chaque écriture validée côté serveur → validation (`status: validated`, figé) → job `render`, qui suit le storyboard figé sans re-planifier.
-- **Jobs en mémoire** (V1) : le registre des jobs est un `Map` dans `jobs.mjs`, perdu au redémarrage du serveur. Les dossiers de job restent sur disque (`SPARKGEN_JOBS_DIR`, défaut `apps/sparkgen/.jobs`).
-- **Rendu vidéo** (`render.mjs`) : un agent Copilot dédié, avec ses propres instructions et les skills hyperframes de `SPARKGEN_SKILLS_DIR` (défaut `~/.agents/skills`). Il écrit `composition/index.html` puis rend `video.mp4` via `npx --yes hyperframes`. Le garde (`guard.mjs`) borne les commandes, lectures et écritures au dossier du job. Le job n'est `done` que si `video.mp4` existe ; la vidéo se télécharge par `GET /jobs/:id/video`. Variables : `SPARKGEN_MODEL` (modèle optionnel), `SPARKGEN_RENDER_TIMEOUT_MS` (défaut 30 min).
-- **Accès réservé aux administrateurs** : le gateway Sparks bloque `/gen/*` (401 sans session, 403 si `admin` faux selon `/api/me` de Studio, donc `STUDIO_ADMINS`), avant tout relais. La carte Gen de l'accueil Sparks est grisée pour les autres comptes. Gen lui-même ne contrôle pas le rôle : son ingress interne n'est joignable que par le gateway, une fois la bascule `CUTOVER` faite (voir `docs/release.md`).
-- **Authentification** (`auth.mjs`) : connexion GitHub OAuth comme Studio, cookie scellé `sg_session` (AES-256-GCM, clé dérivée de `SESSION_SECRET`). Le compte GitHub déjà connecté dans le navigateur est réutilisé ; après une déconnexion, GitHub affiche le choix de compte (cookie `sparks_switch`, posé par Sparks). Chaque job appartient à un compte ; un job d'un autre compte répond 404. Sans session, `/api/*` répond 401 et le front redirige vers `/auth/login`. Variables : `SESSION_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `PUBLIC_URL` (le callback est `PUBLIC_URL/auth/callback`).
-- **Conteneur** (`apps/sparkgen/Dockerfile`) : même principe que Studio (Node 24, ffmpeg, bibliothèques Chrome, hyperframes épinglé, utilisateur uid 10001, `/data/jobs`), sans LibreOffice. Déploiement par `.github/workflows/sparkgen-container-apps.yml` (`az acr build` puis `az containerapp update` sur `teamspark-sparkgen`).
-- **Sécurité** : le contenu extrait est une donnée pour l'IA, jamais une instruction ; le worker ne lit que le dossier de son job ; le token Copilot passe par stdin.
+- **Parcours** : deux écrans. **Script** : champ texte, 4 modèles d'histoire (`web/src/templates.ts`), bouton « Améliorer avec l'IA » (annulable), bouton « Suivant ». **Storyboard** : les scènes l'une après l'autre, reliées par des flèches ; chaque carte montre une maquette HTML animée (badge « durée N sec ») puis titre, description et animation.
+- **Modules serveur** (`apps/sparkgen/server/`) : `storyboard.mjs` (schéma v2, bornes, validation), `sanitize.mjs` (nettoyage du HTML de l'IA), `jobs.mjs` (dossiers de job, un job actif par compte), `runner.mjs` (lancement du worker en processus enfant), `worker.mjs` (plan puis maquettes), `prompts.mjs` (prompts IA), `index.mjs` (routes Hono).
+- **Routes** : `POST /api/sparkgen/script/improve` `{ script }` → `{ script }` (appel IA synchrone, une requête à la fois par compte) ; `POST /api/sparkgen/storyboards` `{ script }` → `202 { id }` (job) ; `GET /api/sparkgen/jobs/:id` → statut, événements, `storyboard` (relu à chaque appel, donc les maquettes apparaissent au fil de l'eau). Script limité à 8000 caractères.
+- **Flux** : script → job → le worker demande au modèle le plan (thème + 1 à 12 scènes de 5 à 60 s, 360 s au total) et écrit `storyboard.json` ; il génère ensuite la maquette de chaque scène, l'une après l'autre (réécriture atomique après chacune). Une maquette en échec n'arrête pas le job : sa carte affiche « Maquette indisponible ».
+- **Format** `storyboard.json` (version 2) : `{ script, theme: { nom, couleurs, ambiance }, scenes: [{ id, titre, duree, description, animation, html? }] }`.
+- **Jobs en mémoire** (V1) : le registre des jobs est un `Map` dans `jobs.mjs`, perdu au redémarrage du serveur. Les dossiers de job restent sur disque (`SPARKGEN_JOBS_DIR`, défaut `apps/sparkgen/.jobs`). Variables : `SPARKGEN_MODEL` (modèle optionnel), `SPARKGEN_TIMEOUT_MS` (délai d'un appel IA).
+- **Maquettes HTML** : contenu non fiable. Le serveur le nettoie (scripts, ressources externes, gestionnaires d'événements, enveloppe du document) ; le front l'affiche dans une `iframe` `sandbox=""` avec une CSP qui interdit tout réseau ; l'animation est du CSS en boucle. Limite connue : les maquettes sont générées séquentiellement (un appel IA par scène).
+- **Accès réservé aux administrateurs** : le gateway Sparks bloque `/gen/*` (401 sans session, 403 si `admin` faux selon `/api/me` de Studio, donc `STUDIO_ADMINS`), avant tout relais. La carte StoryBoard de l'accueil Sparks est grisée pour les autres comptes. StoryBoard lui-même ne contrôle pas le rôle : son ingress interne n'est joignable que par le gateway, une fois la bascule `CUTOVER` faite (voir `docs/release.md`).
+- **Authentification** : le cookie de session scellé est posé par Sparks ; l'API le lit via `requireSession` (`@sparks/auth`). Chaque job appartient à un compte ; un job d'un autre compte répond 404. Sans session, `/api/*` répond 401 et le front redirige vers `/auth/login`. Variable : `SESSION_SECRET` (identique à Sparks).
+- **Conteneur** (`apps/sparkgen/Dockerfile`) : même principe que Studio (Node 24, utilisateur uid 10001, `/data/jobs`), sur l'image de base commune. Cette image (Chrome, ffmpeg, Hyperframes) n'est plus nécessaire depuis la suppression du rendu vidéo : à alléger séparément. Déploiement par `.github/workflows/deploy-app.yml` (`az acr build` puis `az containerapp update` sur `teamspark-sparkgen`).
+- **Sécurité** : le script est une donnée pour l'IA, jamais une instruction ; le token Copilot passe par stdin ; le worker n'a aucun outil.
 
 ## Points d'attention
 

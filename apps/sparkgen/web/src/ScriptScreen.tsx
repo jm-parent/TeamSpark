@@ -1,0 +1,108 @@
+import { useState } from 'react';
+import { createStoryboard, errorMessage, improveScript, SCRIPT_MAX } from './api.ts';
+import { TEMPLATES } from './templates.ts';
+
+type Props = {
+  script: string;
+  onScript: (script: string) => void;
+  onCreated: (jobId: string) => void;
+};
+
+export function ScriptScreen({ script, onScript, onCreated }: Props) {
+  const [previous, setPrevious] = useState<string | null>(null);
+  const [improving, setImproving] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const busy = improving || creating;
+  const empty = script.trim() === '';
+
+  const edit = (next: string) => {
+    onScript(next);
+    setPrevious(null);
+  };
+
+  const useTemplate = (text: string) => {
+    if (!empty && script !== text && !window.confirm('Remplacer le script actuel par ce modèle ?')) return;
+    edit(text);
+    setError(null);
+  };
+
+  const improve = async () => {
+    setImproving(true);
+    setError(null);
+    try {
+      const { script: improved } = await improveScript(script);
+      setPrevious(script);
+      onScript(improved);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setImproving(false);
+    }
+  };
+
+  const next = async () => {
+    setCreating(true);
+    setError(null);
+    try {
+      const { id } = await createStoryboard(script);
+      onCreated(id);
+    } catch (e) {
+      setError(errorMessage(e));
+      setCreating(false);
+    }
+  };
+
+  return (
+    <section className="panel script">
+      <h2>Votre script</h2>
+      <p className="muted">
+        Décrivez la vidéo scène par scène : ce qui se passe, la durée de chaque scène, les animations et le thème visuel.
+        Exemple : <em>Scène 1 (8 s) : Le constat — … Animation : le titre glisse depuis la gauche.</em>
+      </p>
+
+      <div className="templates" role="group" aria-label="Histoires pré-construites">
+        <span className="muted small">Partir d’une histoire :</span>
+        {TEMPLATES.map((t) => (
+          <button key={t.id} type="button" className="secondary chip" disabled={busy} onClick={() => useTemplate(t.script)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <label>
+        <span className="sr-only">Script</span>
+        <textarea
+          className="script-field"
+          rows={14}
+          maxLength={SCRIPT_MAX}
+          value={script}
+          disabled={busy}
+          onChange={(e) => edit(e.target.value)}
+          placeholder="Thème : …&#10;Scène 1 (8 s) : Titre — ce qui se passe. Animation : …"
+        />
+      </label>
+      <p className="muted small counter">
+        {script.length} / {SCRIPT_MAX} caractères
+      </p>
+
+      {error && <p className="alert" role="alert">{error}</p>}
+
+      <div className="actions">
+        <button type="button" className="secondary" disabled={busy || empty} onClick={improve}>
+          {improving ? 'Amélioration…' : 'Améliorer avec l’IA'}
+        </button>
+        {previous !== null && (
+          <button type="button" className="secondary" disabled={busy} onClick={() => edit(previous)}>
+            Annuler l’amélioration
+          </button>
+        )}
+        <span className="spacer" />
+        <button type="button" disabled={busy || empty} onClick={next}>
+          {creating ? 'Création…' : 'Suivant →'}
+        </button>
+      </div>
+    </section>
+  );
+}

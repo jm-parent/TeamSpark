@@ -1,16 +1,14 @@
-// Processus enfant SparkGen. Modes (SPARKGEN_MODE) :
-// - storyboard : lit request.json, demande le storyboard au modèle, écrit storyboard.json (brouillon).
-// - render : lit storyboard.json validé et produit video.mp4 en suivant le storyboard, sans re-planifier.
+// Processus enfant StoryBoard (mode SPARKGEN_MODE=storyboard) : lit request.json ({ script }), demande le plan
+// au modèle, écrit storyboard.json, puis génère la maquette HTML de chaque scène une à une (réécriture atomique).
 // Protocole : 1re ligne de stdin = token GitHub ; stdout = événements JSON, un par ligne (log, step, warning, error, done).
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { CopilotClient } from '@github/copilot-sdk';
-import { checkVideo, createAgentRender } from './render.mjs';
-import { buildRepairPrompt, buildStoryboardPrompt } from './prompts.mjs';
+import { buildPlanPrompt, buildRepairPrompt, buildSceneHtmlPrompt } from './prompts.mjs';
+import { sanitizeHtml } from './sanitize.mjs';
 import { validateStoryboard } from './storyboard.mjs';
 
 const FILE = 'storyboard.json';
@@ -36,32 +34,26 @@ export function extractJson(text) {
   throw new Error('La réponse ne contient pas de JSON valide.');
 }
 
-// Un brouillon généré doit être en « draft » : le modèle ne peut pas valider lui-même un storyboard.
-export function checkDraft(value) {
-  const result = validateStoryboard(value);
-  if (!result.ok) return result;
-  if (value.status !== 'draft') return { ok: false, errors: ['status doit valoir « draft » à la génération.'] };
-  return result;
-}
-
-export function parseStoryboardReply(reply) {
+// Le plan du modèle (thème + scènes) devient un storyboard v2 ; le script vient de l'utilisateur, jamais du modèle.
+export function parsePlanReply(reply, script) {
   let value;
   try {
     value = extractJson(reply);
   } catch (e) {
     return { ok: false, errors: [e.message] };
   }
-  return checkDraft(value);
+  const scenes = Array.isArray(value?.scenes) ? value.scenes.map(({ html, ...scene }) => scene) : value?.scenes;
+  return validateStoryboard({ version: 2, script, theme: value?.theme, scenes });
 }
 
 // Un seul nouvel essai, avec les erreurs de validation renvoyées au modèle. `ask(prompt)` est injectable (tests sans réseau).
-export async function produceStoryboard({ ask, request, emit = () => {} }) {
-  const prompt = buildStoryboardPrompt(request);
+export async function producePlan({ ask, script, emit = () => {} }) {
+  const prompt = buildPlanPrompt({ script });
   let current = prompt;
   let errors = [];
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    emit({ type: 'log', text: `Appel du modèle (essai ${attempt}/${MAX_ATTEMPTS})` });
-    const result = parseStoryboardReply(await ask(current));
+    emit({ type: 'log', text: `Plan du storyboard (essai ${attempt}/${MAX_ATTEMPTS})` });
+    const result = parsePlanReply(await ask(current), script);
     if (result.ok) return result;
 
     errors = result.errors;
@@ -71,6 +63,22 @@ export async function produceStoryboard({ ask, request, emit = () => {} }) {
     }
   }
   return { ok: false, errors };
+}
+
+// Une maquette par appel, dans l'ordre. L'échec d'une scène n'arrête pas les autres : sa carte affichera « indisponible ».
+// `save(storyboard)` est appelé après chaque maquette pour que le front les voie arriver une à une.
+export async function produceMockups({ ask, storyboard, save, emit = () => {} }) {
+  for (const [index, scene] of storyboard.scenes.entries()) {
+    emit({ type: 'log', text: `Maquette de la scène ${index + 1}/${storyboard.scenes.length}` });
+    try {
+      scene.html = sanitizeHtml(await ask(buildSceneHtmlPrompt({ storyboard, index })));
+      save(storyboard);
+      emit({ type: 'step', id: scene.id });
+    } catch (e) {
+      delete scene.html;
+      emit({ type: 'warning', text: `Scène ${index + 1} : maquette indisponible (${e.message})` });
+    }
+  }
 }
 
 // Écriture atomique (tmp + rename) : un lecteur ne voit jamais un JSON à moitié écrit. Même principe que jobs.mjs.
@@ -91,40 +99,28 @@ function readJson(path) {
 
 async function runStoryboard({ jobDir, ask, emit }) {
   const request = readJson(join(jobDir, REQUEST));
-  if (!request) throw new Error('Requête de storyboard introuvable.');
+  if (typeof request?.script !== 'string' || request.script.trim() === '') throw new Error('Script introuvable.');
   const path = join(jobDir, FILE);
-  if (readJson(path)?.status === 'validated') throw new Error('Storyboard validé : génération refusée.');
+  const save = (storyboard) => writeAtomic(path, JSON.stringify(storyboard, null, 2));
 
-  const result = await produceStoryboard({ ask, request: { extracts: [], images: [], instruction: '', ...request }, emit });
+  const result = await producePlan({ ask, script: request.script, emit });
   if (!result.ok) {
     const details = result.errors.slice(0, 5).join(' ');
     throw new Error(`Le modèle n'a pas produit un storyboard valide après ${MAX_ATTEMPTS} essais : ${details}`);
   }
-  writeAtomic(path, JSON.stringify(result.value, null, 2));
-  emit({ type: 'step', id: 'storyboard' });
-  emit({ type: 'done' });
-}
+  save(result.value);
+  emit({ type: 'step', id: 'plan' });
 
-async function runRender({ jobDir, renderVideo, emit }) {
-  const storyboard = readJson(join(jobDir, FILE));
-  if (!storyboard) throw new Error('storyboard.json introuvable.');
-  if (storyboard.status !== 'validated') throw new Error('Rendu refusé : le storyboard doit être validé (status « validated »).');
-  const result = validateStoryboard(storyboard);
-  if (!result.ok) throw new Error(`Storyboard invalide : ${result.errors.join(' ')}`);
-
-  emit({ type: 'step', id: 'render' });
-  await renderVideo(storyboard, { jobDir, emit });
-  checkVideo(jobDir);
+  await produceMockups({ ask, storyboard: result.value, save, emit });
   emit({ type: 'done' });
 }
 
 // Lance le mode demandé. Émet { type: 'error' } puis relance l'erreur en cas d'échec (le process sortira en code non nul).
-export async function runWorker({ mode, jobDir, token = '', ask, renderVideo, emit = defaultEmit }) {
+export async function runWorker({ mode, jobDir, token = '', ask, emit = defaultEmit }) {
   const redact = (s) => (token ? String(s).replaceAll(token, '***') : String(s));
   try {
-    if (mode === 'storyboard') await runStoryboard({ jobDir: resolve(jobDir), ask, emit });
-    else if (mode === 'render') await runRender({ jobDir: resolve(jobDir), renderVideo, emit });
-    else throw new Error(`Mode inconnu : ${mode}.`);
+    if (mode !== 'storyboard') throw new Error(`Mode inconnu : ${mode}.`);
+    await runStoryboard({ jobDir: resolve(jobDir), ask, emit });
   } catch (e) {
     emit({ type: 'error', message: redact(e.message) });
     throw e;
@@ -135,8 +131,8 @@ function defaultEmit(ev) {
   process.stdout.write(JSON.stringify(ev) + '\n');
 }
 
-// Client Copilot SDK, démarré au premier appel seulement (le mode render n'en a pas besoin).
-// Aucun outil n'est autorisé : le modèle doit seulement répondre par du texte (le JSON).
+// Client Copilot SDK, démarré au premier appel seulement.
+// Aucun outil n'est autorisé : le modèle doit seulement répondre par du texte (JSON, HTML ou script).
 export function createSdkAsk({ token, jobDir, timeoutMs = Number(process.env.SPARKGEN_TIMEOUT_MS) || 5 * 60_000 }) {
   let client;
   let session;
@@ -152,7 +148,7 @@ export function createSdkAsk({ token, jobDir, timeoutMs = Number(process.env.SPA
       gitHubToken: token,
       workingDirectory: jobDir,
       availableTools: [],
-      onPermissionRequest: () => ({ kind: 'reject', feedback: 'Aucun outil n’est nécessaire : réponds uniquement par du JSON.' }),
+      onPermissionRequest: () => ({ kind: 'reject', feedback: 'Aucun outil n’est nécessaire : réponds uniquement par du texte.' }),
     });
   };
   return {
@@ -173,18 +169,13 @@ async function main() {
   const jobDir = resolve(process.env.SPARKGEN_JOB_DIR ?? '');
   const mode = process.env.SPARKGEN_MODE;
   const sdk = createSdkAsk({ token, jobDir });
-  const renderVideo = createAgentRender({
-    token,
-    skillsDir: resolve(process.env.SPARKGEN_SKILLS_DIR || join(homedir(), '.agents', 'skills')),
-    model: process.env.SPARKGEN_MODEL,
-  });
 
   // Le runner nous termine au timeout : on arrête proprement le CLI Copilot avant de partir.
   process.on('SIGTERM', () => sdk.stop().finally(() => process.exit(143)));
 
   let code = 0;
   try {
-    await runWorker({ mode, jobDir, token, ask: sdk.ask, renderVideo });
+    await runWorker({ mode, jobDir, token, ask: sdk.ask });
   } catch {
     code = 1;
   } finally {

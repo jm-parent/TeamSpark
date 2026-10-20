@@ -38,8 +38,8 @@ const APPS: { name: string; text: string; image: ReactNode; href: string; extern
     cta: 'Ouvrir Studio →',
   },
   {
-    name: 'Gen',
-    text: 'Générez un storyboard puis une vidéo à partir d’un PowerPoint, d’un Word ou d’un contenu saisi à la main.',
+    name: 'StoryBoard',
+    text: 'Écrivez un script (scènes, durées, animations, thème), améliorez-le avec l’IA, puis visualisez le storyboard : une maquette animée par scène.',
     image: art(
       <>
         <rect x="14" y="20" width="40" height="28" rx="4" />
@@ -50,7 +50,7 @@ const APPS: { name: string; text: string; image: ReactNode; href: string; extern
     ),
     href: '/gen/',
     adminOnly: true,
-    cta: 'Ouvrir Gen →',
+    cta: 'Ouvrir StoryBoard →',
   },
 ];
 
@@ -75,7 +75,7 @@ function Login() {
     <LoginScreen
       right={<ThemePicker />}
       title={<>Vos outils d’équipe, <em>en un seul endroit</em></>}
-      text="Une seule connexion GitHub pour Studio et Gen. La génération utilise votre accès GitHub Copilot."
+      text="Une seule connexion GitHub pour Studio et StoryBoard. La génération utilise votre accès GitHub Copilot."
       loginHref={`/auth/login?next=${encodeURIComponent(location.pathname)}`}
     />
   );
