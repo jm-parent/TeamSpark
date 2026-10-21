@@ -106,6 +106,8 @@ export type SeriesPoint = { endedAt: string; aiu: number; ms: number | null };
 export type Average = {
   aiu: number | null;
   ms: number | null;
+  msMedian: number | null;
+  msP90: number | null;
   samples: number;
   timed: number;
   min: number | null;
@@ -115,12 +117,17 @@ export type Average = {
 
 export type SceneAverage = { scene: number; aiu: number; samples: number };
 
+export type DayCount = { day: string; n: number; done: number };
+
 export type AdminAverages = {
   improve: Average;
   creation: Average;
   storyboard: Average;
   maquette: Average;
   scenes: SceneAverage[];
+  storyboardRuns: { total: number; done: number };
+  daily: DayCount[];
+  breakdown: { plan: number | null; scenes: number | null };
 };
 
 export const getUsage = () => request<Usage>('/usage', {}, 'Lecture de la consommation impossible.');

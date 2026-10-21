@@ -94,7 +94,36 @@ test('les durées moyennes ignorent les générations non chronométrées, avec 
   assert.equal(avg.maquette.aiu, 3);
   assert.equal(avg.maquette.ms, 4_000);
   assert.equal(avg.maquette.timed, 1);
-  assert.deepEqual(avg.improve, { aiu: null, ms: null, samples: 0, timed: 0, min: null, max: null, series: [] });
+  assert.deepEqual(avg.improve, { aiu: null, ms: null, msMedian: null, msP90: null, samples: 0, timed: 0, min: null, max: null, series: [] });
+});
+
+test('médiane, p90, totaux de storyboards, activité par jour et répartition du temps', () => {
+  const at = (day) => new Date(Date.UTC(2026, 0, day)).toISOString();
+  const job = (id, day, status, durationMs, timings) => ({
+    ...buildRecord({ id, account: '1', login: 'a', kind: 'storyboard', status, events: [{ step: 'plan', totalNanoAiu: 1_000_000_000 }], durationMs, timings }),
+    endedAt: at(day),
+  });
+  const records = [
+    job('a', 1, 'done', 10_000, { plan: 4_000, 'scene-1': 2_000, 'scene-2': 4_000 }),
+    job('b', 1, 'done', 20_000, { plan: 8_000, 'scene-1': 6_000 }),
+    job('c', 2, 'done', 40_000, { plan: 10_000, 'scene-1': 30_000 }),
+    job('d', 2, 'error', null, {}),
+  ];
+  const avg = averagesOf(records);
+  // Durées triées : 10, 20, 40 s ; médiane 20 s ; p90 (rang 3 sur 3) 40 s.
+  assert.equal(avg.storyboard.msMedian, 20_000);
+  assert.equal(avg.storyboard.msP90, 40_000);
+  assert.deepEqual(avg.storyboardRuns, { total: 4, done: 3 });
+  assert.deepEqual(avg.daily, [
+    { day: '2026-01-01', n: 2, done: 2 },
+    { day: '2026-01-02', n: 2, done: 1 },
+  ]);
+  // Plan moyen 7,33 s ; scènes moyennes (6 + 6 + 30) / 3 = 14 s.
+  assert.equal(Math.round(avg.breakdown.plan), 7_333);
+  assert.equal(avg.breakdown.scenes, 14_000);
+  assert.deepEqual(averagesOf([]).storyboardRuns, { total: 0, done: 0 });
+  assert.deepEqual(averagesOf([]).daily, []);
+  assert.deepEqual(averagesOf([]).breakdown, { plan: null, scenes: null });
 });
 
 test('la série garde les 30 générations les plus récentes et les durées invalides deviennent absentes', () => {

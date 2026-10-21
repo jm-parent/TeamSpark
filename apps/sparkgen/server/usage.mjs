@@ -90,10 +90,18 @@ export function byLogin(records) {
 // Une unité sans l'étape concernée garde son coût mais ne compte pas dans la moyenne de temps. `series` : une valeur par génération, les plus récentes.
 const SERIES_POINTS = 30;
 const mean = (values) => (values.length ? values.reduce((s, v) => s + v, 0) / values.length : null);
+// Entrée triée. Médiane = moyenne des deux valeurs centrales ; p90 = rang le plus proche.
+const median = (sorted) => {
+  if (!sorted.length) return null;
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+};
+const p90 = (sorted) => (sorted.length ? sorted[Math.ceil(0.9 * sorted.length) - 1] : null);
 
 function metricOf(units) {
   const aiu = units.map((u) => u.aiu);
   const timed = units.filter((u) => u.ms !== null).map((u) => u.ms);
+  const sortedMs = [...timed].sort((a, b) => a - b);
   const byGeneration = new Map();
   for (const u of units) byGeneration.set(u.id, [...(byGeneration.get(u.id) ?? []), u]);
   const series = [...byGeneration.values()]
@@ -107,6 +115,8 @@ function metricOf(units) {
   return {
     aiu: mean(aiu),
     ms: mean(timed),
+    msMedian: median(sortedMs),
+    msP90: p90(sortedMs),
     samples: units.length,
     timed: timed.length,
     min: aiu.length ? Math.min(...aiu) : null,
@@ -143,6 +153,9 @@ export function averagesOf(records) {
       scenes.set(n, acc);
     }
   }
+  const storyboards = generations('storyboard');
+  const timedJobs = storyboards.filter((r) => r.status === 'done' && r.durationMs != null);
+  const sceneMs = (timings = {}) => Object.entries(timings).filter(([k]) => k.startsWith('scene-')).reduce((s, [, v]) => s + v, 0);
   return {
     improve: metricOf(improves),
     creation: metricOf(plans),
@@ -151,7 +164,27 @@ export function averagesOf(records) {
     scenes: [...scenes]
       .map(([scene, { aiu, samples }]) => ({ scene: Number(scene), aiu: aiu / samples, samples }))
       .sort((a, b) => a.scene - b.scene),
+    storyboardRuns: { total: storyboards.length, done: storyboards.filter((r) => r.status === 'done').length },
+    daily: dailyOf(storyboards),
+    // Temps moyen par storyboard réussi : plan, puis somme des scènes.
+    breakdown: {
+      plan: mean(timedJobs.map((r) => r.timings?.plan ?? 0)),
+      scenes: mean(timedJobs.map((r) => sceneMs(r.timings))),
+    },
   };
+}
+
+// Générations par jour (UTC) ; les jours sans activité sont absents, le client complète la fenêtre.
+function dailyOf(records) {
+  const days = new Map();
+  for (const r of records) {
+    const day = r.endedAt.slice(0, 10);
+    const d = days.get(day) ?? { day, n: 0, done: 0 };
+    d.n++;
+    if (r.status === 'done') d.done++;
+    days.set(day, d);
+  }
+  return [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
 }
 
 const CSV_HEADER = ['date', 'login', 'type', 'statut', 'scenes', 'appels', 'jetons_entree', 'jetons_sortie', 'aiu'];
