@@ -38,8 +38,10 @@ test('les moyennes séparent amélioration, création (étape plan) et coût par
     buildRecord({ id: 'i', account: '1', login: 'a', kind: 'improve', status: 'done', events: [{ step: 'improve', totalNanoAiu: 500_000_000 }] }),
   ];
   const avg = averagesOf(records);
-  assert.deepEqual(avg.creation, { aiu: 3, samples: 2 });
-  assert.deepEqual(avg.improve, { aiu: 0.5, samples: 1 });
+  assert.equal(avg.creation.aiu, 3);
+  assert.equal(avg.creation.samples, 2);
+  assert.equal(avg.improve.aiu, 0.5);
+  assert.equal(avg.improve.samples, 1);
   // Scène 1 : (1 + 3) / 2 appels ; scène 2 : 3 / 1 appel.
   assert.deepEqual(avg.scenes, [
     { scene: 1, aiu: 2, samples: 2 },
@@ -49,8 +51,65 @@ test('les moyennes séparent amélioration, création (étape plan) et coût par
 
 test('une génération sans étape plan n’entre pas dans la moyenne de création', () => {
   const r = buildRecord({ id: 'x', account: '1', login: 'a', kind: 'storyboard', status: 'error', events: [{ step: 'scene-1', totalNanoAiu: 1_000_000_000 }] });
-  assert.deepEqual(averagesOf([r]).creation, { aiu: null, samples: 0 });
+  assert.equal(averagesOf([r]).creation.aiu, null);
+  assert.equal(averagesOf([r]).creation.samples, 0);
   assert.deepEqual(averagesOf([]).scenes, []);
+});
+
+test('les durées moyennes ignorent les générations non chronométrées, avec min, max et séries', () => {
+  const at = (day) => new Date(Date.UTC(2026, 0, day)).toISOString();
+  const job = (id, day, status, durationMs, timings) => ({
+    ...buildRecord({
+      id,
+      account: '1',
+      login: 'a',
+      kind: 'storyboard',
+      status,
+      events: [
+        { step: 'plan', totalNanoAiu: 1_000_000_000 },
+        { step: 'scene-1', totalNanoAiu: 3_000_000_000 },
+      ],
+      durationMs,
+      timings,
+    }),
+    endedAt: at(day),
+  });
+  const records = [
+    job('a', 1, 'done', 60_000, { plan: 10_000, 'scene-1': 4_000 }),
+    job('b', 2, 'done', 120_000, { plan: 20_000 }),
+    job('c', 3, 'error', null, {}),
+  ];
+  const avg = averagesOf(records);
+  assert.equal(avg.creation.samples, 3);
+  assert.equal(avg.creation.timed, 2);
+  assert.equal(avg.creation.ms, 15_000);
+  assert.deepEqual(avg.creation.series.map((p) => p.ms), [10_000, 20_000, null]);
+  // Création du storyboard : seulement les jobs terminés (a et b), coût total 4 AIU.
+  assert.equal(avg.storyboard.samples, 2);
+  assert.equal(avg.storyboard.ms, 90_000);
+  assert.equal(avg.storyboard.min, 4);
+  assert.equal(avg.storyboard.max, 4);
+  // Maquette : une scène par job (y compris le job en erreur, son coût est dépensé), 3 AIU chacune ; une seule est chronométrée.
+  assert.equal(avg.maquette.samples, 3);
+  assert.equal(avg.maquette.aiu, 3);
+  assert.equal(avg.maquette.ms, 4_000);
+  assert.equal(avg.maquette.timed, 1);
+  assert.deepEqual(avg.improve, { aiu: null, ms: null, samples: 0, timed: 0, min: null, max: null, series: [] });
+});
+
+test('la série garde les 30 générations les plus récentes et les durées invalides deviennent absentes', () => {
+  const records = Array.from({ length: 31 }, (_, i) => ({
+    ...buildRecord({ id: `i${i}`, account: '1', login: 'a', kind: 'improve', status: 'done', events: [{ step: 'improve', totalNanoAiu: 1_000_000_000 }], durationMs: 1_000 }),
+    endedAt: new Date(Date.UTC(2026, 0, 1 + i)).toISOString(),
+  }));
+  const improve = averagesOf(records).improve;
+  assert.equal(improve.samples, 31);
+  assert.equal(improve.series.length, 30);
+  assert.equal(improve.series[0].endedAt, new Date(Date.UTC(2026, 0, 2)).toISOString());
+
+  const sanitized = buildRecord({ id: 'd', account: '1', login: 'a', kind: 'improve', status: 'done', events: [], durationMs: -5, timings: { plan: 'x', 'scene-1': 12.4 } });
+  assert.equal(sanitized.durationMs, null);
+  assert.deepEqual(sanitized.timings, { 'scene-1': 12 });
 });
 
 test('le CSV échappe les champs contenant « ; » ou des guillemets', () => {

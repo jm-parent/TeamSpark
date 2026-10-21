@@ -109,6 +109,8 @@ export function createApp({
   const workers = new Map();
   // Appels IA d'un job en cours, archivés à la fin du job.
   const usageEvents = new Map();
+  // Durées des appels IA réussis d'un job en cours, par étape, archivées à la fin du job.
+  const timingEvents = new Map();
   const isAdmin = (login) => admins.has(String(login ?? '').toLowerCase());
 
   const cancel = (jobId) => {
@@ -131,6 +133,13 @@ export function createApp({
   const addUsage = (jobId, event) => {
     usageEvents.set(jobId, [...(usageEvents.get(jobId) ?? []), event]);
     console.log(`[storyboard] ${event.step} · ${event.model ?? '?'} · ${event.inputTokens ?? '?'} entrée · ${event.outputTokens ?? '?'} sortie · ${event.totalNanoAiu ?? '?'} nano-AIU`);
+  };
+
+  // Durée cumulée par étape : une étape rejouée (nouvel essai du plan) additionne ses appels réussis.
+  const addTiming = (jobId, { step, durationMs }) => {
+    const timings = timingEvents.get(jobId) ?? {};
+    timings[step] = (timings[step] ?? 0) + durationMs;
+    timingEvents.set(jobId, timings);
   };
 
   const archive = async (record) => {
@@ -157,6 +166,7 @@ export function createApp({
     improving.add(account);
     const events = [];
     let status = 'error';
+    const started = Date.now();
     try {
       const reply = await improveScript({
         token,
@@ -175,7 +185,9 @@ export function createApp({
       return c.json({ error: 'Amélioration impossible.' }, 502);
     } finally {
       improving.delete(account);
-      await archive(buildRecord({ id: randomUUID(), account, login, kind: 'improve', status, events }));
+      // Durée seulement pour un résultat utilisable, comme les autres temps.
+      const durationMs = status === 'done' ? Date.now() - started : null;
+      await archive(buildRecord({ id: randomUUID(), account, login, kind: 'improve', status, events, durationMs }));
     }
   });
 
@@ -195,6 +207,7 @@ export function createApp({
     }
     try {
       writeFileSync(join(job.dir, 'request.json'), JSON.stringify({ script }));
+      const startedAt = Date.now();
       // Si le lancement échoue, le job est terminé en erreur pour ne pas bloquer le compte.
       const worker = startWorker({
         mode: 'storyboard',
@@ -202,14 +215,22 @@ export function createApp({
         jobDir: job.dir,
         token,
         timeoutMs: WORKER_TIMEOUT_MS,
-        onEvent: (e) => (e?.type === 'usage' ? addUsage(job.id, e) : record(job.id, e)),
+        onEvent: (e) => {
+          if (e?.type === 'usage') addUsage(job.id, e);
+          else if (e?.type === 'timing') addTiming(job.id, e);
+          else record(job.id, e);
+        },
         onEnd: () => {
           workers.delete(job.id);
           // Appelé après la fin du job : le statut et les scènes sont déjà à jour.
           const events = usageEvents.get(job.id) ?? [];
           usageEvents.delete(job.id);
+          const timings = timingEvents.get(job.id) ?? {};
+          timingEvents.delete(job.id);
+          const status = getJob(job.id).status;
           const scenes = readStoryboard(job.id)?.scenes?.length ?? 0;
-          archive(buildRecord({ id: job.id, account, login, kind: 'storyboard', status: getJob(job.id).status, scenes, events }));
+          const durationMs = status === 'done' ? Date.now() - startedAt : null;
+          archive(buildRecord({ id: job.id, account, login, kind: 'storyboard', status, scenes, events, durationMs, timings }));
         },
       });
       if (worker?.child) workers.set(job.id, worker.child);

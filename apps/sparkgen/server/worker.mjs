@@ -134,7 +134,8 @@ function defaultEmit(ev) {
 // Client Copilot SDK, démarré au premier appel seulement.
 // Aucun outil n'est autorisé : le modèle doit seulement répondre par du texte (JSON, HTML ou script).
 // `onUsage` reçoit un événement par appel facturé, étiqueté par l'étape passée à `ask(prompt, étape)`.
-export function createSdkAsk({ token, jobDir, timeoutMs = Number(process.env.SPARKGEN_TIMEOUT_MS) || 5 * 60_000, onUsage = () => {} }) {
+// `onTiming` reçoit la durée d'un appel réussi (un appel en échec n'a pas de durée retenue).
+export function createSdkAsk({ token, jobDir, timeoutMs = Number(process.env.SPARKGEN_TIMEOUT_MS) || 5 * 60_000, onUsage = () => {}, onTiming = () => {} }) {
   let client;
   let session;
   let step = 'ask';
@@ -167,7 +168,9 @@ export function createSdkAsk({ token, jobDir, timeoutMs = Number(process.env.SPA
     ask: async (prompt, label = 'ask') => {
       step = label;
       if (!session) await start();
+      const started = Date.now();
       const response = await session.sendAndWait({ prompt }, timeoutMs);
+      onTiming({ step: label, durationMs: Date.now() - started });
       return response?.data?.content ?? '';
     },
     stop: async () => {
@@ -181,7 +184,12 @@ async function main() {
   const token = (await new Promise((res) => createInterface({ input: process.stdin }).once('line', res))).trim();
   const jobDir = resolve(process.env.SPARKGEN_JOB_DIR ?? '');
   const mode = process.env.SPARKGEN_MODE;
-  const sdk = createSdkAsk({ token, jobDir, onUsage: (usage) => defaultEmit({ type: 'usage', ...usage }) });
+  const sdk = createSdkAsk({
+    token,
+    jobDir,
+    onUsage: (usage) => defaultEmit({ type: 'usage', ...usage }),
+    onTiming: (timing) => defaultEmit({ type: 'timing', ...timing }),
+  });
 
   // Le runner nous termine au timeout : on arrête proprement le CLI Copilot avant de partir.
   process.on('SIGTERM', () => sdk.stop().finally(() => process.exit(143)));

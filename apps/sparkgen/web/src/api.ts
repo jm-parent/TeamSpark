@@ -100,12 +100,28 @@ export type Usage = { records: UsageRecord[]; totals: Totals; admin: boolean };
 
 export type AdminStats = { totals: Totals; byLogin: (Totals & { login: string })[]; averages: AdminAverages };
 
-// Miroir de averagesOf (server/usage.mjs) : aiu est null tant qu'aucune génération ne contient l'étape.
-export type Average = { aiu: number | null; samples: number };
+// Miroir de metricOf (server/usage.mjs). aiu/ms sont null sans échantillon ; ms seulement pour les unités chronométrées.
+export type SeriesPoint = { endedAt: string; aiu: number; ms: number | null };
+
+export type Average = {
+  aiu: number | null;
+  ms: number | null;
+  samples: number;
+  timed: number;
+  min: number | null;
+  max: number | null;
+  series: SeriesPoint[];
+};
 
 export type SceneAverage = { scene: number; aiu: number; samples: number };
 
-export type AdminAverages = { improve: Average; creation: Average; scenes: SceneAverage[] };
+export type AdminAverages = {
+  improve: Average;
+  creation: Average;
+  storyboard: Average;
+  maquette: Average;
+  scenes: SceneAverage[];
+};
 
 export const getUsage = () => request<Usage>('/usage', {}, 'Lecture de la consommation impossible.');
 

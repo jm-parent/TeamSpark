@@ -128,10 +128,11 @@ test('améliorer : script vide → 400, échec du modèle → 502, une seule req
   assert.equal((await first).status, 200);
 });
 
-// Worker factice : signale ses appels IA, termine le job puis appelle onEnd, comme le runner.
-const usageWorker = (calls) => ({ jobId, jobDir, onEvent, onEnd }) => {
+// Worker factice : signale ses appels IA et leurs durées, termine le job puis appelle onEnd, comme le runner.
+const usageWorker = (calls, timings = []) => ({ jobId, jobDir, onEvent, onEnd }) => {
   writeFileSync(join(jobDir, 'storyboard.json'), JSON.stringify(storyboard()));
   for (const call of calls) onEvent({ type: 'usage', ...call });
+  for (const timing of timings) onEvent({ type: 'timing', ...timing });
   endJob(jobId, 'done');
   onEnd(true);
 };
@@ -182,16 +183,32 @@ test('une amélioration est archivée, même en échec ; statistiques et CSV ré
 
   const admin = makeApp({ usageStore: statsStore }, 1);
   assert.equal((await admin.request('/api/sparkgen/usage').then((r) => r.json())).admin, true);
-  const stats = await (await admin.request('/api/sparkgen/admin/stats')).json();
+  // Une génération chronométrée (plan 1,5 s, scène 1 : 0,8 s) rejoint les archives avant de lire les moyennes.
+  const timed = makeApp({ usageStore: statsStore, startWorker: usageWorker([
+    { step: 'plan', model: 'm', inputTokens: 1, outputTokens: 1, totalNanoAiu: 2_000_000_000 },
+    { step: 'scene-1', model: 'm', inputTokens: 1, outputTokens: 1, totalNanoAiu: 4_000_000_000 },
+  ], [{ step: 'plan', durationMs: 1500 }, { step: 'scene-1', durationMs: 800 }]) }, 16);
+  assert.equal((await post(timed, '/storyboards', { script: 'a' })).status, 202);
+  const stats = await waitFor(async () => {
+    const body = await (await admin.request('/api/sparkgen/admin/stats')).json();
+    return body.averages.storyboard.samples === 1 ? body : null;
+  });
   const byLogin = Object.fromEntries(stats.byLogin.map((r) => [r.login, r]));
   assert.equal(byLogin.user14.calls, 1);
   assert.equal(byLogin.user14.aiu, 1);
   assert.equal(byLogin.user15.generations, 1);
   assert.equal(byLogin.user15.calls, 0);
-  // Deux améliorations archivées (une en échec à 0 AIU) : moyenne 0,5 AIU.
-  assert.deepEqual(stats.averages.improve, { aiu: 0.5, samples: 2 });
-  assert.deepEqual(stats.averages.creation, { aiu: null, samples: 0 });
-  assert.deepEqual(stats.averages.scenes, []);
+  // Deux améliorations archivées (une en échec à 0 AIU) : moyenne 0,5 AIU ; seule la réussie a une durée.
+  assert.equal(stats.averages.improve.aiu, 0.5);
+  assert.equal(stats.averages.improve.samples, 2);
+  assert.equal(stats.averages.improve.timed, 1);
+  assert.equal(stats.averages.creation.aiu, 2);
+  assert.equal(stats.averages.creation.ms, 1500);
+  assert.equal(stats.averages.storyboard.aiu, 6);
+  assert.equal(stats.averages.storyboard.timed, 1);
+  assert.equal(stats.averages.maquette.aiu, 4);
+  assert.equal(stats.averages.maquette.ms, 800);
+  assert.deepEqual(stats.averages.scenes, [{ scene: 1, aiu: 4, samples: 1 }]);
 
   assert.equal((await makeApp({}, 14).request('/api/sparkgen/admin/stats')).status, 403);
 

@@ -57,8 +57,11 @@ export function summarizeUsage(events) {
   };
 }
 
-export function buildRecord({ id, account, login, kind, status, scenes = 0, events, endedAt = new Date().toISOString() }) {
-  return { v: 1, id, account, login, kind, status, endedAt, scenes, usage: summarizeUsage(events) };
+// Durées en millisecondes. `timings` : durée cumulée par étape (« plan », « scene-3 »), sans étape en échec.
+const durationOf = (v) => (Number.isFinite(v) && v >= 0 ? Math.round(v) : null);
+export function buildRecord({ id, account, login, kind, status, scenes = 0, events, durationMs = null, timings = {}, endedAt = new Date().toISOString() }) {
+  const steps = Object.fromEntries(Object.entries(timings).map(([k, v]) => [k, durationOf(v)]).filter(([, v]) => v !== null));
+  return { v: 1, id, account, login, kind, status, endedAt, scenes, durationMs: durationOf(durationMs), timings: steps, usage: summarizeUsage(events) };
 }
 
 export function totalsOf(records) {
@@ -83,13 +86,54 @@ export function byLogin(records) {
   return [...groups].map(([login, rs]) => ({ login, ...totalsOf(rs) })).sort((a, b) => b.aiu - a.aiu);
 }
 
-// Moyennes de la page admin. Une génération sans l'étape concernée ne compte pas dans sa moyenne.
+// Moyennes de la page admin. Chaque carte agrège des unités mesurées : une génération (amélioration, script, storyboard) ou une scène (maquette).
+// Une unité sans l'étape concernée garde son coût mais ne compte pas dans la moyenne de temps. `series` : une valeur par génération, les plus récentes.
+const SERIES_POINTS = 30;
+const mean = (values) => (values.length ? values.reduce((s, v) => s + v, 0) / values.length : null);
+
+function metricOf(units) {
+  const aiu = units.map((u) => u.aiu);
+  const timed = units.filter((u) => u.ms !== null).map((u) => u.ms);
+  const byGeneration = new Map();
+  for (const u of units) byGeneration.set(u.id, [...(byGeneration.get(u.id) ?? []), u]);
+  const series = [...byGeneration.values()]
+    .map((us) => ({
+      endedAt: us[0].endedAt,
+      aiu: mean(us.map((u) => u.aiu)),
+      ms: mean(us.filter((u) => u.ms !== null).map((u) => u.ms)),
+    }))
+    .sort((a, b) => a.endedAt.localeCompare(b.endedAt))
+    .slice(-SERIES_POINTS);
+  return {
+    aiu: mean(aiu),
+    ms: mean(timed),
+    samples: units.length,
+    timed: timed.length,
+    min: aiu.length ? Math.min(...aiu) : null,
+    max: aiu.length ? Math.max(...aiu) : null,
+    series,
+  };
+}
+
 // scenes : coût moyen par numéro de scène (une barre par scène), pondéré par le nombre d'appels.
 export function averagesOf(records) {
-  const sumOf = (rs, pick) => rs.reduce((s, r) => s + pick(r), 0);
-  const mean = (sum, n) => (n ? sum / n : null);
-  const improves = records.filter((r) => r.kind === 'improve');
-  const plans = records.filter((r) => r.kind === 'storyboard' && r.usage.byStep.plan);
+  const generations = (kind) => records.filter((r) => r.kind === kind);
+  const improves = generations('improve').map((r) => ({ id: r.id, endedAt: r.endedAt, aiu: r.usage.aiu, ms: r.durationMs ?? null }));
+  const plans = generations('storyboard')
+    .filter((r) => r.usage.byStep.plan)
+    .map((r) => ({ id: r.id, endedAt: r.endedAt, aiu: r.usage.byStep.plan.aiu, ms: r.timings?.plan ?? null }));
+  const jobs = generations('storyboard')
+    .filter((r) => r.status === 'done')
+    .map((r) => ({ id: r.id, endedAt: r.endedAt, aiu: r.usage.aiu, ms: r.durationMs ?? null }));
+  const maquettes = generations('storyboard').flatMap((r) =>
+    Object.entries(r.usage.byScene ?? {}).map(([scene, s]) => ({
+      id: r.id,
+      endedAt: r.endedAt,
+      aiu: s.aiu / s.calls,
+      ms: r.timings?.[`scene-${scene}`] ?? null,
+    })),
+  );
+
   const scenes = new Map();
   for (const r of records) {
     for (const [n, s] of Object.entries(r.usage.byScene ?? {})) {
@@ -100,8 +144,10 @@ export function averagesOf(records) {
     }
   }
   return {
-    improve: { aiu: mean(sumOf(improves, (r) => r.usage.aiu), improves.length), samples: improves.length },
-    creation: { aiu: mean(sumOf(plans, (r) => r.usage.byStep.plan.aiu), plans.length), samples: plans.length },
+    improve: metricOf(improves),
+    creation: metricOf(plans),
+    storyboard: metricOf(jobs),
+    maquette: metricOf(maquettes),
     scenes: [...scenes]
       .map(([scene, { aiu, samples }]) => ({ scene: Number(scene), aiu: aiu / samples, samples }))
       .sort((a, b) => a.scene - b.scene),

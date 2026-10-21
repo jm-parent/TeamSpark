@@ -5,16 +5,68 @@ type Props = { onBack: () => void };
 
 const aiu = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 
-// Moyenne d'AIU par génération ; « – » tant qu'aucun échantillon n'existe sur les 30 jours.
-function Kpi({ label, average }: { label: string; average: Average }) {
+// « 42 s » ou « 1 min 12 s » ; « – » sans mesure.
+function formatDuration(ms: number | null): string {
+  if (ms === null) return '–';
+  const total = Math.round(ms / 1000);
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return minutes === 0 ? `${seconds} s` : `${minutes} min ${seconds} s`;
+}
+
+// Courbe des dernières générations ; les valeurs absentes (null) sont sautées.
+function Sparkline({ values, label }: { values: (number | null)[]; label: string }) {
+  const points = values.flatMap((v, i) => (v === null ? [] : [{ i, v }]));
+  if (points.length < 2) return <div className="sparkline-empty" aria-hidden="true" />;
+
+  const width = 160;
+  const height = 48;
+  const min = Math.min(...points.map((p) => p.v));
+  const max = Math.max(...points.map((p) => p.v));
+  const span = max - min || 1;
+  const x = (i: number) => (i / Math.max(values.length - 1, 1)) * width;
+  const y = (v: number) => height - 4 - ((v - min) / span) * (height - 8);
+  const line = points.map((p) => `${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
+  const last = points[points.length - 1];
+
   return (
-    <div className="kpi">
-      <span className="muted small">{label}</span>
-      <strong>{average.aiu === null ? '–' : `${aiu(average.aiu)} AIU`}</strong>
-      <span className="muted small">
-        {average.samples} génération(s) sur 30 jours
-      </span>
-    </div>
+    <svg className="sparkline" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label={label}>
+      <polyline points={line} fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={x(last.i)} cy={y(last.v)} r={3} className="sparkline-dot" />
+    </svg>
+  );
+}
+
+// Carte d'un type de génération : coût moyen et temps moyen, chacun avec sa courbe.
+function MetricCard({ title, unit, average }: { title: string; unit: string; average: Average }) {
+  const hasSamples = average.samples > 0;
+  return (
+    <article className="metric-card">
+      <h3>{title}</h3>
+      <div className="metric-row">
+        <div>
+          <span className="muted small">Coût moyen</span>
+          <strong>{average.aiu === null ? '–' : `${aiu(average.aiu)} AIU`}</strong>
+        </div>
+        <Sparkline values={average.series.map((p) => p.aiu)} label={`Coût de ${title.toLowerCase()} par ${unit}`} />
+      </div>
+      <div className="metric-row">
+        <div>
+          <span className="muted small">Temps moyen</span>
+          <strong>{formatDuration(average.ms)}</strong>
+        </div>
+        <Sparkline values={average.series.map((p) => p.ms)} label={`Temps de ${title.toLowerCase()} par ${unit}`} />
+      </div>
+      <p className="muted small metric-footer">
+        {average.samples} {unit}
+        {hasSamples && ` · ${average.timed} chronométré(s)`}
+        {hasSamples && average.min !== null && average.max !== null && (
+          <>
+            {' '}· min {aiu(average.min)} · max {aiu(average.max)} AIU
+          </>
+        )}
+      </p>
+    </article>
   );
 }
 
@@ -82,8 +134,9 @@ export function AdminStatsScreen({ onBack }: Props) {
         </button>
       </div>
       <p className="muted small">
-        Moyennes sur tous les comptes, sur les 30 derniers jours, en AIU. « Création de script » désigne l’étape plan du
-        storyboard.
+        Moyennes sur tous les comptes, sur les 30 derniers jours. Coût en AIU. « Génération de script » désigne l’étape
+        plan ; le storyboard compte les jobs terminés (plan et maquettes) ; la maquette est mesurée par scène. Les durées
+        ne sont mesurées que pour les nouvelles générations : les anciennes affichent « – ».
       </p>
 
       {error && <p className="alert" role="alert">{error}</p>}
@@ -91,12 +144,14 @@ export function AdminStatsScreen({ onBack }: Props) {
 
       {averages && (
         <>
-          <div className="kpis">
-            <Kpi label="Amélioration de script (moyenne)" average={averages.improve} />
-            <Kpi label="Création de script (moyenne)" average={averages.creation} />
+          <div className="metric-grid">
+            <MetricCard title="Génération de script" unit="génération(s)" average={averages.creation} />
+            <MetricCard title="Amélioration de script" unit="génération(s)" average={averages.improve} />
+            <MetricCard title="Création du storyboard" unit="génération(s)" average={averages.storyboard} />
+            <MetricCard title="Création de maquette" unit="scène(s)" average={averages.maquette} />
           </div>
 
-          <h3>Coût moyen par création de maquette</h3>
+          <h3>Coût moyen par numéro de scène</h3>
           <p className="muted small">Une barre par numéro de scène, avec le nombre de prévisualisations mesurées.</p>
           <SceneChart scenes={averages.scenes} />
         </>
