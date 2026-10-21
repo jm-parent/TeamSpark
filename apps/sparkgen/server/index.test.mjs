@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './index.mjs';
 import { createUsageStore } from './usage.mjs';
+import { createSessions } from './sessions.mjs';
 import { endJob } from './jobs.mjs';
 import { storyboard } from './storyboard.fixture.mjs';
 import { COOKIE, seal } from '@sparks/auth';
@@ -15,10 +16,12 @@ const here = dirname(fileURLToPath(import.meta.url));
 const jobsDir = mkdtempSync(join(here, '.index-test-'));
 const usageDir = mkdtempSync(join(here, '.index-test-usage-'));
 const statsDir = mkdtempSync(join(here, '.index-test-stats-'));
+const historyDir = mkdtempSync(join(here, '.index-test-history-'));
 after(() => {
   rmSync(jobsDir, { recursive: true, force: true });
   rmSync(usageDir, { recursive: true, force: true });
   rmSync(statsDir, { recursive: true, force: true });
+  rmSync(historyDir, { recursive: true, force: true });
 });
 
 const sessionCookie = (id) => `${COOKIE}=${seal({ token: `token-${id}`, id, login: `user${id}`, exp: Date.now() + 60_000 })}`;
@@ -34,7 +37,14 @@ const fakeWorker = ({ jobId, jobDir }) => {
 };
 const makeApp = (overrides = {}, id = 1) =>
   withSession(
-    createApp({ jobsDir, startWorker: fakeWorker, usageStore: createUsageStore({ dir: usageDir }), admins: new Set(['user1']), ...overrides }),
+    createApp({
+      jobsDir,
+      startWorker: fakeWorker,
+      usageStore: createUsageStore({ dir: usageDir }),
+      historyStore: createSessions({ dir: historyDir }),
+      admins: new Set(['user1']),
+      ...overrides,
+    }),
     id,
   );
 

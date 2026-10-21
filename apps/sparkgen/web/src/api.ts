@@ -72,8 +72,63 @@ const postScript = (script: string): RequestInit => ({
 export const improveScript = (script: string) =>
   request<{ script: string }>('/script/improve', postScript(script), 'Amélioration impossible.');
 
-export const createStoryboard = (script: string) =>
-  request<{ id: string }>('/storyboards', postScript(script), 'Création du storyboard impossible.');
+// Le sessionId retire le brouillon de la session d'écriture : il est remplacé par le job dans l'historique.
+export const createStoryboard = (script: string, sessionId: string) =>
+  request<{ id: string }>(
+    '/storyboards',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ script, sessionId }),
+    },
+    'Création du storyboard impossible.',
+  );
+
+// Script vide côté serveur : le brouillon est supprimé.
+export const saveDraft = (sessionId: string, script: string) =>
+  request<{ ok: boolean }>(
+    `/drafts/${encodeURIComponent(sessionId)}`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ script }),
+    },
+    'Brouillon non enregistré.',
+  );
+
+// kind : brouillon en cours de rédaction, job en cours (rejoignable), ou archive d'une génération terminée.
+export type HistoryItem = {
+  kind: 'draft' | 'job' | 'archive';
+  id: string;
+  title: string;
+  script?: string;
+  status?: Job['status'];
+  at?: string;
+};
+
+export const getHistory = () => request<{ items: HistoryItem[] }>('/history', {}, 'Historique indisponible.');
+
+export const renameHistory = (id: string, title: string) =>
+  request<{ ok: boolean }>(
+    `/history/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title }),
+    },
+    'Renommage impossible.',
+  );
+
+export const deleteHistory = (id: string) =>
+  request<{ ok: boolean }>(`/history/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'Suppression impossible.');
+
+// Remet une archive en mémoire (même id) pour l'afficher comme une génération en cours.
+export const openHistory = (id: string) =>
+  request<{ id: string; status: Job['status'] }>(
+    `/history/${encodeURIComponent(id)}/open`,
+    { method: 'POST' },
+    'Ouverture impossible.',
+  );
 
 export const getJob = (id: string) => request<Job>(`/jobs/${id}`, {}, 'Lecture du job impossible.');
 
@@ -118,23 +173,6 @@ export const refineScene = (jobId: string, sceneId: string, description: string)
 // Miroir de server/usage.mjs : totalsOf, byLogin et summaryOf (server/index.mjs).
 export type Totals = { generations: number; calls: number; inputTokens: number; outputTokens: number; aiu: number };
 
-export type StepUsage = { calls: number; inputTokens: number; outputTokens: number; aiu: number };
-
-export type UsageRecord = {
-  id: string;
-  kind: 'improve' | 'storyboard' | 'maquette';
-  status: 'done' | 'error' | 'cancelled';
-  endedAt: string;
-  scenes: number;
-  calls: number;
-  inputTokens: number;
-  outputTokens: number;
-  aiu: number;
-  byStep: Record<string, StepUsage>;
-};
-
-export type Usage = { records: UsageRecord[]; totals: Totals; admin: boolean };
-
 export type AdminStats = { totals: Totals; byLogin: (Totals & { login: string })[]; averages: AdminAverages };
 
 // Miroir de metricOf (server/usage.mjs). aiu/ms sont null sans échantillon ; ms seulement pour les unités chronométrées.
@@ -169,8 +207,6 @@ export type AdminAverages = {
   daily: DayCount[];
   breakdown: { plan: number | null; scenes: number | null };
 };
-
-export const getUsage = () => request<Usage>('/usage', {}, 'Lecture de la consommation impossible.');
 
 export const getAdminStats = () =>
   request<AdminStats>('/admin/stats', {}, 'Statistiques indisponibles.');

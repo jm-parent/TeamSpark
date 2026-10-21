@@ -1,10 +1,11 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 const ACTIVE = ['queued', 'running'];
 const END_STATUSES = ['done', 'error'];
 const FILE = 'storyboard.json';
+const REQUEST = 'request.json';
 const ID_FORMAT = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 const jobs = new Map();
@@ -69,4 +70,27 @@ export function getJob(jobId) {
 export function readStoryboard(jobId) {
   const path = join(requireJob(jobId).dir, FILE);
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
+}
+
+export function readRequest(jobId) {
+  const path = join(requireJob(jobId).dir, REQUEST);
+  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
+}
+
+export function isActiveJob(jobId) {
+  const job = jobs.get(jobId);
+  return job !== undefined && ACTIVE.includes(job.status);
+}
+
+// Remet en mémoire un job archivé (après redémarrage ou ouverture depuis l'historique) : ses fichiers sont réécrits dans un dossier de job.
+// Sans effet si le job est déjà en mémoire.
+export function restoreJob({ id, account, status, dir, script, storyboard }) {
+  if (jobs.has(id)) return getJob(id);
+  if (!ID_FORMAT.test(id)) throw new Error('Identifiant de job invalide.');
+  const jobDir = join(resolve(dir), id);
+  mkdirSync(jobDir, { recursive: true });
+  writeFileSync(join(jobDir, REQUEST), JSON.stringify({ script }));
+  if (storyboard) writeFileSync(join(jobDir, FILE), JSON.stringify(storyboard));
+  jobs.set(id, { id, account, status, dir: jobDir });
+  return getJob(id);
 }

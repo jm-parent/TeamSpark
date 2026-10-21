@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react';
 import AccountMenu, { type Account } from '@sparks/ui/AccountMenu';
 import AppHeader from '@sparks/ui/AppHeader';
+import { getJob, type HistoryItem, openHistory } from './api.ts';
 import { ScriptScreen } from './ScriptScreen.tsx';
 import { StoryboardScreen } from './StoryboardScreen.tsx';
-import { UsageScreen } from './UsageScreen.tsx';
+import { HistoryScreen } from './HistoryScreen.tsx';
 import { AdminStatsScreen } from './AdminStatsScreen.tsx';
+
+type View = 'script' | 'history' | 'stats';
+
+const newSessionId = (): string => crypto.randomUUID();
 
 // Identité et rôle viennent du gateway Sparks ; sans session, on passe par la connexion unique.
 function useMe() {
@@ -22,14 +27,37 @@ function useMe() {
 }
 
 export function App() {
-  // Le script vit ici : « Modifier le script » depuis le storyboard le retrouve tel quel.
+  // Le script et la session vivent ici : « Modifier le script » retrouve le texte, et l'historique peut le reprendre.
   const [script, setScript] = useState('');
+  const [sessionId, setSessionId] = useState(newSessionId);
   const [jobId, setJobId] = useState<string | null>(null);
-  const [showUsage, setShowUsage] = useState(false);
-  const [showAdminStats, setShowAdminStats] = useState(false);
+  const [view, setView] = useState<View>('script');
   const me = useMe();
 
   const logout = () => fetch('/auth/logout', { method: 'POST' }).then(() => window.location.assign('/'));
+
+  const show = (next: View) => {
+    setJobId(null);
+    setView(next);
+  };
+
+  // Brouillon : reprise du script et de sa session. Génération en cours : on la rejoint.
+  // Archive : remise en mémoire du job, avec une nouvelle session pour que les modifications forment un brouillon à part.
+  const openItem = async (item: HistoryItem) => {
+    if (item.kind === 'draft') {
+      setScript(item.script ?? '');
+      setSessionId(item.id);
+    } else {
+      if (item.kind === 'archive') {
+        await openHistory(item.id);
+        const job = await getJob(item.id).catch(() => null);
+        if (job?.storyboard) setScript(job.storyboard.script);
+        setSessionId(newSessionId());
+      }
+      setJobId(item.id);
+    }
+    setView('script');
+  };
 
   return (
     <>
@@ -41,22 +69,30 @@ export function App() {
             <AccountMenu
               account={me}
               onLogout={logout}
-              items={
-                me.admin
-                  ? (close) => (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          close();
-                          setJobId(null);
-                          setShowAdminStats(true);
-                        }}
-                      >
-                        Statistiques de consommation
-                      </button>
-                    )
-                  : undefined
-              }
+              items={(close) => (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      close();
+                      show('history');
+                    }}
+                  >
+                    Historique
+                  </button>
+                  {me.admin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        close();
+                        show('stats');
+                      }}
+                    >
+                      Statistiques de consommation
+                    </button>
+                  )}
+                </>
+              )}
             />
           )
         }
@@ -64,12 +100,20 @@ export function App() {
       <main className={jobId ? 'app wide' : 'app'}>
         {jobId ? (
           <StoryboardScreen key={jobId} jobId={jobId} onBack={() => setJobId(null)} />
-        ) : showAdminStats ? (
-          <AdminStatsScreen onBack={() => setShowAdminStats(false)} />
-        ) : showUsage ? (
-          <UsageScreen onBack={() => setShowUsage(false)} />
+        ) : view === 'history' ? (
+          <HistoryScreen onBack={() => setView('script')} onOpen={openItem} />
+        ) : view === 'stats' ? (
+          <AdminStatsScreen onBack={() => setView('script')} />
         ) : (
-          <ScriptScreen script={script} onScript={setScript} onCreated={setJobId} onUsage={() => setShowUsage(true)} />
+          <ScriptScreen
+            script={script}
+            sessionId={sessionId}
+            onScript={setScript}
+            onCreated={(id) => {
+              setSessionId(newSessionId());
+              setJobId(id);
+            }}
+          />
         )}
       </main>
       <div className="version">v{__APP_VERSION__}</div>

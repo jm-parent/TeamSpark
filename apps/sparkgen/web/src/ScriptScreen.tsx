@@ -1,26 +1,37 @@
-import { useState } from 'react';
-import { createStoryboard, errorMessage, improveScript, SCRIPT_MAX } from './api.ts';
+import { useRef, useState } from 'react';
+import { createStoryboard, errorMessage, improveScript, SCRIPT_MAX, saveDraft } from './api.ts';
 import { TEMPLATES } from './templates.ts';
+
+// Délai entre la dernière frappe et l'enregistrement du brouillon.
+const DRAFT_DELAY_MS = 800;
 
 type Props = {
   script: string;
+  sessionId: string;
   onScript: (script: string) => void;
   onCreated: (jobId: string) => void;
-  onUsage: () => void;
 };
 
-export function ScriptScreen({ script, onScript, onCreated, onUsage }: Props) {
+export function ScriptScreen({ script, sessionId, onScript, onCreated }: Props) {
   const [previous, setPrevious] = useState<string | null>(null);
   const [improving, setImproving] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const draftTimer = useRef<number | undefined>(undefined);
 
   const busy = improving || creating;
   const empty = script.trim() === '';
 
+  // Un brouillon par session : seule la saisie le déclenche, jamais l'ouverture d'un script existant.
+  const autosave = (text: string) => {
+    window.clearTimeout(draftTimer.current);
+    draftTimer.current = window.setTimeout(() => saveDraft(sessionId, text).catch(() => {}), DRAFT_DELAY_MS);
+  };
+
   const edit = (next: string) => {
     onScript(next);
     setPrevious(null);
+    autosave(next);
   };
 
   const useTemplate = (text: string) => {
@@ -36,6 +47,7 @@ export function ScriptScreen({ script, onScript, onCreated, onUsage }: Props) {
       const { script: improved } = await improveScript(script);
       setPrevious(script);
       onScript(improved);
+      autosave(improved);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -44,14 +56,17 @@ export function ScriptScreen({ script, onScript, onCreated, onUsage }: Props) {
   };
 
   const next = async () => {
+    // Un brouillon en attente ferait réapparaître la session après la création.
+    window.clearTimeout(draftTimer.current);
     setCreating(true);
     setError(null);
     try {
-      const { id } = await createStoryboard(script);
+      const { id } = await createStoryboard(script, sessionId);
       onCreated(id);
     } catch (e) {
       setError(errorMessage(e));
       setCreating(false);
+      autosave(script);
     }
   };
 
@@ -100,9 +115,6 @@ export function ScriptScreen({ script, onScript, onCreated, onUsage }: Props) {
           </button>
         )}
         <span className="spacer" />
-        <button type="button" className="secondary" disabled={busy} onClick={onUsage}>
-          Mes générations
-        </button>
         <button type="button" disabled={busy || empty} onClick={next}>
           {creating ? 'Création…' : 'Suivant →'}
         </button>

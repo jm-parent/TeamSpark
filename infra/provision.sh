@@ -33,6 +33,7 @@ STUDIO="teamspark-studio$SUFFIX"
 GEN="teamspark-sparkgen$SUFFIX"
 # Consommation StoryBoard : un conteneur par environnement, pour ne pas mêler dev et production.
 USAGE_CONTAINER="sparkgen-usage$SUFFIX"
+HISTORY_CONTAINER="sparkgen-history$SUFFIX"
 DOMAIN=$(az containerapp env show -g "$RG" -n "$CAE" --query properties.defaultDomain -o tsv)
 SPARKS_URL="https://$SPARKS.$DOMAIN"
 exists() { az containerapp show -g "$RG" -n "$1" >/dev/null 2>&1; }
@@ -94,6 +95,7 @@ configure_gen() {
   az containerapp update -g "$RG" -n "$GEN" --set-env-vars \
     SPARKGEN_PORT=3002 NODE_ENV=production SESSION_SECRET=secretref:session-secret \
     "SPARKGEN_USAGE_URL=https://$STORAGE.blob.core.windows.net/$USAGE_CONTAINER" \
+    "SPARKGEN_HISTORY_URL=https://$STORAGE.blob.core.windows.net/$HISTORY_CONTAINER" \
     "STUDIO_ADMINS=$(prod_env STUDIO_ADMINS)" -o none
   az containerapp update -g "$RG" -n "$GEN" --remove-env-vars GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET PUBLIC_URL -o none 2>/dev/null || true
   az containerapp secret remove -g "$RG" -n "$GEN" --secret-names github-client-secret -o none 2>/dev/null || true
@@ -114,6 +116,7 @@ if [ "$ENVIRONMENT" = dev ] || [ "${CUTOVER:-0}" = 1 ]; then
   # Consommation StoryBoard (archive de jobs) : écriture par identité managée, pas de clé.
   grant "$GEN" "Storage Blob Data Contributor" "$(az storage account show -n "$STORAGE" --query id -o tsv)"
   az storage container create --account-name "$STORAGE" --name "$USAGE_CONTAINER" --auth-mode login -o none
+  az storage container create --account-name "$STORAGE" --name "$HISTORY_CONTAINER" --auth-mode login -o none
 else
   echo "Production : Studio et Gen inchangés (CUTOVER=1 pour les basculer derrière Sparks)."
 fi

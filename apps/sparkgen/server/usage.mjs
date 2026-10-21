@@ -265,10 +265,15 @@ function blobBackend(url) {
 
 const DAY_MS = 86_400_000;
 
-// Une archive par génération : usage/{compte}/{job}.json. Sans `url`, le disque sert (développement, tests).
+// Sans `url`, le disque sert (développement, tests).
+export function createBackend({ url, dir }) {
+  return url ? blobBackend(url) : fsBackend(dir);
+}
+
+// Une archive par génération : usage/{compte}/{job}.json.
 // Rétention : les archives plus vieilles que RETENTION_DAYS sont supprimées à la lecture, et un balayage complet tourne au plus une fois par jour à l'écriture.
 export function createUsageStore({ url, dir, now = () => Date.now() }) {
-  const backend = url ? blobBackend(url) : fsBackend(dir);
+  const backend = createBackend({ url, dir });
   let lastSweep = 0;
   const readAll = async (keys) => {
     const cutoff = new Date(now() - RETENTION_DAYS * DAY_MS).toISOString();

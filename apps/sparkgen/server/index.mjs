@@ -8,12 +8,13 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { requireSession } from '@sparks/auth';
-import { activeJobId, cancelJob, createJob, endJob, getJob, readStoryboard, reopenJob } from './jobs.mjs';
+import { activeJobId, cancelJob, createJob, endJob, getJob, isActiveJob, readRequest, readStoryboard, reopenJob, restoreJob } from './jobs.mjs';
 import { STORYBOARD_LIMITS, validateStoryboard } from './storyboard.mjs';
 import { buildImproveScriptPrompt, buildRefineScenePrompt } from './prompts.mjs';
 import { createSdkAsk, writeAtomic } from './worker.mjs';
 import { killTree, startWorker as defaultStartWorker } from './runner.mjs';
 import { averagesOf, buildRecord, byLogin, createUsageStore, toCsv, totalsOf } from './usage.mjs';
+import { SessionError, TITLE_MAX, createSessions, defaultTitle } from './sessions.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const WEB_DIST = fileURLToPath(new URL('../web/dist', import.meta.url));
@@ -42,6 +43,7 @@ function sanitizeEvent(event) {
 // Répond { error } avec le statut adapté au message : erreurs de job, conflits, sinon le statut par défaut.
 function fail(c, err, fallback = 500) {
   const message = err instanceof Error ? err.message : '';
+  if (err instanceof SessionError) return c.json({ error: message }, err.status);
   if (JOB_ERRORS[message]) return c.json({ error: message }, JOB_ERRORS[message]);
   if (CONFLICT.test(message)) return c.json({ error: message }, 409);
   if (fallback >= 500) return c.json({ error: 'Erreur interne.' }, 500);
@@ -57,7 +59,7 @@ async function readScript(c) {
   const script = typeof body.script === 'string' ? body.script.trim() : '';
   if (script === '') return { error: 'Écrivez un script.' };
   if (script.length > STORYBOARD_LIMITS.scriptMax) return { error: `Script limité à ${STORYBOARD_LIMITS.scriptMax} caractères.` };
-  return { script };
+  return { script, sessionId: body.sessionId };
 }
 
 const stripFence = (text) => {
@@ -102,6 +104,10 @@ export function createApp({
     dir: process.env.SPARKGEN_USAGE_DIR ?? join(here, '..', '.usage'),
   }),
   admins = parseAdmins(process.env.STUDIO_ADMINS),
+  historyStore = createSessions({
+    url: process.env.SPARKGEN_HISTORY_URL,
+    dir: process.env.SPARKGEN_HISTORY_DIR ?? join(here, '..', '.history'),
+  }),
 } = {}) {
   const app = new Hono();
   const api = new Hono();
@@ -207,6 +213,17 @@ export function createApp({
         const status = getJob(job.id).status;
         const durationMs = status === 'done' ? Date.now() - startedAt : null;
         archive(buildRecord({ id: randomUUID(), account, login, kind, status, scenes: scenes(), events, durationMs, timings }));
+        // Historique : le job terminé (même annulé) reste consultable, avec son script et sa maquette.
+        historyStore
+          .archive(account, {
+            id: job.id,
+            status,
+            script: readRequest(job.id)?.script ?? '',
+            storyboard: readStoryboard(job.id),
+            createdAt: new Date(startedAt).toISOString(),
+            endedAt: new Date().toISOString(),
+          })
+          .catch((err) => console.error('[storyboard] historique impossible :', err.message));
       },
     });
     if (worker?.child) workers.set(job.id, worker.child);
@@ -252,7 +269,7 @@ export function createApp({
   });
 
   api.post('/storyboards', async (c) => {
-    const { script, error } = await readScript(c);
+    const { script, sessionId, error } = await readScript(c);
     if (error) return c.json({ error }, 400);
 
     const { account, login, token } = c.get('user');
@@ -272,6 +289,14 @@ export function createApp({
     } catch (err) {
       endJob(job.id, 'error');
       return fail(c, err);
+    }
+    // Le script est désormais dans le job : son brouillon ne doit plus apparaître dans l'historique.
+    if (typeof sessionId === 'string') {
+      try {
+        await historyStore.removeDraft(account, sessionId);
+      } catch {
+        // Identifiant de session invalide : aucun brouillon à retirer.
+      }
     }
     return c.json({ id: job.id }, 202);
   });
@@ -405,6 +430,71 @@ export function createApp({
       return c.body('\uFEFF' + toCsv(records));
     }
     return c.json({ totals: totalsOf(records), byLogin: byLogin(records), averages: averagesOf(records) });
+  });
+
+  // Brouillon du script d'une session d'écriture, enregistré pendant la saisie. Script vide : brouillon supprimé.
+  api.put('/drafts/:id', async (c) => {
+    try {
+      const body = await readBody(c);
+      const script = typeof body.script === 'string' ? body.script : '';
+      if (script.length > STORYBOARD_LIMITS.scriptMax)
+        return c.json({ error: `Script limité à ${STORYBOARD_LIMITS.scriptMax} caractères.` }, 400);
+      await historyStore.saveDraft(c.get('user').account, c.req.param('id'), script);
+      return c.json({ ok: true });
+    } catch (err) {
+      return fail(c, err, 400);
+    }
+  });
+
+  // Historique du compte : le job en cours (s'il existe), puis archives et brouillons, les plus récents d'abord.
+  api.get('/history', async (c) => {
+    const { account } = c.get('user');
+    const running = activeJobId(account);
+    const live = running
+      ? [{ kind: 'job', id: running, title: defaultTitle(null, readRequest(running)?.script), status: getJob(running).status }]
+      : [];
+    return c.json({ items: [...live, ...(await historyStore.list(account))] });
+  });
+
+  api.patch('/history/:id', async (c) => {
+    try {
+      const body = await readBody(c);
+      const title = typeof body.title === 'string' ? body.title.trim() : '';
+      if (title === '' || title.length > TITLE_MAX) return c.json({ error: `Titre de 1 à ${TITLE_MAX} caractères.` }, 400);
+      if (!(await historyStore.rename(c.get('user').account, c.req.param('id'), title)))
+        return c.json({ error: 'Entrée introuvable.' }, 404);
+      return c.json({ ok: true });
+    } catch (err) {
+      return fail(c, err, 400);
+    }
+  });
+
+  api.delete('/history/:id', async (c) => {
+    try {
+      const id = c.req.param('id');
+      if (isActiveJob(id)) throw new SessionError('Génération en cours : annulez-la avant de la supprimer.', 409);
+      await historyStore.remove(c.get('user').account, id);
+      return c.json({ ok: true });
+    } catch (err) {
+      return fail(c, err, 400);
+    }
+  });
+
+  // Rouvre une génération archivée : remise en mémoire du job (même id), puis le front l'affiche comme une génération en cours.
+  api.post('/history/:id/open', async (c) => {
+    try {
+      const id = c.req.param('id');
+      const { account } = c.get('user');
+      if (!isActiveJob(id)) {
+        const entry = await historyStore.readArchive(account, id);
+        if (!entry) return c.json({ error: 'Entrée introuvable.' }, 404);
+        restoreJob({ id, account, status: entry.meta.status, dir: jobsDir, script: entry.meta.script, storyboard: entry.storyboard });
+      }
+      const job = ownJob(c);
+      return c.json({ id: job.id, status: job.status });
+    } catch (err) {
+      return fail(c, err, 400);
+    }
   });
 
   app.route('/api/sparkgen', api);
