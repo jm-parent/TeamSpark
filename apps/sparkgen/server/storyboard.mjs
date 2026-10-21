@@ -5,10 +5,17 @@ export const STORYBOARD_LIMITS = {
   scenesMax: 12,
   scriptMax: 8000,
   htmlMax: 30_000,
+  // Description modifiée à la main ou affinée : plus courte que le plan, pour rester lisible dans l'éditeur.
+  descriptionMax: 1000,
+  paletteMax: 2,
 };
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const nonEmpty = (v) => typeof v === 'string' && v.trim() !== '';
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+// Palette propre à une scène : 0 (couleurs du thème) à 2 couleurs #rrggbb.
+export const isPalette = (v) =>
+  Array.isArray(v) && v.length <= STORYBOARD_LIMITS.paletteMax && v.every((c) => typeof c === 'string' && HEX_COLOR.test(c));
 
 function validateTheme(theme, errors) {
   if (!isObject(theme)) return errors.push('theme doit être un objet.');
@@ -35,6 +42,8 @@ function validateScene(scene, i, ids, errors) {
   const { sceneMin, sceneMax, htmlMax } = STORYBOARD_LIMITS;
   if (!Number.isInteger(scene.duree) || scene.duree < sceneMin || scene.duree > sceneMax)
     errors.push(`${label} : la durée doit être un entier entre ${sceneMin} et ${sceneMax} secondes.`);
+  if (scene.palette !== undefined && !isPalette(scene.palette))
+    errors.push(`${label} : palette doit contenir au plus ${STORYBOARD_LIMITS.paletteMax} couleurs #rrggbb.`);
   if (scene.html !== undefined && (typeof scene.html !== 'string' || scene.html.length > htmlMax))
     errors.push(`${label} : html doit être une chaîne de ${htmlMax} caractères maximum.`);
 

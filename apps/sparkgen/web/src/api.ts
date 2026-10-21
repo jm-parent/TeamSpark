@@ -12,6 +12,8 @@ export type Scene = {
   duree: number;
   description: string;
   animation: string;
+  // Couleurs imposées à la scène (2 max). Absent : la scène suit le thème.
+  palette?: string[];
   // Absent tant que la maquette n'est pas générée (ou si sa génération a échoué).
   html?: string;
 };
@@ -78,6 +80,41 @@ export const getJob = (id: string) => request<Job>(`/jobs/${id}`, {}, 'Lecture d
 export const cancelJob = (id: string) =>
   request<{ status: Job['status'] }>(`/jobs/${id}/cancel`, { method: 'POST' }, 'Annulation impossible.');
 
+export type SceneChanges = { description?: string; duree?: number; palette?: string[] };
+
+const scenePath = (jobId: string, sceneId: string) =>
+  `/jobs/${encodeURIComponent(jobId)}/scenes/${encodeURIComponent(sceneId)}`;
+
+export const updateScene = (jobId: string, sceneId: string, changes: SceneChanges) =>
+  request<{ scene: Scene }>(
+    scenePath(jobId, sceneId),
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(changes),
+    },
+    'Modification de la scène impossible.',
+  );
+
+export const regenerateScene = (jobId: string, sceneId: string) =>
+  request<{ status: Job['status'] }>(
+    `${scenePath(jobId, sceneId)}/regenerate`,
+    { method: 'POST' },
+    'Régénération de la maquette impossible.',
+  );
+
+// Propose une description affinée sans la sauver : l'utilisateur la valide ensuite.
+export const refineScene = (jobId: string, sceneId: string, description: string) =>
+  request<{ description: string }>(
+    `${scenePath(jobId, sceneId)}/refine`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ description }),
+    },
+    'Affinage impossible.',
+  );
+
 // Miroir de server/usage.mjs : totalsOf, byLogin et summaryOf (server/index.mjs).
 export type Totals = { generations: number; calls: number; inputTokens: number; outputTokens: number; aiu: number };
 
@@ -85,7 +122,7 @@ export type StepUsage = { calls: number; inputTokens: number; outputTokens: numb
 
 export type UsageRecord = {
   id: string;
-  kind: 'improve' | 'storyboard';
+  kind: 'improve' | 'storyboard' | 'maquette';
   status: 'done' | 'error' | 'cancelled';
   endedAt: string;
   scenes: number;

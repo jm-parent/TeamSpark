@@ -60,6 +60,22 @@ test('readStoryboard : null sans fichier, contenu sinon', () => {
   jobs.endJob(job.id, 'done');
 });
 
+test('reopenJob remet un job terminé en file, sans changer de dossier ; refusé si un job du compte est actif', () => {
+  const job = jobs.createJob({ account: 'compte-reouvre', dir: root });
+  jobs.endJob(job.id, 'done');
+  const other = jobs.createJob({ account: 'compte-reouvre', dir: root });
+  assert.throws(() => jobs.reopenJob(job.id), /déjà en cours pour ce compte/);
+  jobs.endJob(other.id, 'done');
+
+  const reopened = jobs.reopenJob(job.id);
+  assert.equal(reopened.id, job.id);
+  assert.equal(reopened.dir, job.dir);
+  assert.equal(reopened.status, 'queued');
+  assert.equal(jobs.activeJobId('compte-reouvre'), job.id);
+  assert.throws(() => jobs.reopenJob(job.id), /déjà en cours pour ce compte/);
+  jobs.endJob(job.id, 'done');
+});
+
 test('un identifiant malformé est refusé avant tout accès disque', () => {
   for (const id of ['', '../x', '..\\..\\etc', 'ABC', '00000000-0000-1000-8000-000000000000 ', undefined]) {
     assert.throws(() => jobs.readStoryboard(id), /Identifiant de job invalide/);

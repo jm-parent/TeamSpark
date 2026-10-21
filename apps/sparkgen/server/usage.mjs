@@ -135,7 +135,7 @@ export function averagesOf(records) {
   const jobs = generations('storyboard')
     .filter((r) => r.status === 'done')
     .map((r) => ({ id: r.id, endedAt: r.endedAt, aiu: r.usage.aiu, ms: r.durationMs ?? null }));
-  const maquettes = generations('storyboard').flatMap((r) =>
+  const maquettes = [...generations('storyboard'), ...generations('maquette')].flatMap((r) =>
     Object.entries(r.usage.byScene ?? {}).map(([scene, s]) => ({
       id: r.id,
       endedAt: r.endedAt,

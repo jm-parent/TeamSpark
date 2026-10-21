@@ -1,6 +1,6 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -218,4 +218,89 @@ test('une amélioration est archivée, même en échec ; statistiques et CSV ré
   const bytes = Buffer.from(await csv.arrayBuffer());
   assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
   assert.match(bytes.toString('utf8'), /^\uFEFFdate;login;type;statut;scenes;appels;jetons_entree;jetons_sortie;aiu\r\n.*;user14;improve;done;0;1;1;2;1,0000\r\n/s);
+});
+
+const send = (app, method, path, body) =>
+  app.request(`/api/sparkgen${path}`, { method, headers: JSON_HEADERS, body: JSON.stringify(body) });
+const doneJob = async (app) => (await (await post(app, '/storyboards', { script: 'a' })).json()).id;
+const jobOf = async (app, id) => (await app.request(`/api/sparkgen/jobs/${id}`)).json();
+
+test('modifier une scène enregistre description, durée et palette ; les autres scènes ne bougent pas', async () => {
+  const app = makeApp({}, 20);
+  const id = await doneJob(app);
+  const res = await send(app, 'PATCH', `/jobs/${id}/scenes/s1`, { description: '  Nouvelle  ', duree: 12, palette: ['#ff0000', '#00ff00'] });
+  assert.equal(res.status, 200);
+  const { scene } = await res.json();
+  assert.equal(scene.description, 'Nouvelle');
+  assert.equal(scene.duree, 12);
+  assert.deepEqual(scene.palette, ['#ff0000', '#00ff00']);
+  const { storyboard: saved } = await jobOf(app, id);
+  assert.equal(saved.scenes[0].description, 'Nouvelle');
+  assert.equal(saved.scenes[1].description, 'Description s2');
+});
+
+test('modifier une scène refuse les valeurs invalides, une scène absente ou un autre compte', async () => {
+  const app = makeApp({}, 21);
+  const id = await doneJob(app);
+  const path = `/jobs/${id}/scenes/s1`;
+  assert.equal((await send(app, 'PATCH', path, { description: '   ' })).status, 400);
+  const long = await send(app, 'PATCH', path, { description: 'x'.repeat(1001) });
+  assert.equal(long.status, 400);
+  assert.match((await long.json()).error, /1000/);
+  assert.equal((await send(app, 'PATCH', path, { duree: 1 })).status, 400);
+  assert.equal((await send(app, 'PATCH', path, { palette: ['#ff0000', '#00ff00', '#0000ff'] })).status, 400);
+  assert.equal((await send(app, 'PATCH', path, { palette: ['rouge'] })).status, 400);
+  assert.equal((await send(app, 'PATCH', `/jobs/${id}/scenes/zz`, { duree: 6 })).status, 404);
+  assert.equal((await send(makeApp({}, 22), 'PATCH', path, { duree: 6 })).status, 404);
+  assert.equal((await jobOf(app, id)).storyboard.scenes[0].description, 'Description s1');
+});
+
+test('modifier une scène est refusé pendant une génération', async () => {
+  let hold = false;
+  const app = makeApp({ startWorker: (args) => { if (!hold) fakeWorker(args); } }, 23);
+  const id = await doneJob(app);
+  hold = true;
+  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s1/regenerate`)).status, 202);
+  assert.equal((await send(app, 'PATCH', `/jobs/${id}/scenes/s1`, { duree: 6 })).status, 409);
+});
+
+test('régénérer une maquette remet le job en file en mode scène ; une seconde demande est refusée', async () => {
+  const calls = [];
+  let hold = false;
+  const app = makeApp({ startWorker: (args) => { calls.push(args); if (!hold) fakeWorker(args); } }, 24);
+  const id = await doneJob(app);
+  hold = true;
+  const res = await send(app, 'POST', `/jobs/${id}/scenes/s2/regenerate`);
+  assert.equal(res.status, 202);
+  const last = calls.at(-1);
+  assert.equal(last.mode, 'scene');
+  assert.deepEqual(JSON.parse(readFileSync(join(last.jobDir, 'scene.json'), 'utf8')), { sceneId: 's2' });
+  assert.equal((await jobOf(app, id)).status, 'queued');
+  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s2/regenerate`)).status, 409);
+  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/zz/regenerate`)).status, 404);
+});
+
+test('affiner une description renvoie la proposition sans rien enregistrer', async () => {
+  const seen = [];
+  const app = makeApp({ improveScript: async ({ prompt }) => (seen.push(prompt), 'Description affinée') }, 25);
+  const id = await doneJob(app);
+  const res = await send(app, 'POST', `/jobs/${id}/scenes/s1/refine`, { description: 'Texte brut' });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).description, 'Description affinée');
+  assert.match(seen[0], /Texte brut/);
+  assert.equal((await jobOf(app, id)).storyboard.scenes[0].description, 'Description s1');
+  await send(app, 'POST', `/jobs/${id}/scenes/s1/refine`, {});
+  assert.match(seen[1], /Description s1/);
+});
+
+test('affiner : réponse vide ou échec du modèle → 502, description trop longue → 400', async () => {
+  const empty = makeApp({ improveScript: async () => '  ' }, 26);
+  const failing = makeApp({ improveScript: async () => { throw new Error('boom'); } }, 27);
+  const idEmpty = await doneJob(empty);
+  const idFailing = await doneJob(failing);
+  assert.equal((await send(empty, 'POST', `/jobs/${idEmpty}/scenes/s1/refine`, {})).status, 502);
+  assert.equal((await send(failing, 'POST', `/jobs/${idFailing}/scenes/s1/refine`, {})).status, 502);
+  const tooLong = await send(empty, 'POST', `/jobs/${idEmpty}/scenes/s1/refine`, { description: 'x'.repeat(1001) });
+  assert.equal(tooLong.status, 400);
+  assert.equal((await send(empty, 'POST', `/jobs/${idEmpty}/scenes/zz/refine`, {})).status, 404);
 });

@@ -8,10 +8,10 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { requireSession } from '@sparks/auth';
-import { activeJobId, cancelJob, createJob, endJob, getJob, readStoryboard } from './jobs.mjs';
-import { STORYBOARD_LIMITS } from './storyboard.mjs';
-import { buildImproveScriptPrompt } from './prompts.mjs';
-import { createSdkAsk } from './worker.mjs';
+import { activeJobId, cancelJob, createJob, endJob, getJob, readStoryboard, reopenJob } from './jobs.mjs';
+import { STORYBOARD_LIMITS, validateStoryboard } from './storyboard.mjs';
+import { buildImproveScriptPrompt, buildRefineScenePrompt } from './prompts.mjs';
+import { createSdkAsk, writeAtomic } from './worker.mjs';
 import { killTree, startWorker as defaultStartWorker } from './runner.mjs';
 import { averagesOf, buildRecord, byLogin, createUsageStore, toCsv, totalsOf } from './usage.mjs';
 
@@ -24,7 +24,8 @@ const WORKER_TIMEOUT_MS = 20 * 60_000;
 const EVENT_LIMIT = 20;
 // Messages d'erreur des modules existants qui signalent un conflit d'état (409).
 const CONFLICT = /déjà en cours/;
-const JOB_ERRORS = { 'Identifiant de job invalide.': 400, 'Job introuvable.': 404 };
+const JOB_ERRORS = { 'Identifiant de job invalide.': 400, 'Job introuvable.': 404, 'Scène introuvable.': 404 };
+const ACTIVE_STATUSES = ['queued', 'running'];
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clip = (v) => (typeof v === 'string' ? v.slice(0, 500) : undefined);
@@ -47,9 +48,12 @@ function fail(c, err, fallback = 500) {
   return c.json({ error: message }, fallback);
 }
 
+// Lit le corps JSON (objet attendu, sinon objet vide).
+const readBody = (c) => c.req.json().then((v) => (isPlainObject(v) ? v : {}), () => ({}));
+
 // Lit le script du corps JSON : texte non vide, au plus scriptMax caractères.
 async function readScript(c) {
-  const body = await c.req.json().then((v) => (isPlainObject(v) ? v : {}), () => ({}));
+  const body = await readBody(c);
   const script = typeof body.script === 'string' ? body.script.trim() : '';
   if (script === '') return { error: 'Écrivez un script.' };
   if (script.length > STORYBOARD_LIMITS.scriptMax) return { error: `Script limité à ${STORYBOARD_LIMITS.scriptMax} caractères.` };
@@ -150,6 +154,80 @@ export function createApp({
     }
   };
 
+  // Appel d'amélioration (script ou description) : un seul à la fois par compte, consommation archivée (kind 'improve').
+  // Renvoie le texte nettoyé (vide si le modèle n'a rien répondu) ; lève une erreur si l'appel échoue.
+  async function improve({ account, login, token, prompt, max }) {
+    improving.add(account);
+    const events = [];
+    let status = 'error';
+    const started = Date.now();
+    try {
+      const reply = await improveScript({
+        token,
+        prompt,
+        dir: jobsDir,
+        onUsage: (u) => {
+          events.push(u);
+          console.log(`[storyboard] ${u.step} · ${u.model ?? '?'} · ${u.inputTokens ?? '?'} entrée · ${u.outputTokens ?? '?'} sortie · ${u.totalNanoAiu ?? '?'} nano-AIU`);
+        },
+      });
+      const text = stripFence(reply).slice(0, max);
+      if (text !== '') status = 'done';
+      return text;
+    } finally {
+      improving.delete(account);
+      // Durée seulement pour un résultat utilisable, comme les autres temps.
+      const durationMs = status === 'done' ? Date.now() - started : null;
+      await archive(buildRecord({ id: randomUUID(), account, login, kind: 'improve', status, events, durationMs }));
+    }
+  }
+
+  // Lance le worker d'un job (mode storyboard ou scene) et archive sa consommation à la fin.
+  // Si le lancement échoue, l'appelant termine le job.
+  function launch({ mode, kind, job, account, login, token, scenes }) {
+    const startedAt = Date.now();
+    const worker = startWorker({
+      mode,
+      jobId: job.id,
+      jobDir: job.dir,
+      token,
+      timeoutMs: WORKER_TIMEOUT_MS,
+      onEvent: (e) => {
+        if (e?.type === 'usage') addUsage(job.id, e);
+        else if (e?.type === 'timing') addTiming(job.id, e);
+        else record(job.id, e);
+      },
+      onEnd: () => {
+        workers.delete(job.id);
+        // Appelé après la fin du job : le statut et les scènes sont déjà à jour.
+        const events = usageEvents.get(job.id) ?? [];
+        usageEvents.delete(job.id);
+        const timings = timingEvents.get(job.id) ?? {};
+        timingEvents.delete(job.id);
+        const status = getJob(job.id).status;
+        const durationMs = status === 'done' ? Date.now() - startedAt : null;
+        archive(buildRecord({ id: randomUUID(), account, login, kind, status, scenes: scenes(), events, durationMs, timings }));
+      },
+    });
+    if (worker?.child) workers.set(job.id, worker.child);
+  }
+
+  // Job du compte courant : un autre compte obtient « introuvable ».
+  function ownJob(c) {
+    const job = getJob(c.req.param('id'));
+    if (job.account !== c.get('user').account) throw new Error('Job introuvable.');
+    return job;
+  }
+
+  // Job du compte courant et storyboard, avec l'index de la scène demandée.
+  function ownScene(c) {
+    const job = ownJob(c);
+    const storyboard = readStoryboard(job.id);
+    const index = storyboard?.scenes?.findIndex((s) => s.id === c.req.param('sceneId')) ?? -1;
+    if (index < 0) throw new Error('Scène introuvable.');
+    return { job, storyboard, index };
+  }
+
   // La connexion GitHub est faite par l'app `sparks` ; ici on ne lit que le cookie de session partagé.
   app.use('/api/*', requireSession);
 
@@ -163,32 +241,14 @@ export function createApp({
     if (error) return c.json({ error }, 400);
     const { account, login, token } = c.get('user');
     if (improving.has(account)) return c.json({ error: 'Amélioration déjà en cours.' }, 409);
-    improving.add(account);
-    const events = [];
-    let status = 'error';
-    const started = Date.now();
+    let improved;
     try {
-      const reply = await improveScript({
-        token,
-        prompt: buildImproveScriptPrompt({ script }),
-        dir: jobsDir,
-        onUsage: (u) => {
-          events.push(u);
-          console.log(`[storyboard] ${u.step} · ${u.model ?? '?'} · ${u.inputTokens ?? '?'} entrée · ${u.outputTokens ?? '?'} sortie · ${u.totalNanoAiu ?? '?'} nano-AIU`);
-        },
-      });
-      const improved = stripFence(reply).slice(0, STORYBOARD_LIMITS.scriptMax);
-      if (improved === '') return c.json({ error: 'Réponse du modèle vide.' }, 502);
-      status = 'done';
-      return c.json({ script: improved });
+      improved = await improve({ account, login, token, prompt: buildImproveScriptPrompt({ script }), max: STORYBOARD_LIMITS.scriptMax });
     } catch {
       return c.json({ error: 'Amélioration impossible.' }, 502);
-    } finally {
-      improving.delete(account);
-      // Durée seulement pour un résultat utilisable, comme les autres temps.
-      const durationMs = status === 'done' ? Date.now() - started : null;
-      await archive(buildRecord({ id: randomUUID(), account, login, kind: 'improve', status, events, durationMs }));
     }
+    if (improved === '') return c.json({ error: 'Réponse du modèle vide.' }, 502);
+    return c.json({ script: improved });
   });
 
   api.post('/storyboards', async (c) => {
@@ -207,33 +267,8 @@ export function createApp({
     }
     try {
       writeFileSync(join(job.dir, 'request.json'), JSON.stringify({ script }));
-      const startedAt = Date.now();
       // Si le lancement échoue, le job est terminé en erreur pour ne pas bloquer le compte.
-      const worker = startWorker({
-        mode: 'storyboard',
-        jobId: job.id,
-        jobDir: job.dir,
-        token,
-        timeoutMs: WORKER_TIMEOUT_MS,
-        onEvent: (e) => {
-          if (e?.type === 'usage') addUsage(job.id, e);
-          else if (e?.type === 'timing') addTiming(job.id, e);
-          else record(job.id, e);
-        },
-        onEnd: () => {
-          workers.delete(job.id);
-          // Appelé après la fin du job : le statut et les scènes sont déjà à jour.
-          const events = usageEvents.get(job.id) ?? [];
-          usageEvents.delete(job.id);
-          const timings = timingEvents.get(job.id) ?? {};
-          timingEvents.delete(job.id);
-          const status = getJob(job.id).status;
-          const scenes = readStoryboard(job.id)?.scenes?.length ?? 0;
-          const durationMs = status === 'done' ? Date.now() - startedAt : null;
-          archive(buildRecord({ id: job.id, account, login, kind: 'storyboard', status, scenes, events, durationMs, timings }));
-        },
-      });
-      if (worker?.child) workers.set(job.id, worker.child);
+      launch({ mode: 'storyboard', kind: 'storyboard', job, account, login, token, scenes: () => readStoryboard(job.id)?.scenes?.length ?? 0 });
     } catch (err) {
       endJob(job.id, 'error');
       return fail(c, err);
@@ -247,6 +282,83 @@ export function createApp({
       if (job.account !== c.get('user').account) throw new Error('Job introuvable.');
       cancel(job.id);
       return c.json({ status: getJob(job.id).status });
+    } catch (err) {
+      return fail(c, err, 400);
+    }
+  });
+
+  // Édition d'une scène (description, durée, palette). Refusée pendant une génération : le worker réécrit tout le storyboard.
+  api.patch('/jobs/:id/scenes/:sceneId', async (c) => {
+    try {
+      const { job, storyboard, index } = ownScene(c);
+      if (ACTIVE_STATUSES.includes(getJob(job.id).status))
+        return c.json({ error: 'Génération en cours : modifiez la scène une fois la génération terminée.' }, 409);
+      const body = await readBody(c);
+      const scene = { ...storyboard.scenes[index] };
+      if (body.description !== undefined) {
+        const description = typeof body.description === 'string' ? body.description.trim() : '';
+        if (description === '') return c.json({ error: 'Description vide.' }, 400);
+        if (description.length > STORYBOARD_LIMITS.descriptionMax)
+          return c.json({ error: `Description limitée à ${STORYBOARD_LIMITS.descriptionMax} caractères.` }, 400);
+        scene.description = description;
+      }
+      if (body.duree !== undefined) scene.duree = body.duree;
+      if (body.palette !== undefined) scene.palette = body.palette;
+      const next = { ...storyboard, scenes: storyboard.scenes.map((s, i) => (i === index ? scene : s)) };
+      const checked = validateStoryboard(next);
+      if (!checked.ok) return c.json({ error: checked.errors.slice(0, 5).join(' ') }, 400);
+      writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(next, null, 2));
+      return c.json({ scene });
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+
+  // Régénère seulement la maquette HTML d'une scène : le job terminé est remis en file, les autres scènes sont conservées.
+  api.post('/jobs/:id/scenes/:sceneId/regenerate', (c) => {
+    const { account, login, token } = c.get('user');
+    try {
+      const { job, storyboard, index } = ownScene(c);
+      const reopened = reopenJob(job.id);
+      try {
+        writeFileSync(join(job.dir, 'scene.json'), JSON.stringify({ sceneId: storyboard.scenes[index].id }));
+        states.delete(job.id);
+        launch({ mode: 'scene', kind: 'maquette', job, account, login, token, scenes: () => 1 });
+      } catch (err) {
+        endJob(job.id, 'error');
+        throw err;
+      }
+      return c.json({ status: reopened.status }, 202);
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+
+  // Propose une description affinée. Rien n'est enregistré : le front ne la remplace qu'après validation.
+  api.post('/jobs/:id/scenes/:sceneId/refine', async (c) => {
+    const { account, login, token } = c.get('user');
+    try {
+      const { storyboard, index } = ownScene(c);
+      const body = await readBody(c);
+      const description = typeof body.description === 'string' ? body.description.trim() : storyboard.scenes[index].description;
+      if (description === '') return c.json({ error: 'Description vide.' }, 400);
+      if (description.length > STORYBOARD_LIMITS.descriptionMax)
+        return c.json({ error: `Description limitée à ${STORYBOARD_LIMITS.descriptionMax} caractères.` }, 400);
+      if (improving.has(account)) return c.json({ error: 'Amélioration déjà en cours.' }, 409);
+      let refined;
+      try {
+        refined = await improve({
+          account,
+          login,
+          token,
+          prompt: buildRefineScenePrompt({ storyboard, index, description }),
+          max: STORYBOARD_LIMITS.descriptionMax,
+        });
+      } catch {
+        return c.json({ error: 'Amélioration impossible.' }, 502);
+      }
+      if (refined === '') return c.json({ error: 'Réponse du modèle vide.' }, 502);
+      return c.json({ description: refined });
     } catch (err) {
       return fail(c, err, 400);
     }

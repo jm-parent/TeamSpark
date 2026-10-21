@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { cancelJob, type Scene, type Storyboard } from './api.ts';
+import { cancelJob, type Scene, type Storyboard, type Theme } from './api.ts';
 import { neighbourSceneId } from './sceneNavigation.ts';
+import { SceneDetails } from './SceneDetails.tsx';
 import { ScenePreview } from './ScenePreview.tsx';
 import { useJob } from './useJob.ts';
 
@@ -113,17 +114,25 @@ function SceneTimeline({
 }
 
 function SceneEditor({
+  jobId,
   scenes,
   scene,
+  theme,
   generating,
+  finished,
   onSelect,
   onExit,
+  onChanged,
 }: {
+  jobId: string;
   scenes: Scene[];
   scene: Scene;
+  theme: Theme;
   generating: boolean;
+  finished: boolean;
   onSelect: (id: string) => void;
   onExit: () => void;
+  onChanged: () => void;
 }) {
   const index = scenes.findIndex((s) => s.id === scene.id);
   const stripRef = useRef<HTMLOListElement>(null);
@@ -185,14 +194,14 @@ function SceneEditor({
 
       <div className="editor-body">
         <SceneMedia scene={scene} generating={generating} />
-        <aside className="editor-details">
-          <h4>Titre</h4>
-          <p>{scene.titre}</p>
-          <h4>Description</h4>
-          <p>{scene.description}</p>
-          <h4>Animation</h4>
-          <p>{scene.animation}</p>
-        </aside>
+        <SceneDetails
+          key={scene.id}
+          jobId={jobId}
+          scene={scene}
+          theme={theme}
+          finished={finished}
+          onChanged={onChanged}
+        />
       </div>
     </section>
   );
@@ -220,7 +229,9 @@ function ThemeBar({ storyboard }: { storyboard: Storyboard }) {
 }
 
 export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () => void }) {
-  const { job, error } = useJob(jobId);
+  // Incrémenté après chaque modification : relance la lecture du job (une régénération le repasse en cours).
+  const [refreshKey, setRefreshKey] = useState(0);
+  const { job, error } = useJob(jobId, refreshKey);
   const storyboard = job?.storyboard;
   const finished = !!job && job.status !== 'queued' && job.status !== 'running';
   const lastLog = [...(job?.events ?? [])].reverse().find((e) => e.type === 'log' || e.type === 'warning');
@@ -234,6 +245,8 @@ export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () 
     if (!storyboard || selectedId === null) return;
     const ids = storyboard.scenes.map((s) => s.id);
     const onKey = (e: KeyboardEvent) => {
+      // Les champs de saisie et la popup de confirmation gèrent leurs propres touches.
+      if (e.target instanceof Element && e.target.closest('input, textarea, select, [role="dialog"]')) return;
       if (e.key === 'Escape') setChoice(null);
       else if (e.key === 'ArrowLeft') setChoice(neighbourSceneId(ids, selectedId, -1));
       else if (e.key === 'ArrowRight') setChoice(neighbourSceneId(ids, selectedId, 1));
@@ -302,11 +315,15 @@ export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () 
       {job?.status === 'cancelled' && <p className="alert" role="alert">Génération annulée : les maquettes restantes ne seront pas créées.</p>}
       {selected ? (
         <SceneEditor
+          jobId={jobId}
           scenes={storyboard.scenes}
           scene={selected}
+          theme={storyboard.theme}
           generating={!finished}
+          finished={finished}
           onSelect={setChoice}
           onExit={() => setChoice(null)}
+          onChanged={() => setRefreshKey((k) => k + 1)}
         />
       ) : (
         <SceneTimeline scenes={storyboard.scenes} generating={!finished} onSelect={setChoice} />

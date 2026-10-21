@@ -1,5 +1,6 @@
-// Processus enfant StoryBoard (mode SPARKGEN_MODE=storyboard) : lit request.json ({ script }), demande le plan
+// Processus enfant StoryBoard (SPARKGEN_MODE=storyboard) : lit request.json ({ script }), demande le plan
 // au modèle, écrit storyboard.json, puis génère la maquette HTML de chaque scène une à une (réécriture atomique).
+// SPARKGEN_MODE=scene régénère seulement la maquette de scene.json ({ sceneId }) dans le storyboard existant.
 // Protocole : 1re ligne de stdin = token GitHub ; stdout = événements JSON, un par ligne (log, step, warning, error, done).
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,6 +14,7 @@ import { validateStoryboard } from './storyboard.mjs';
 
 const FILE = 'storyboard.json';
 const REQUEST = 'request.json';
+const SCENE = 'scene.json';
 const MAX_ATTEMPTS = 2;
 
 export function extractJson(text) {
@@ -71,14 +73,20 @@ export async function produceMockups({ ask, storyboard, save, emit = () => {} })
   for (const [index, scene] of storyboard.scenes.entries()) {
     emit({ type: 'log', text: `Maquette de la scène ${index + 1}/${storyboard.scenes.length}` });
     try {
-      scene.html = sanitizeHtml(await ask(buildSceneHtmlPrompt({ storyboard, index }), `scene-${index + 1}`));
-      save(storyboard);
-      emit({ type: 'step', id: scene.id });
+      await produceMockup({ ask, storyboard, index, save, emit });
     } catch (e) {
       delete scene.html;
       emit({ type: 'warning', text: `Scène ${index + 1} : maquette indisponible (${e.message})` });
     }
   }
+}
+
+// Une seule maquette. Lève une erreur sans toucher à `html` : l'ancienne maquette reste si la nouvelle échoue.
+export async function produceMockup({ ask, storyboard, index, save, emit = () => {} }) {
+  const scene = storyboard.scenes[index];
+  scene.html = sanitizeHtml(await ask(buildSceneHtmlPrompt({ storyboard, index }), `scene-${index + 1}`));
+  save(storyboard);
+  emit({ type: 'step', id: scene.id });
 }
 
 // Écriture atomique (tmp + rename) : un lecteur ne voit jamais un JSON à moitié écrit. Même principe que jobs.mjs.
@@ -115,12 +123,33 @@ async function runStoryboard({ jobDir, ask, emit }) {
   emit({ type: 'done' });
 }
 
+// Régénère la maquette d'une seule scène, dans le storyboard existant (les autres scènes sont conservées).
+async function runScene({ jobDir, ask, emit }) {
+  const sceneRequest = readJson(join(jobDir, SCENE));
+  if (typeof sceneRequest?.sceneId !== 'string') throw new Error('Scène introuvable.');
+  const path = join(jobDir, FILE);
+  const storyboard = readJson(path);
+  if (!storyboard) throw new Error('Storyboard introuvable.');
+  const index = storyboard.scenes.findIndex((s) => s.id === sceneRequest.sceneId);
+  if (index < 0) throw new Error('Scène introuvable.');
+
+  emit({ type: 'log', text: `Régénération de la maquette de la scène ${index + 1}` });
+  try {
+    await produceMockup({ ask, storyboard, index, save: (sb) => writeAtomic(path, JSON.stringify(sb, null, 2)), emit });
+  } catch (e) {
+    throw new Error(`Maquette indisponible (${e.message})`);
+  }
+  emit({ type: 'done' });
+}
+
 // Lance le mode demandé. Émet { type: 'error' } puis relance l'erreur en cas d'échec (le process sortira en code non nul).
 export async function runWorker({ mode, jobDir, token = '', ask, emit = defaultEmit }) {
   const redact = (s) => (token ? String(s).replaceAll(token, '***') : String(s));
   try {
-    if (mode !== 'storyboard') throw new Error(`Mode inconnu : ${mode}.`);
-    await runStoryboard({ jobDir: resolve(jobDir), ask, emit });
+    const dir = resolve(jobDir);
+    if (mode === 'storyboard') await runStoryboard({ jobDir: dir, ask, emit });
+    else if (mode === 'scene') await runScene({ jobDir: dir, ask, emit });
+    else throw new Error(`Mode inconnu : ${mode}.`);
   } catch (e) {
     emit({ type: 'error', message: redact(e.message) });
     throw e;

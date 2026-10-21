@@ -3,7 +3,7 @@ import { adminCsvUrl, errorMessage, getAdminStats, getUsage, type AdminStats, ty
 
 type Props = { onBack: () => void };
 
-const KIND_LABEL = { improve: 'Amélioration du script', storyboard: 'Storyboard' } as const;
+const KIND_LABEL = { improve: 'Amélioration du script', storyboard: 'Storyboard', maquette: 'Maquette' } as const;
 const STATUS_LABEL = { done: 'Terminé', error: 'Échec', cancelled: 'Annulé' } as const;
 // Clés produites par le serveur : improve, plan, scene (une par scène, scene-N regroupé), ask (repli).
 const STEP_LABEL = (step: string) =>

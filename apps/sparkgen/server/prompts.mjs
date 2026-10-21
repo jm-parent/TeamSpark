@@ -83,11 +83,13 @@ export function buildSceneHtmlPrompt({ storyboard, index }) {
   const { theme, scenes } = storyboard;
   const scene = scenes[index];
   const neighbour = (s) => (s ? `« ${fence(s.titre)} »` : '(aucune)');
+  const ownPalette = scene.palette?.length ? [`Couleurs imposées pour cette scène, prioritaires sur celles du thème : ${scene.palette.map(fence).join(', ')}.`] : [];
   return [
     'Tu es un motion designer. Écris la maquette HTML animée d’une seule scène d’une vidéo : un aperçu fidèle de ce que verra le spectateur.',
     DATA_RULE,
     '',
     `Thème : ${fence(theme.nom)} — ${fence(theme.ambiance)} — couleurs : ${theme.couleurs.map(fence).join(', ')}.`,
+    ...ownPalette,
     `Scène ${index + 1} sur ${scenes.length} : « ${fence(scene.titre)} », ${scene.duree} secondes.`,
     `Scène précédente : ${neighbour(scenes[index - 1])} ; suivante : ${neighbour(scenes[index + 1])}.`,
     `<description>\n${fence(scene.description)}\n</description>`,
@@ -101,5 +103,21 @@ export function buildSceneHtmlPrompt({ storyboard, index }) {
     '- Respecte les couleurs du thème ; texte lisible, en français, avec le contenu réel de la scène.',
     '',
     `Réponds uniquement par le fragment HTML, sans commentaire ni bloc Markdown, ${STORYBOARD_LIMITS.htmlMax} caractères maximum.`,
+  ].join('\n');
+}
+
+export function buildRefineScenePrompt({ storyboard, index, description }) {
+  const { theme, scenes } = storyboard;
+  const scene = scenes[index];
+  return [
+    'Tu es un directeur artistique de vidéos d’animation courtes. Affine la description visuelle d’une scène pour qu’une maquette soit concrète et animable.',
+    DATA_RULE,
+    '',
+    `Thème : ${fence(theme.nom)} — ${fence(theme.ambiance)}.`,
+    `Scène « ${fence(scene.titre)} », ${scene.duree} secondes.`,
+    `<description>\n${fence(description)}\n</description>`,
+    '',
+    'Réécris la description : plus précise sur ce que l’on voit (éléments, disposition, mouvements, texte affiché), en français, dans le même esprit. Ne change pas le sujet et n’ajoute pas de scène.',
+    `Réponds uniquement par le texte de la description, sans titre, sans guillemets ni bloc Markdown, ${STORYBOARD_LIMITS.descriptionMax} caractères maximum.`,
   ].join('\n');
 }

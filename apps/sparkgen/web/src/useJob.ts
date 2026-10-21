@@ -2,14 +2,19 @@ import { useEffect, useState } from 'react';
 import { getJob, type Job } from './api.ts';
 
 // Polling simple : on s'arrête dès que le job est terminé (done, error ou cancelled).
+// refreshKey relance le polling sur un job déjà terminé (régénération d'une scène).
 const POLL_INTERVAL_MS = 1500;
 
-export function useJob(jobId: string | null) {
+export function useJob(jobId: string | null, refreshKey = 0) {
   const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setJob(null);
+    setError(null);
+  }, [jobId]);
+
+  useEffect(() => {
     setError(null);
     if (!jobId) return;
 
@@ -35,7 +40,7 @@ export function useJob(jobId: string | null) {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [jobId]);
+  }, [jobId, refreshKey]);
 
   return { job, error };
 }

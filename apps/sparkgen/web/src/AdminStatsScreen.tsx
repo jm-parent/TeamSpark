@@ -216,34 +216,16 @@ function StepDonut({ plan, scenes }: { plan: number | null; scenes: number | nul
   );
 }
 
-// Coût moyen par numéro de scène (Σ AIU / Σ appels) : une ligne par scène, barre relative au maximum.
-function SceneRows({ scenes }: { scenes: AdminAverages['scenes'] }) {
-  if (scenes.length === 0) return <p className="muted small">Aucune prévisualisation de scène sur les 30 derniers jours.</p>;
-  const max = Math.max(...scenes.map((s) => s.aiu), 0.01);
-  return (
-    <ul className="dash-rows">
-      {scenes.map((s, k) => (
-        <li key={s.scene} style={css(k)}>
-          <span>Scène {s.scene}</span>
-          <div className="dash-meter" aria-hidden="true">
-            <span style={{ width: `${(s.aiu / max) * 100}%` }} />
-          </div>
-          <strong>{aiuFmt(s.aiu)}</strong>
-          <span className="muted small">{s.samples} ex.</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
+// Au-delà de cette valeur, les storyboards sont regroupés dans la dernière colonne (« 15+ »).
+const PLANNED_SCENES_MAX = 15;
+const sceneLabel = (n: number) => (n === PLANNED_SCENES_MAX ? `${n}+` : `${n}`);
 
-
-// Générations par nombre de scènes prévu : une colonne par valeur de 1 au maximum observé (les valeurs absentes restent à 0).
+// Générations par nombre de scènes prévu : une colonne par valeur de 1 à 15+ (les valeurs absentes restent à 0).
 function PlannedSceneChart({ planned }: { planned: PlannedScenes[] }) {
   const total = planned.reduce((sum, p) => sum + p.count, 0);
   if (total === 0) return <p className="muted small">Aucun plan de storyboard sur les 30 derniers jours.</p>;
-  const byScenes = new Map(planned.map((p) => [p.scenes, p.count] as const));
-  const top = Math.max(...planned.map((p) => p.scenes));
-  const rows = Array.from({ length: top }, (_, k) => ({ scenes: k + 1, count: byScenes.get(k + 1) ?? 0 }));
+  const rows = Array.from({ length: PLANNED_SCENES_MAX }, (_, k) => ({ scenes: k + 1, count: 0 }));
+  for (const p of planned) rows[Math.min(p.scenes, PLANNED_SCENES_MAX) - 1].count += p.count;
   const max = Math.max(...rows.map((r) => r.count), 1);
   const peak = rows.reduce((best, r) => (r.count > best.count ? r : best));
   const mean = planned.reduce((sum, p) => sum + p.scenes * p.count, 0) / total;
@@ -251,7 +233,7 @@ function PlannedSceneChart({ planned }: { planned: PlannedScenes[] }) {
     <>
       <p className="muted small">
         Moyenne de {mean.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} scène(s) sur {total} storyboard(s).
-        Le plus fréquent : {peak.scenes} scène(s).
+        Le plus fréquent : {sceneLabel(peak.scenes)} scène(s).
       </p>
       <div className="dash-scene-chart" role="img" aria-label="Nombre de générations par nombre de scènes prévu">
         {rows.map((r, k) => (
@@ -259,7 +241,7 @@ function PlannedSceneChart({ planned }: { planned: PlannedScenes[] }) {
             key={r.scenes}
             className={`dash-scene-col${r.scenes === peak.scenes ? ' is-peak' : ''}`}
             style={css(k)}
-            title={`${r.scenes} scène(s) : ${r.count} génération(s) (${Math.round((r.count / total) * 100)} %)`}
+            title={`${sceneLabel(r.scenes)} scène(s) : ${r.count} génération(s) (${Math.round((r.count / total) * 100)} %)`}
           >
             <strong>{r.count}</strong>
             <div className="dash-scene-bar" style={{ height: `${(r.count / max) * 128}px` }} />
@@ -268,7 +250,7 @@ function PlannedSceneChart({ planned }: { planned: PlannedScenes[] }) {
       </div>
       <div className="dash-scene-labels muted small" aria-hidden="true">
         {rows.map((r) => (
-          <span key={r.scenes}>{r.scenes}</span>
+          <span key={r.scenes}>{sceneLabel(r.scenes)}</span>
         ))}
       </div>
     </>
@@ -297,12 +279,6 @@ export function AdminStatsScreen({ onBack }: Props) {
           ← Retour au script
         </button>
       </div>
-      <p className="muted small">
-        Moyennes sur tous les comptes, sur les 30 derniers jours. Coût en AIU. « Génération de script » désigne l’étape
-        plan ; le storyboard compte les jobs terminés (plan et maquettes) ; la maquette est mesurée par scène. Les durées
-        ne sont mesurées que pour les nouvelles générations : les anciennes affichent « – ».
-      </p>
-
       {error && <p className="alert" role="alert">{error}</p>}
       {!averages && !error && <p className="muted">Chargement…</p>}
 
@@ -358,8 +334,7 @@ function Dashboard({ averages }: { averages: AdminAverages }) {
       <div className="dash-steps">
         <StepCard i={0} title="Génération de script" unit="génération(s)" average={creation} color={PALETTE[0]} />
         <StepCard i={1} title="Amélioration de script" unit="génération(s)" average={improve} color={PALETTE[1]} />
-        <StepCard i={2} title="Création du storyboard" unit="génération(s)" average={storyboard} color={PALETTE[2]} />
-        <StepCard i={3} title="Création de maquette" unit="scène(s)" average={maquette} color={PALETTE[3]} />
+        <StepCard i={2} title="Création de maquette" unit="scène(s)" average={maquette} color={PALETTE[3]} />
       </div>
 
       <div className="dash-grid">
@@ -374,12 +349,6 @@ function Dashboard({ averages }: { averages: AdminAverages }) {
           <StepDonut plan={breakdown.plan} scenes={breakdown.scenes} />
         </article>
       </div>
-
-      <article className="dash-card">
-        <h3>Coût moyen par numéro de scène</h3>
-        <p className="muted small">Coût moyen d'une prévisualisation de maquette, scène par scène.</p>
-        <SceneRows scenes={averages.scenes} />
-      </article>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateStoryboard } from './storyboard.mjs';
+import { isPalette, validateStoryboard } from './storyboard.mjs';
 import { scene, storyboard } from './storyboard.fixture.mjs';
 
 test('un storyboard v2 valide est accepté, avec ou sans html', () => {
@@ -17,6 +17,19 @@ test('chaque règle violée est signalée', () => {
   for (const part of ['version', 'couleurs', 'entre 5 et 60', 'déjà utilisé', 'titre obligatoire', 'animation obligatoire'])
     assert.match(text, new RegExp(part));
 });
+
+test('une palette accepte 0 à 2 couleurs #rrggbb et rien d’autre', () => {
+  assert.equal(isPalette([]), true);
+  assert.equal(isPalette(['#ff0000']), true);
+  assert.equal(isPalette(['#FF0000', '#00ff00']), true);
+  assert.equal(isPalette(['#ff0000', '#00ff00', '#0000ff']), false);
+  assert.equal(isPalette(['red']), false);
+  assert.equal(isPalette(['#f00']), false);
+  assert.equal(isPalette('#ff0000'), false);
+  assert.equal(validateStoryboard(storyboard([scene('s1', { palette: ['#ff0000'] })])).ok, true);
+  assert.equal(validateStoryboard(storyboard([scene('s1', { palette: ['bleu'] })])).ok, false);
+});
+
 
 test('bornes : 1 à 12 scènes, 360 s au total, html plafonné', () => {
   assert.equal(validateStoryboard(storyboard([])).ok, false);

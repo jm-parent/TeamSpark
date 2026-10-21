@@ -31,6 +31,15 @@ export function createJob({ account, dir }) {
   return { id, status: job.status, dir: jobDir };
 }
 
+// Remet un job terminé en file (régénération d'une maquette) : même dossier, même compte.
+export function reopenJob(jobId) {
+  const job = requireJob(jobId);
+  if ([...jobs.values()].some((j) => j.account === job.account && ACTIVE.includes(j.status)))
+    throw new Error("Un job est déjà en cours pour ce compte : attendez sa fin avant d'en lancer un autre.");
+  job.status = 'queued';
+  return { id: job.id, status: job.status, dir: job.dir };
+}
+
 export function endJob(jobId, status) {
   if (!END_STATUSES.includes(status)) throw new Error(`Fin de job inconnue : ${status}.`);
   const job = requireJob(jobId);
