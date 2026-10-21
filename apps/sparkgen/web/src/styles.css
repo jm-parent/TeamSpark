@@ -537,29 +537,32 @@ button:disabled {
   margin-right: -6px;
 }
 
-/* La suite des scènes se lit de gauche à droite, comme sur le dessin : défilement horizontal plutôt que retour à la ligne. */
-.flow {
+/* Timeline verticale : la liste est centrée dans l'espace disponible, sans être coupée si elle est longue. */
+.timeline-view {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  list-style: none;
-  margin: 0;
-  padding: 0 0 16px;
-  overflow-x: auto;
+  flex-direction: column;
+  justify-content: center;
+  min-height: calc(100vh - 180px);
 }
 
-.flow > li {
-  flex: none;
+.timeline {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  margin: 0 auto;
+  padding: 0 0 16px;
+  list-style: none;
+}
+
+.timeline-arrow {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .scene {
-  width: 340px;
-}
-
-.flow-arrow {
-  align-self: flex-start;
-  /* Centre la flèche sur la hauteur de la maquette (340 px × 9/16). */
-  margin-top: calc(340px * 9 / 32 - 16px);
+  width: 100%;
 }
 
 .arrow {
@@ -571,6 +574,10 @@ button:disabled {
   stroke-linejoin: round;
 }
 
+.arrow-down {
+  transform: rotate(90deg);
+}
+
 .preview {
   position: relative;
   aspect-ratio: 16 / 9;
@@ -578,6 +585,26 @@ button:disabled {
   border-radius: 16px;
   overflow: hidden;
   background: var(--field);
+}
+
+.preview.selected {
+  border-color: var(--accent);
+}
+
+.preview-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.preview-hit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -6px;
 }
 
 .preview-frame {
@@ -636,4 +663,88 @@ button:disabled {
 
 .caption p {
   margin: 0 0 4px;
+}
+
+/* Mode édition : bandeau des scènes en haut, scène en grand avec ses détails en dessous. */
+.strip {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0 0 12px;
+  list-style: none;
+  overflow-x: auto;
+}
+
+.strip > li {
+  flex: none;
+  width: 200px;
+}
+
+.editor-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.editor-title {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.duration-chip {
+  padding: 1px 8px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 0.8rem;
+}
+
+.editor-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 20px;
+  align-items: start;
+}
+
+.editor-body .preview {
+  width: 100%;
+}
+
+.editor-details {
+  border: 2px solid var(--hairline);
+  border-radius: 6px;
+  padding: 8px 14px;
+}
+
+.editor-details h4 {
+  margin: 12px 0 4px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.editor-details h4:first-child {
+  margin-top: 4px;
+}
+
+.editor-details p {
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .editor-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

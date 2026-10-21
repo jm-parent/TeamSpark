@@ -1,32 +1,75 @@
-import { Fragment } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { cancelJob, type Scene, type Storyboard } from './api.ts';
+import { neighbourSceneId } from './sceneNavigation.ts';
 import { ScenePreview } from './ScenePreview.tsx';
 import { useJob } from './useJob.ts';
 
 // Seules les couleurs hexadécimales sont rendues : une valeur CSS libre venue de l'IA (ex. url(...)) ne doit pas atteindre le style.
 const HEX = /^#[0-9a-f]{3,8}$/i;
 
-function Arrow() {
+function Arrow({ down = false }: { down?: boolean }) {
   return (
-    <svg className="arrow" viewBox="0 0 64 32" aria-hidden="true">
+    <svg className={down ? 'arrow arrow-down' : 'arrow'} viewBox="0 0 64 32" aria-hidden="true">
       <path d="M2 11h34V3l26 13-26 13v-8H2z" />
     </svg>
   );
 }
 
-function SceneCard({ scene, index, generating }: { scene: Scene; index: number; generating: boolean }) {
+// La maquette, avec un bouton par-dessus pour la sélectionner : l'iframe ne reçoit donc aucun clic.
+function SceneMedia({
+  scene,
+  generating,
+  small = false,
+  badge = true,
+  selected,
+  label,
+  onSelect,
+}: {
+  scene: Scene;
+  generating: boolean;
+  small?: boolean;
+  badge?: boolean;
+  selected?: boolean;
+  label?: string;
+  onSelect?: () => void;
+}) {
+  const classes = ['preview', selected && 'selected'].filter(Boolean).join(' ');
+  return (
+    <div className={classes}>
+      {scene.html ? (
+        <ScenePreview html={scene.html} title={scene.titre} />
+      ) : (
+        <div className={generating ? 'preview-placeholder loading' : 'preview-placeholder'}>
+          {generating ? 'Maquette en cours…' : 'Maquette indisponible'}
+        </div>
+      )}
+      {badge && <span className="duration-badge">durée {scene.duree} sec</span>}
+      {onSelect && (
+        <button type="button" className="preview-hit" aria-label={label} aria-pressed={selected} onClick={onSelect} />
+      )}
+    </div>
+  );
+}
+
+function SceneCard({
+  scene,
+  index,
+  generating,
+  onSelect,
+}: {
+  scene: Scene;
+  index: number;
+  generating: boolean;
+  onSelect: () => void;
+}) {
   return (
     <article className="scene">
-      <div className="preview">
-        {scene.html ? (
-          <ScenePreview html={scene.html} title={scene.titre} />
-        ) : (
-          <div className={generating ? 'preview-placeholder loading' : 'preview-placeholder'}>
-            {generating ? 'Maquette en cours…' : 'Maquette indisponible'}
-          </div>
-        )}
-        <span className="duration-badge">durée {scene.duree} sec</span>
-      </div>
+      <SceneMedia
+        scene={scene}
+        generating={generating}
+        label={`Ouvrir la scène ${index + 1} : ${scene.titre}`}
+        onSelect={onSelect}
+      />
       <div className="caption">
         <h3>
           {index + 1}. {scene.titre}
@@ -37,6 +80,121 @@ function SceneCard({ scene, index, generating }: { scene: Scene; index: number; 
         </p>
       </div>
     </article>
+  );
+}
+
+function SceneTimeline({
+  scenes,
+  generating,
+  onSelect,
+}: {
+  scenes: Scene[];
+  generating: boolean;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <div className="timeline-view">
+      <ol className="timeline">
+        {scenes.map((scene, i) => (
+          <Fragment key={scene.id}>
+            {i > 0 && (
+              <li className="timeline-arrow" aria-hidden="true">
+                <Arrow down />
+              </li>
+            )}
+            <li>
+              <SceneCard scene={scene} index={i} generating={generating} onSelect={() => onSelect(scene.id)} />
+            </li>
+          </Fragment>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function SceneEditor({
+  scenes,
+  scene,
+  generating,
+  onSelect,
+  onExit,
+}: {
+  scenes: Scene[];
+  scene: Scene;
+  generating: boolean;
+  onSelect: (id: string) => void;
+  onExit: () => void;
+}) {
+  const index = scenes.findIndex((s) => s.id === scene.id);
+  const stripRef = useRef<HTMLOListElement>(null);
+
+  // Une scène choisie au bout de la bande doit rester visible.
+  useEffect(() => {
+    stripRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [scene.id]);
+
+  return (
+    <section className="editor">
+      <ol className="strip" ref={stripRef}>
+        {scenes.map((s, i) => (
+          <li key={s.id}>
+            <SceneMedia
+              scene={s}
+              generating={generating}
+              badge={false}
+              selected={s.id === scene.id}
+              label={`Scène ${i + 1} : ${s.titre}`}
+              onSelect={() => onSelect(s.id)}
+            />
+          </li>
+        ))}
+      </ol>
+
+      <div className="editor-bar">
+        <span className="editor-title">
+          <span className="dot" aria-hidden="true" />
+          Scène {index + 1} · {scene.titre}
+        </span>
+        <span className="duration-chip">{scene.duree} sec</span>
+        <span className="muted small">
+          Position {index + 1} sur {scenes.length}
+        </span>
+        <span className="spacer" />
+        <button
+          type="button"
+          className="secondary"
+          aria-label="Scène précédente"
+          disabled={index <= 0}
+          onClick={() => onSelect(scenes[index - 1].id)}
+        >
+          ←
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          aria-label="Scène suivante"
+          disabled={index >= scenes.length - 1}
+          onClick={() => onSelect(scenes[index + 1].id)}
+        >
+          →
+        </button>
+        <button type="button" className="secondary" title="Revenir à la timeline (Échap)" onClick={onExit}>
+          Vue compacte
+        </button>
+      </div>
+
+      <div className="editor-body">
+        <SceneMedia scene={scene} generating={generating} />
+        <aside className="editor-details">
+          <h4>Titre</h4>
+          <p>{scene.titre}</p>
+          <h4>Description</h4>
+          <p>{scene.description}</p>
+          <h4>Animation</h4>
+          <p>{scene.animation}</p>
+        </aside>
+      </div>
+    </section>
   );
 }
 
@@ -66,6 +224,23 @@ export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () 
   const storyboard = job?.storyboard;
   const finished = !!job && job.status !== 'queued' && job.status !== 'running';
   const lastLog = [...(job?.events ?? [])].reverse().find((e) => e.type === 'log' || e.type === 'warning');
+
+  // undefined : pas encore choisi, la première scène s'ouvre dès que le storyboard existe. null : timeline.
+  const [choice, setChoice] = useState<string | null | undefined>(undefined);
+  const selectedId = choice === undefined ? (storyboard?.scenes[0]?.id ?? null) : choice;
+
+  // Échap revient à la timeline, les flèches passent d'une scène à l'autre.
+  useEffect(() => {
+    if (!storyboard || selectedId === null) return;
+    const ids = storyboard.scenes.map((s) => s.id);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setChoice(null);
+      else if (e.key === 'ArrowLeft') setChoice(neighbourSceneId(ids, selectedId, -1));
+      else if (e.key === 'ArrowRight') setChoice(neighbourSceneId(ids, selectedId, 1));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [storyboard, selectedId]);
 
   // Quitter pendant la génération l'annule : sinon elle continuerait en tâche de fond. Sans effet si le job est terminé.
   const leave = async () => {
@@ -113,6 +288,7 @@ export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () 
   }
 
   const ready = storyboard.scenes.filter((s) => s.html).length;
+  const selected = storyboard.scenes.find((s) => s.id === selectedId);
   return (
     <>
       {back}
@@ -124,20 +300,17 @@ export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () 
       )}
       {job?.status === 'error' && <p className="alert" role="alert">{job.error ?? 'La génération a échoué.'}</p>}
       {job?.status === 'cancelled' && <p className="alert" role="alert">Génération annulée : les maquettes restantes ne seront pas créées.</p>}
-      <ol className="flow">
-        {storyboard.scenes.map((scene, i) => (
-          <Fragment key={scene.id}>
-            {i > 0 && (
-              <li className="flow-arrow" aria-hidden="true">
-                <Arrow />
-              </li>
-            )}
-            <li>
-              <SceneCard scene={scene} index={i} generating={!finished} />
-            </li>
-          </Fragment>
-        ))}
-      </ol>
+      {selected ? (
+        <SceneEditor
+          scenes={storyboard.scenes}
+          scene={selected}
+          generating={!finished}
+          onSelect={setChoice}
+          onExit={() => setChoice(null)}
+        />
+      ) : (
+        <SceneTimeline scenes={storyboard.scenes} generating={!finished} onSelect={setChoice} />
+      )}
     </>
   );
 }
