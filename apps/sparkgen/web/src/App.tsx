@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import AccountMenu, { type Account } from '@sparks/ui/AccountMenu';
 import AppHeader from '@sparks/ui/AppHeader';
-import { getJob, type HistoryItem, openHistory } from './api.ts';
+import { getAccess, getJob, type Access, type HistoryItem, openHistory } from './api.ts';
 import { ScriptScreen } from './ScriptScreen.tsx';
 import { StoryboardScreen } from './StoryboardScreen.tsx';
 import { HistoryScreen } from './HistoryScreen.tsx';
 import { AdminStatsScreen } from './AdminStatsScreen.tsx';
+import { AccessRequestsScreen } from './AccessRequestsScreen.tsx';
+import { BetaGate } from './BetaGate.tsx';
 
-type View = 'script' | 'history' | 'stats';
+type View = 'script' | 'history' | 'stats' | 'requests';
 
 const newSessionId = (): string => crypto.randomUUID();
 
@@ -33,6 +35,11 @@ export function App() {
   const [jobId, setJobId] = useState<string | null>(null);
   const [view, setView] = useState<View>('script');
   const me = useMe();
+  // Accès (administrateur, liste blanche, demande en cours) : sans accès autorisé, la popup bêta bloque l'écran.
+  const [access, setAccess] = useState<Access>();
+  useEffect(() => {
+    getAccess().then(setAccess).catch(() => {});
+  }, []);
 
   const logout = () => fetch('/auth/logout', { method: 'POST' }).then(() => window.location.assign('/'));
 
@@ -91,6 +98,17 @@ export function App() {
                       Statistiques de consommation
                     </button>
                   )}
+                  {me.admin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        close();
+                        show('requests');
+                      }}
+                    >
+                      Demandes d'accès
+                    </button>
+                  )}
                 </>
               )}
             />
@@ -104,6 +122,8 @@ export function App() {
           <HistoryScreen onBack={() => setView('script')} onOpen={openItem} />
         ) : view === 'stats' ? (
           <AdminStatsScreen onBack={() => setView('script')} />
+        ) : view === 'requests' ? (
+          <AccessRequestsScreen onBack={() => setView('script')} />
         ) : (
           <ScriptScreen
             script={script}
@@ -116,6 +136,13 @@ export function App() {
           />
         )}
       </main>
+      {access && !access.allowed && (
+        <BetaGate
+          request={access.request}
+          onSent={(r) => setAccess((a) => a && { ...a, request: r })}
+          onBack={() => window.location.assign('/')}
+        />
+      )}
       <div className="version">v{__APP_VERSION__}</div>
     </>
 

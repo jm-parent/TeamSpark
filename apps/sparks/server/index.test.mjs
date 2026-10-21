@@ -69,7 +69,7 @@ test('/api/sparks/me : Studio injoignable, simple utilisateur', async () => {
   assert.equal((await res.json()).admin, false);
 });
 
-test('Gen est réservé aux administrateurs : 401 sans session, 403 pour un non-admin, relais pour un admin', async () => {
+test('Gen : la page et son API sont relayées à tout compte connecté ; l’accès est contrôlé par Gen', async () => {
   assert.equal((await app.request('http://sparks.test/gen/')).status, 401);
 
   const member = createApp({
@@ -78,13 +78,28 @@ test('Gen est réservé aux administrateurs : 401 sans session, 403 pour un non-
     serveFront: false,
   });
   seen.length = 0;
-  const denied = await member.request('http://sparks.test/gen/api/x', { headers: { cookie } });
-  assert.equal(denied.status, 403);
-  assert.equal((await member.request('http://sparks.test/gen', { headers: { cookie } })).status, 403);
-  assert.equal(seen.length, 0);
+  const page = await member.request('http://sparks.test/gen/moved', { headers: { cookie } });
+  assert.equal(page.status, 302);
+  assert.equal(seen.length, 1);
 
-  const ok = await app.request('http://sparks.test/gen/api/x', { headers: { cookie } });
+  const ok = await member.request('http://sparks.test/gen/api/x', { headers: { cookie } });
   assert.equal((await ok.json()).path, '/api/x');
+});
+
+test('Gen : un non-admin peut demander l’accès bêta et atteindre les routes d’accès (Gen répond 403 au besoin)', async () => {
+  const member = createApp({
+    env: { STUDIO_URL: 'http://studio.internal:3001', GEN_URL: 'http://gen.internal:3002' },
+    fetchImpl: (req) => (new URL(req.url).pathname === '/api/me' ? Response.json({ admin: false }) : fakeUpstream(req)),
+    serveFront: false,
+  });
+  seen.length = 0;
+  const request = await member.request('http://sparks.test/gen/api/sparkgen/beta-request', { method: 'POST', headers: { cookie } });
+  assert.equal(request.status, 200);
+  assert.equal(seen[0].path, '/api/sparkgen/beta-request');
+
+  const list = await member.request('http://sparks.test/gen/api/sparkgen/beta-requests', { headers: { cookie } });
+  assert.equal(list.status, 200);
+  assert.equal(seen.at(-1).path, '/api/sparkgen/beta-requests');
 });
 
 test('/auth/login redirige vers GitHub et refuse un « next » externe', async () => {

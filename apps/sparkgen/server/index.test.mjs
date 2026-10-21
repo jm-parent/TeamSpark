@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from './index.mjs';
 import { createUsageStore } from './usage.mjs';
 import { createSessions } from './sessions.mjs';
+import { createAccessStore } from './access.mjs';
 import { endJob } from './jobs.mjs';
 import { storyboard } from './storyboard.fixture.mjs';
 import { COOKIE, seal } from '@sparks/auth';
@@ -17,11 +18,13 @@ const jobsDir = mkdtempSync(join(here, '.index-test-'));
 const usageDir = mkdtempSync(join(here, '.index-test-usage-'));
 const statsDir = mkdtempSync(join(here, '.index-test-stats-'));
 const historyDir = mkdtempSync(join(here, '.index-test-history-'));
+const accessDir = mkdtempSync(join(here, '.index-test-access-'));
 after(() => {
   rmSync(jobsDir, { recursive: true, force: true });
   rmSync(usageDir, { recursive: true, force: true });
   rmSync(statsDir, { recursive: true, force: true });
   rmSync(historyDir, { recursive: true, force: true });
+  rmSync(accessDir, { recursive: true, force: true });
 });
 
 const sessionCookie = (id) => `${COOKIE}=${seal({ token: `token-${id}`, id, login: `user${id}`, exp: Date.now() + 60_000 })}`;
@@ -35,6 +38,8 @@ const fakeWorker = ({ jobId, jobDir }) => {
   writeFileSync(join(jobDir, 'storyboard.json'), JSON.stringify(storyboard()));
   endJob(jobId, 'done');
 };
+// Par défaut tous les comptes de test sont autorisés ; les tests d’accès passent un store réel.
+const allowAll = (store) => ({ ...store, isAllowed: async () => true });
 const makeApp = (overrides = {}, id = 1) =>
   withSession(
     createApp({
@@ -42,6 +47,7 @@ const makeApp = (overrides = {}, id = 1) =>
       startWorker: fakeWorker,
       usageStore: createUsageStore({ dir: usageDir }),
       historyStore: createSessions({ dir: historyDir }),
+      accessStore: allowAll(createAccessStore({ dir: accessDir })),
       admins: new Set(['user1']),
       ...overrides,
     }),
@@ -50,6 +56,66 @@ const makeApp = (overrides = {}, id = 1) =>
 
 const post = (app, path, body) =>
   app.request(`/api/sparkgen${path}`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) });
+
+test('demande d’accès bêta : création, idempotence, limite et liste admin', async () => {
+  const app = makeApp({ accessStore: createAccessStore({ dir: accessDir }) }, 20);
+  const asJson = async (res) => ({ status: res.status, body: await res.json() });
+  const send = (method, body) =>
+    app.request(method === 'GET' ? '/api/sparkgen/access' : '/api/sparkgen/beta-request', {
+      method,
+      headers: JSON_HEADERS,
+      body: body && JSON.stringify(body),
+    });
+
+  assert.deepEqual(await asJson(await send('GET')), {
+    status: 200,
+    body: { admin: false, allowed: false, request: null },
+  });
+
+  const created = await asJson(await send('POST', { message: 'Je veux tester' }));
+  assert.equal(created.status, 201);
+  assert.equal(created.body.request.login, 'user20');
+  assert.equal(created.body.request.message, 'Je veux tester');
+
+  const again = await asJson(await send('POST', { message: 'autre message' }));
+  assert.equal(again.status, 200);
+  assert.equal(again.body.request.requestedAt, created.body.request.requestedAt);
+  assert.equal(again.body.request.message, 'Je veux tester');
+
+  assert.equal((await asJson(await send('GET'))).body.request.requestedAt, created.body.request.requestedAt);
+
+  const tooLong = await send('POST', { message: 'x'.repeat(501) });
+  assert.equal(tooLong.status, 400);
+
+  assert.equal((await app.request('/api/sparkgen/beta-requests')).status, 403);
+  const listed = await asJson(await makeApp({}, 1).request('/api/sparkgen/beta-requests'));
+  assert.equal(listed.status, 200);
+  assert.ok(listed.body.requests.some((r) => r.login === 'user20' && r.message === 'Je veux tester'));
+});
+
+test('liste blanche : accès à l’API réservé aux comptes approuvés, approbation réservée aux admins', async () => {
+  const accessStore = createAccessStore({ dir: accessDir });
+  const as = (id) => makeApp({ accessStore }, id);
+  const admin = as(1);
+  const usage = (app) => app.request('/api/sparkgen/usage');
+  const put = (app, account) => app.request(`/api/sparkgen/whitelist/${account}`, { method: 'PUT' });
+  const del = (app, account) => app.request(`/api/sparkgen/whitelist/${account}`, { method: 'DELETE' });
+
+  assert.equal((await post(as(60), '/beta-request', { message: 'Bonjour' })).status, 201);
+  assert.equal((await usage(as(60))).status, 403);
+  assert.equal((await put(as(60), '60')).status, 403);
+  assert.equal((await put(admin, '999')).status, 404);
+
+  assert.equal((await put(admin, '60')).status, 200);
+  assert.equal((await usage(as(60))).status, 200);
+  const access = await (await as(60).request('/api/sparkgen/access')).json();
+  assert.deepEqual([access.admin, access.allowed, access.request.approved], [false, true, true]);
+
+  assert.equal((await put(as(61), '60')).status, 403);
+  assert.equal((await del(admin, '60')).status, 200);
+  assert.equal((await usage(as(60))).status, 403);
+  assert.equal((await usage(admin)).status, 200);
+});
 
 test('un script valide crée un job et expose le storyboard', async () => {
   const app = makeApp();

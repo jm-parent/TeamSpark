@@ -919,6 +919,11 @@ button.secondary.danger {
   background: rgb(0 0 0 / 45%);
 }
 
+.modal-backdrop.blurred {
+  background: rgb(0 0 0 / 30%);
+  backdrop-filter: blur(8px);
+}
+
 .modal {
   width: min(420px, calc(100vw - 32px));
   padding: 20px;
@@ -940,6 +945,46 @@ button.secondary.danger {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 12px;
+}
+
+.beta-field {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+}
+
+.access-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.access-table th,
+.access-table td {
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.access-table th {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.access-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.access-table .badge,
+.access-table td > button {
+  white-space: nowrap;
+}
+
+.access-table td > button {
+  padding: 4px 10px;
+  font-size: 13px;
 }
 
 @media (max-width: 760px) {

@@ -15,6 +15,7 @@ import { createSdkAsk, writeAtomic } from './worker.mjs';
 import { killTree, startWorker as defaultStartWorker } from './runner.mjs';
 import { averagesOf, buildRecord, byLogin, createUsageStore, toCsv, totalsOf } from './usage.mjs';
 import { SessionError, TITLE_MAX, createSessions, defaultTitle } from './sessions.mjs';
+import { MESSAGE_MAX, createAccessStore } from './access.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const WEB_DIST = fileURLToPath(new URL('../web/dist', import.meta.url));
@@ -107,6 +108,10 @@ export function createApp({
   historyStore = createSessions({
     url: process.env.SPARKGEN_HISTORY_URL,
     dir: process.env.SPARKGEN_HISTORY_DIR ?? join(here, '..', '.history'),
+  }),
+  accessStore = createAccessStore({
+    url: process.env.SPARKGEN_USAGE_URL,
+    dir: process.env.SPARKGEN_USAGE_DIR ?? join(here, '..', '.usage'),
   }),
 } = {}) {
   const app = new Hono();
@@ -252,6 +257,15 @@ export function createApp({
     '*',
     bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: 'Requête trop volumineuse.' }, 413) }),
   );
+
+  // Accès à StoryBoard : administrateurs et comptes sur la liste blanche. Seules les routes de demande d'invitation restent ouvertes.
+  const OPEN_ROUTES = new Set(['/api/sparkgen/access', '/api/sparkgen/beta-request']);
+  api.use('*', async (c, next) => {
+    if (OPEN_ROUTES.has(c.req.path)) return next();
+    const { account, login } = c.get('user');
+    if (isAdmin(login) || (await accessStore.isAllowed(account))) return next();
+    return c.json({ error: 'Accès réservé aux comptes autorisés.' }, 403);
+  });
 
   api.post('/script/improve', async (c) => {
     const { script, error } = await readScript(c);
@@ -498,6 +512,51 @@ export function createApp({
     }
     return c.json({ totals: totalsOf(records), byLogin: byLogin(records), averages: averagesOf(records) });
   });
+
+  // État d'accès du compte courant : administrateur, autorisé (liste blanche) et sa demande éventuelle.
+  api.get('/access', async (c) => {
+    const { account, login } = c.get('user');
+    const admin = isAdmin(login);
+    return c.json({
+      admin,
+      allowed: admin || (await accessStore.isAllowed(account)),
+      request: await accessStore.get(account),
+    });
+  });
+
+  api.post('/beta-request', async (c) => {
+    try {
+      const body = await readBody(c);
+      const message = typeof body.message === 'string' ? body.message.trim() : '';
+      if (message.length > MESSAGE_MAX) return c.json({ error: `Message limité à ${MESSAGE_MAX} caractères.` }, 400);
+      const { account, login, name } = c.get('user');
+      const existing = await accessStore.get(account);
+      if (existing) return c.json({ request: existing });
+      return c.json({ request: await accessStore.create({ account, login, name }, message) }, 201);
+    } catch (err) {
+      return fail(c, err, 400);
+    }
+  });
+
+  // Liste des demandes d'accès, les plus récentes d'abord. Réservé aux administrateurs (STUDIO_ADMINS).
+  api.get('/beta-requests', async (c) => {
+    if (!isAdmin(c.get('user').login)) return c.json({ error: 'Réservé aux administrateurs.' }, 403);
+    return c.json({ requests: await accessStore.all() });
+  });
+
+  // Ajout (PUT) ou retrait (DELETE) de la liste blanche, à partir d'une demande. Réservé aux administrateurs.
+  const setWhitelisted = (approved) => async (c) => {
+    if (!isAdmin(c.get('user').login)) return c.json({ error: 'Réservé aux administrateurs.' }, 403);
+    try {
+      const record = await accessStore.setApproved(c.req.param('account'), approved);
+      if (!record) return c.json({ error: 'Demande introuvable.' }, 404);
+      return c.json({ request: record });
+    } catch (err) {
+      return fail(c, err, 400);
+    }
+  };
+  api.put('/whitelist/:account', setWhitelisted(true));
+  api.delete('/whitelist/:account', setWhitelisted(false));
 
   // Brouillon du script d'une session d'écriture, enregistré pendant la saisie. Script vide : brouillon supprimé.
   api.put('/drafts/:id', async (c) => {
