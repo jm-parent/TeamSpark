@@ -14,9 +14,11 @@ process.env.SESSION_SECRET = 'test-secret';
 const here = dirname(fileURLToPath(import.meta.url));
 const jobsDir = mkdtempSync(join(here, '.index-test-'));
 const usageDir = mkdtempSync(join(here, '.index-test-usage-'));
+const statsDir = mkdtempSync(join(here, '.index-test-stats-'));
 after(() => {
   rmSync(jobsDir, { recursive: true, force: true });
   rmSync(usageDir, { recursive: true, force: true });
+  rmSync(statsDir, { recursive: true, force: true });
 });
 
 const sessionCookie = (id) => `${COOKIE}=${seal({ token: `token-${id}`, id, login: `user${id}`, exp: Date.now() + 60_000 })}`;
@@ -167,16 +169,18 @@ test('la consommation d’une génération est archivée et visible par son comp
 });
 
 test('une amélioration est archivée, même en échec ; statistiques et CSV réservés aux administrateurs', async () => {
+  const statsStore = createUsageStore({ dir: statsDir });
   const ok = makeApp({
+    usageStore: statsStore,
     improveScript: async ({ onUsage }) => {
       onUsage({ step: 'improve', model: 'm', inputTokens: 1, outputTokens: 2, totalNanoAiu: 1_000_000_000 });
       return 'Texte amélioré';
     },
   }, 14);
   assert.equal((await post(ok, '/script/improve', { script: 'a' })).status, 200);
-  assert.equal((await post(makeApp({ improveScript: async () => { throw new Error('boom'); } }, 15), '/script/improve', { script: 'a' })).status, 502);
+  assert.equal((await post(makeApp({ usageStore: statsStore, improveScript: async () => { throw new Error('boom'); } }, 15), '/script/improve', { script: 'a' })).status, 502);
 
-  const admin = makeApp({}, 1);
+  const admin = makeApp({ usageStore: statsStore }, 1);
   assert.equal((await admin.request('/api/sparkgen/usage').then((r) => r.json())).admin, true);
   const stats = await (await admin.request('/api/sparkgen/admin/stats')).json();
   const byLogin = Object.fromEntries(stats.byLogin.map((r) => [r.login, r]));
@@ -184,6 +188,10 @@ test('une amélioration est archivée, même en échec ; statistiques et CSV ré
   assert.equal(byLogin.user14.aiu, 1);
   assert.equal(byLogin.user15.generations, 1);
   assert.equal(byLogin.user15.calls, 0);
+  // Deux améliorations archivées (une en échec à 0 AIU) : moyenne 0,5 AIU.
+  assert.deepEqual(stats.averages.improve, { aiu: 0.5, samples: 2 });
+  assert.deepEqual(stats.averages.creation, { aiu: null, samples: 0 });
+  assert.deepEqual(stats.averages.scenes, []);
 
   assert.equal((await makeApp({}, 14).request('/api/sparkgen/admin/stats')).status, 403);
 

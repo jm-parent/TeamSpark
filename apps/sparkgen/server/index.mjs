@@ -13,7 +13,7 @@ import { STORYBOARD_LIMITS } from './storyboard.mjs';
 import { buildImproveScriptPrompt } from './prompts.mjs';
 import { createSdkAsk } from './worker.mjs';
 import { killTree, startWorker as defaultStartWorker } from './runner.mjs';
-import { buildRecord, byLogin, createUsageStore, toCsv, totalsOf } from './usage.mjs';
+import { averagesOf, buildRecord, byLogin, createUsageStore, toCsv, totalsOf } from './usage.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const WEB_DIST = fileURLToPath(new URL('../web/dist', import.meta.url));
@@ -271,7 +271,7 @@ export function createApp({
       // BOM : Excel lit l'UTF-8 correctement.
       return c.body('\uFEFF' + toCsv(records));
     }
-    return c.json({ totals: totalsOf(records), byLogin: byLogin(records) });
+    return c.json({ totals: totalsOf(records), byLogin: byLogin(records), averages: averagesOf(records) });
   });
 
   app.route('/api/sparkgen', api);

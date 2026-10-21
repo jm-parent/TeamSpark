@@ -161,6 +161,63 @@ button:disabled {
   margin-right: 1.5em;
 }
 
+.version {
+  position: fixed;
+  right: 12px;
+  bottom: 8px;
+  font-size: 0.75rem;
+  color: var(--muted);
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 220px;
+  padding: 12px 16px;
+  border: 1px solid var(--border, #8884);
+  border-radius: 8px;
+}
+
+.kpi strong {
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.scene-chart {
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+}
+
+.scene-chart .axis {
+  stroke: var(--border, #8884);
+}
+
+.scene-chart .bar {
+  fill: var(--accent);
+}
+
+.scene-chart text {
+  fill: currentColor;
+  font-size: 12px;
+}
+
+.scene-chart .bar-samples {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
 .theme-bar {
   display: flex;
   align-items: center;

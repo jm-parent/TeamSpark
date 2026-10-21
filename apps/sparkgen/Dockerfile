@@ -19,6 +19,8 @@ RUN HOME=/root npm ci
 
 COPY packages packages
 COPY apps/sparkgen apps/sparkgen
+# Version affichée en bas à droite : le SHA du commit déployé (voir deploy-app.yml).
+ARG GIT_SHA=dev
 RUN HOME=/root npm run sparkgen:build
 
 USER sparks

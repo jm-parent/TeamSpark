@@ -8,6 +8,7 @@ export default defineConfig({
   root: 'web',
   base: '/gen/',
   plugins: [react(), tailwindcss()],
+  define: { __APP_VERSION__: JSON.stringify(process.env.GIT_SHA?.slice(0, 7) || 'dev') },
   server: {
     port: 5174,
     strictPort: true,

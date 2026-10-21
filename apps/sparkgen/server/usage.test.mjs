@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { buildRecord, createUsageStore, summarizeUsage, toCsv } from './usage.mjs';
+import { averagesOf, buildRecord, createUsageStore, summarizeUsage, toCsv } from './usage.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'sparkgen-usage-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -21,6 +21,36 @@ test('le résumé ignore les compteurs invalides et regroupe par nature d’éta
   assert.equal(s.aiu, 1.5);
   assert.equal(s.byStep.scene.calls, 2);
   assert.equal(s.byStep.plan.aiu, 1);
+});
+
+test('les moyennes séparent amélioration, création (étape plan) et coût par numéro de scène', () => {
+  const storyboard = (events) => buildRecord({ id: 's', account: '1', login: 'a', kind: 'storyboard', status: 'done', events });
+  const records = [
+    storyboard([
+      { step: 'plan', totalNanoAiu: 2_000_000_000 },
+      { step: 'scene-1', totalNanoAiu: 1_000_000_000 },
+      { step: 'scene-2', totalNanoAiu: 3_000_000_000 },
+    ]),
+    storyboard([
+      { step: 'plan', totalNanoAiu: 4_000_000_000 },
+      { step: 'scene-1', totalNanoAiu: 3_000_000_000 },
+    ]),
+    buildRecord({ id: 'i', account: '1', login: 'a', kind: 'improve', status: 'done', events: [{ step: 'improve', totalNanoAiu: 500_000_000 }] }),
+  ];
+  const avg = averagesOf(records);
+  assert.deepEqual(avg.creation, { aiu: 3, samples: 2 });
+  assert.deepEqual(avg.improve, { aiu: 0.5, samples: 1 });
+  // Scène 1 : (1 + 3) / 2 appels ; scène 2 : 3 / 1 appel.
+  assert.deepEqual(avg.scenes, [
+    { scene: 1, aiu: 2, samples: 2 },
+    { scene: 2, aiu: 3, samples: 1 },
+  ]);
+});
+
+test('une génération sans étape plan n’entre pas dans la moyenne de création', () => {
+  const r = buildRecord({ id: 'x', account: '1', login: 'a', kind: 'storyboard', status: 'error', events: [{ step: 'scene-1', totalNanoAiu: 1_000_000_000 }] });
+  assert.deepEqual(averagesOf([r]).creation, { aiu: null, samples: 0 });
+  assert.deepEqual(averagesOf([]).scenes, []);
 });
 
 test('le CSV échappe les champs contenant « ; » ou des guillemets', () => {

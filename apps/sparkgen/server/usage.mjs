@@ -16,13 +16,18 @@ const safeId = (v) => {
   return s;
 };
 
-// « scene-3 » est compté dans « scene » : les étapes se lisent par nature, le détail reste dans `calls`.
+// « scene-3 » est compté dans « scene » : les étapes se lisent par nature, le détail reste dans `calls` et `byScene`.
 const stepKind = (step) => String(step ?? 'ask').replace(/-\d+$/, '');
+const sceneNumber = (step) => {
+  const m = /-(\d+)$/.exec(String(step ?? ''));
+  return m ? Number(m[1]) : null;
+};
 
 // events : { step, inputTokens, outputTokens, totalNanoAiu }, un par appel facturé.
 export function summarizeUsage(events) {
   const total = { calls: 0, aiuCalls: 0, inputTokens: 0, outputTokens: 0, nanoAiu: 0 };
   const byStep = {};
+  const byScene = {};
   for (const event of events) {
     const input = count(event.inputTokens);
     const output = count(event.outputTokens);
@@ -36,10 +41,20 @@ export function summarizeUsage(events) {
       bucket.outputTokens += output;
       bucket.nanoAiu += aiu;
     }
+    const scene = sceneNumber(event.step);
+    if (scene !== null) {
+      byScene[scene] ??= { calls: 0, nanoAiu: 0 };
+      byScene[scene].calls++;
+      byScene[scene].nanoAiu += aiu;
+    }
     if (aiuKnown) total.aiuCalls++;
   }
   const toAiu = ({ nanoAiu, ...rest }) => ({ ...rest, aiu: nanoAiu / NANO_AIU_PER_AIU });
-  return { ...toAiu(total), byStep: Object.fromEntries(Object.entries(byStep).map(([k, v]) => [k, toAiu(v)])) };
+  return {
+    ...toAiu(total),
+    byStep: Object.fromEntries(Object.entries(byStep).map(([k, v]) => [k, toAiu(v)])),
+    byScene: Object.fromEntries(Object.entries(byScene).map(([k, v]) => [k, toAiu(v)])),
+  };
 }
 
 export function buildRecord({ id, account, login, kind, status, scenes = 0, events, endedAt = new Date().toISOString() }) {
@@ -66,6 +81,31 @@ export function byLogin(records) {
     groups.set(login, [...(groups.get(login) ?? []), r]);
   }
   return [...groups].map(([login, rs]) => ({ login, ...totalsOf(rs) })).sort((a, b) => b.aiu - a.aiu);
+}
+
+// Moyennes de la page admin. Une génération sans l'étape concernée ne compte pas dans sa moyenne.
+// scenes : coût moyen par numéro de scène (une barre par scène), pondéré par le nombre d'appels.
+export function averagesOf(records) {
+  const sumOf = (rs, pick) => rs.reduce((s, r) => s + pick(r), 0);
+  const mean = (sum, n) => (n ? sum / n : null);
+  const improves = records.filter((r) => r.kind === 'improve');
+  const plans = records.filter((r) => r.kind === 'storyboard' && r.usage.byStep.plan);
+  const scenes = new Map();
+  for (const r of records) {
+    for (const [n, s] of Object.entries(r.usage.byScene ?? {})) {
+      const acc = scenes.get(n) ?? { aiu: 0, samples: 0 };
+      acc.aiu += s.aiu;
+      acc.samples += s.calls;
+      scenes.set(n, acc);
+    }
+  }
+  return {
+    improve: { aiu: mean(sumOf(improves, (r) => r.usage.aiu), improves.length), samples: improves.length },
+    creation: { aiu: mean(sumOf(plans, (r) => r.usage.byStep.plan.aiu), plans.length), samples: plans.length },
+    scenes: [...scenes]
+      .map(([scene, { aiu, samples }]) => ({ scene: Number(scene), aiu: aiu / samples, samples }))
+      .sort((a, b) => a.scene - b.scene),
+  };
 }
 
 const CSV_HEADER = ['date', 'login', 'type', 'statut', 'scenes', 'appels', 'jetons_entree', 'jetons_sortie', 'aiu'];
