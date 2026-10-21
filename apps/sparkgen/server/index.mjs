@@ -369,6 +369,21 @@ export function createApp({
     }
   });
 
+  // Supprime une scène. Refusée pendant une génération, et pour la dernière scène (une maquette garde au moins une scène).
+  api.delete('/jobs/:id/scenes/:sceneId', (c) => {
+    try {
+      const { job, storyboard, index } = ownScene(c);
+      if (ACTIVE_STATUSES.includes(getJob(job.id).status))
+        return c.json({ error: 'Génération en cours : supprimez la scène une fois la génération terminée.' }, 409);
+      if (storyboard.scenes.length <= 1) return c.json({ error: 'Une maquette doit garder au moins une scène.' }, 400);
+      const next = { ...storyboard, scenes: storyboard.scenes.filter((_, i) => i !== index) };
+      writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(next, null, 2));
+      return c.json({ scenes: next.scenes });
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+
   // Réordonne les scènes : `ids` doit contenir exactement les ids actuels, dans le nouvel ordre.
   api.put('/jobs/:id/scenes/order', async (c) => {
     try {

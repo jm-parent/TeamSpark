@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type DragEvent } from 'react';
-import { cancelJob, insertScene, reorderScenes, type Scene, type Storyboard, type Theme } from './api.ts';
+import { cancelJob, deleteScene, insertScene, reorderScenes, type Scene, type Storyboard, type Theme } from './api.ts';
 import { moveSceneId, neighbourSceneId } from './sceneNavigation.ts';
 import { SceneDetails } from './SceneDetails.tsx';
 import { ScenePreview } from './ScenePreview.tsx';
@@ -67,6 +67,7 @@ function SceneEditor({
   onChanged,
   onInsert,
   onReorder,
+  onDelete,
 }: {
   jobId: string;
   scenes: Scene[];
@@ -78,6 +79,7 @@ function SceneEditor({
   onChanged: () => void;
   onInsert: (index: number) => void;
   onReorder: (ids: string[]) => void;
+  onDelete: (id: string) => void;
 }) {
   const index = scenes.findIndex((s) => s.id === scene.id);
   const stripRef = useRef<HTMLOListElement>(null);
@@ -155,6 +157,17 @@ function SceneEditor({
                 label={`Scène ${i + 1} : ${s.titre}`}
                 onSelect={() => onSelect(s.id)}
               />
+              {finished && scenes.length > 1 && (
+                <button
+                  type="button"
+                  className="scene-delete"
+                  aria-label={`Supprimer la scène ${i + 1}`}
+                  title="Supprimer la scène"
+                  onClick={() => onDelete(s.id)}
+                >
+                  ×
+                </button>
+              )}
             </li>
           </Fragment>
         ))}
@@ -302,6 +315,22 @@ export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () 
     }
   };
 
+  // Après suppression, la scène suivante (ou la précédente en fin de liste) s'ouvre si la scène supprimée était ouverte.
+  const remove = async (sceneId: string) => {
+    if (!storyboard || !window.confirm('Supprimer cette scène ?')) return;
+    setActionError(null);
+    const ids = storyboard.scenes.map((s) => s.id);
+    const at = ids.indexOf(sceneId);
+    const fallback = ids[at + 1] ?? ids[at - 1];
+    try {
+      await deleteScene(jobId, sceneId);
+      await reload();
+      if (selectedId === sceneId) setChoice(fallback);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Suppression de la scène impossible.');
+    }
+  };
+
   const back = (
     <div className="app-toolbar">
       <button type="button" className="secondary" onClick={leave}>
@@ -366,6 +395,7 @@ export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () 
           onChanged={() => setRefreshKey((k) => k + 1)}
           onInsert={insert}
           onReorder={reorder}
+          onDelete={remove}
         />
       )}
     </>

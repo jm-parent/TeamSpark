@@ -163,6 +163,9 @@ export const insertScene = (jobId: string, index: number) =>
     'Ajout de la scène impossible.',
   );
 
+export const deleteScene = (jobId: string, sceneId: string) =>
+  request<{ scenes: Scene[] }>(scenePath(jobId, sceneId), { method: 'DELETE' }, 'Suppression de la scène impossible.');
+
 // `ids` doit contenir les ids actuels, dans le nouvel ordre.
 export const reorderScenes = (jobId: string, ids: string[]) =>
   request<{ scenes: Scene[] }>(

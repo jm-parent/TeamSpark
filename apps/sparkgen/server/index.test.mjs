@@ -349,6 +349,34 @@ test('réordonner les scènes est refusé pendant une génération', async () =>
   assert.equal((await send(app, 'PUT', `/jobs/${id}/scenes/order`, { ids: ['s2', 's1'] })).status, 409);
 });
 
+test('supprimer une scène la retire de la maquette ; la dernière scène ne peut pas être supprimée', async () => {
+  const app = makeApp({}, 40);
+  const id = await doneJob(app);
+  assert.equal((await send(makeApp({}, 41), 'DELETE', `/jobs/${id}/scenes/s1`)).status, 404);
+  assert.equal((await send(app, 'DELETE', `/jobs/${id}/scenes/zz`)).status, 404);
+
+  const res = await send(app, 'DELETE', `/jobs/${id}/scenes/s1`);
+  assert.equal(res.status, 200);
+  assert.deepEqual((await res.json()).scenes.map((s) => s.id), ['s2']);
+  const { storyboard: saved } = await jobOf(app, id);
+  assert.deepEqual(saved.scenes.map((s) => s.id), ['s2']);
+  assert.equal(saved.scenes[0].description, 'Description s2');
+
+  const last = await send(app, 'DELETE', `/jobs/${id}/scenes/s2`);
+  assert.equal(last.status, 400);
+  assert.match((await last.json()).error, /au moins une scène/);
+  assert.deepEqual((await jobOf(app, id)).storyboard.scenes.map((s) => s.id), ['s2']);
+});
+
+test('supprimer une scène est refusé pendant une génération', async () => {
+  let hold = false;
+  const app = makeApp({ startWorker: (args) => { if (!hold) fakeWorker(args); } }, 42);
+  const id = await doneJob(app);
+  hold = true;
+  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s1/regenerate`)).status, 202);
+  assert.equal((await send(app, 'DELETE', `/jobs/${id}/scenes/s2`)).status, 409);
+});
+
 test('régénérer une maquette remet le job en file en mode scène ; une seconde demande est refusée', async () => {
   const calls = [];
   let hold = false;
