@@ -6,9 +6,10 @@ type Props = {
   script: string;
   onScript: (script: string) => void;
   onCreated: (jobId: string) => void;
+  onUsage: () => void;
 };
 
-export function ScriptScreen({ script, onScript, onCreated }: Props) {
+export function ScriptScreen({ script, onScript, onCreated, onUsage }: Props) {
   const [previous, setPrevious] = useState<string | null>(null);
   const [improving, setImproving] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -99,6 +100,9 @@ export function ScriptScreen({ script, onScript, onCreated }: Props) {
           </button>
         )}
         <span className="spacer" />
+        <button type="button" className="secondary" disabled={busy} onClick={onUsage}>
+          Mes générations
+        </button>
         <button type="button" disabled={busy || empty} onClick={next}>
           {creating ? 'Création…' : 'Suivant →'}
         </button>

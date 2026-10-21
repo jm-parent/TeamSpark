@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './index.mjs';
+import { createUsageStore } from './usage.mjs';
 import { endJob } from './jobs.mjs';
 import { storyboard } from './storyboard.fixture.mjs';
 import { COOKIE, seal } from '@sparks/auth';
@@ -12,7 +13,11 @@ import { COOKIE, seal } from '@sparks/auth';
 process.env.SESSION_SECRET = 'test-secret';
 const here = dirname(fileURLToPath(import.meta.url));
 const jobsDir = mkdtempSync(join(here, '.index-test-'));
-after(() => rmSync(jobsDir, { recursive: true, force: true }));
+const usageDir = mkdtempSync(join(here, '.index-test-usage-'));
+after(() => {
+  rmSync(jobsDir, { recursive: true, force: true });
+  rmSync(usageDir, { recursive: true, force: true });
+});
 
 const sessionCookie = (id) => `${COOKIE}=${seal({ token: `token-${id}`, id, login: `user${id}`, exp: Date.now() + 60_000 })}`;
 const withSession = (app, id = 1) => ({
@@ -25,7 +30,11 @@ const fakeWorker = ({ jobId, jobDir }) => {
   writeFileSync(join(jobDir, 'storyboard.json'), JSON.stringify(storyboard()));
   endJob(jobId, 'done');
 };
-const makeApp = (overrides = {}, id = 1) => withSession(createApp({ jobsDir, startWorker: fakeWorker, ...overrides }), id);
+const makeApp = (overrides = {}, id = 1) =>
+  withSession(
+    createApp({ jobsDir, startWorker: fakeWorker, usageStore: createUsageStore({ dir: usageDir }), admins: new Set(['user1']), ...overrides }),
+    id,
+  );
 
 const post = (app, path, body) =>
   app.request(`/api/sparkgen${path}`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) });
@@ -115,4 +124,73 @@ test('améliorer : script vide → 400, échec du modèle → 502, une seule req
   assert.equal((await post(slow, '/script/improve', { script: 'a' })).status, 409);
   release();
   assert.equal((await first).status, 200);
+});
+
+// Worker factice : signale ses appels IA, termine le job puis appelle onEnd, comme le runner.
+const usageWorker = (calls) => ({ jobId, jobDir, onEvent, onEnd }) => {
+  writeFileSync(join(jobDir, 'storyboard.json'), JSON.stringify(storyboard()));
+  for (const call of calls) onEvent({ type: 'usage', ...call });
+  endJob(jobId, 'done');
+  onEnd(true);
+};
+// L'archive d'un job part après la fin du job : on attend qu'elle soit écrite.
+const waitFor = async (check) => {
+  for (let i = 0; i < 50; i++) {
+    const value = await check();
+    if (value) return value;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  throw new Error('délai dépassé');
+};
+
+test('la consommation d’une génération est archivée et visible par son compte seulement', async () => {
+  const calls = [
+    { step: 'plan', model: 'm', inputTokens: 100, outputTokens: 50, totalNanoAiu: 2_000_000_000 },
+    { step: 'scene-1', model: 'm', inputTokens: 10, outputTokens: 5, totalNanoAiu: 500_000_000 },
+  ];
+  const owner = makeApp({ startWorker: usageWorker(calls) }, 12);
+  assert.equal((await post(owner, '/storyboards', { script: 'a' })).status, 202);
+  const usage = await waitFor(async () => {
+    const body = await (await owner.request('/api/sparkgen/usage')).json();
+    return body.records.length ? body : null;
+  });
+  assert.equal(usage.records[0].kind, 'storyboard');
+  assert.equal(usage.records[0].status, 'done');
+  assert.equal(usage.records[0].scenes, 2);
+  assert.equal(usage.records[0].calls, 2);
+  assert.equal(usage.totals.inputTokens, 110);
+  assert.equal(usage.totals.aiu, 2.5);
+  assert.equal(usage.records[0].byStep.plan.aiu, 2);
+  assert.equal(usage.records[0].byStep.scene.calls, 1);
+  assert.equal(usage.admin, false);
+  assert.equal((await (await makeApp({}, 13).request('/api/sparkgen/usage')).json()).records.length, 0);
+});
+
+test('une amélioration est archivée, même en échec ; statistiques et CSV réservés aux administrateurs', async () => {
+  const ok = makeApp({
+    improveScript: async ({ onUsage }) => {
+      onUsage({ step: 'improve', model: 'm', inputTokens: 1, outputTokens: 2, totalNanoAiu: 1_000_000_000 });
+      return 'Texte amélioré';
+    },
+  }, 14);
+  assert.equal((await post(ok, '/script/improve', { script: 'a' })).status, 200);
+  assert.equal((await post(makeApp({ improveScript: async () => { throw new Error('boom'); } }, 15), '/script/improve', { script: 'a' })).status, 502);
+
+  const admin = makeApp({}, 1);
+  assert.equal((await admin.request('/api/sparkgen/usage').then((r) => r.json())).admin, true);
+  const stats = await (await admin.request('/api/sparkgen/admin/stats')).json();
+  const byLogin = Object.fromEntries(stats.byLogin.map((r) => [r.login, r]));
+  assert.equal(byLogin.user14.calls, 1);
+  assert.equal(byLogin.user14.aiu, 1);
+  assert.equal(byLogin.user15.generations, 1);
+  assert.equal(byLogin.user15.calls, 0);
+
+  assert.equal((await makeApp({}, 14).request('/api/sparkgen/admin/stats')).status, 403);
+
+  const csv = await admin.request('/api/sparkgen/admin/stats?format=csv');
+  assert.equal(csv.status, 200);
+  assert.match(csv.headers.get('content-type'), /text\/csv/);
+  const bytes = Buffer.from(await csv.arrayBuffer());
+  assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
+  assert.match(bytes.toString('utf8'), /^\uFEFFdate;login;type;statut;scenes;appels;jetons_entree;jetons_sortie;aiu\r\n.*;user14;improve;done;0;1;1;2;1,0000\r\n/s);
 });

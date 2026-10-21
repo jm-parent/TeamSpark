@@ -132,6 +132,35 @@ button:disabled {
   font-size: 0.85rem;
 }
 
+.usage-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+  font-size: 0.9rem;
+}
+
+.usage-table th,
+.usage-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border, #8884);
+}
+
+.usage-table td.num,
+.usage-table th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-table tr.usage-steps td {
+  border-bottom: 1px solid var(--border, #8884);
+  padding-top: 0;
+}
+
+.usage-step {
+  margin-right: 1.5em;
+}
+
 .theme-bar {
   display: flex;
   align-items: center;

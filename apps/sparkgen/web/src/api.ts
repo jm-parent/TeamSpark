@@ -77,3 +77,33 @@ export const getJob = (id: string) => request<Job>(`/jobs/${id}`, {}, 'Lecture d
 
 export const cancelJob = (id: string) =>
   request<{ status: Job['status'] }>(`/jobs/${id}/cancel`, { method: 'POST' }, 'Annulation impossible.');
+
+// Miroir de server/usage.mjs : totalsOf, byLogin et summaryOf (server/index.mjs).
+export type Totals = { generations: number; calls: number; inputTokens: number; outputTokens: number; aiu: number };
+
+export type StepUsage = { calls: number; inputTokens: number; outputTokens: number; aiu: number };
+
+export type UsageRecord = {
+  id: string;
+  kind: 'improve' | 'storyboard';
+  status: 'done' | 'error' | 'cancelled';
+  endedAt: string;
+  scenes: number;
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  aiu: number;
+  byStep: Record<string, StepUsage>;
+};
+
+export type Usage = { records: UsageRecord[]; totals: Totals; admin: boolean };
+
+export type AdminStats = { totals: Totals; byLogin: (Totals & { login: string })[] };
+
+export const getUsage = () => request<Usage>('/usage', {}, 'Lecture de la consommation impossible.');
+
+export const getAdminStats = () =>
+  request<AdminStats>('/admin/stats', {}, 'Statistiques indisponibles.');
+
+// Lien direct : le navigateur télécharge le CSV avec la session courante.
+export const adminCsvUrl = `${BASE}/admin/stats?format=csv`;

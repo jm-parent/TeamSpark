@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { serve } from '@hono/node-server';
 import { mkdirSync, mkdtempSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serveStatic } from '@hono/node-server/serve-static';
@@ -12,6 +13,7 @@ import { STORYBOARD_LIMITS } from './storyboard.mjs';
 import { buildImproveScriptPrompt } from './prompts.mjs';
 import { createSdkAsk } from './worker.mjs';
 import { killTree, startWorker as defaultStartWorker } from './runner.mjs';
+import { buildRecord, byLogin, createUsageStore, toCsv, totalsOf } from './usage.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const WEB_DIST = fileURLToPath(new URL('../web/dist', import.meta.url));
@@ -60,22 +62,42 @@ const stripFence = (text) => {
 };
 
 // Appel IA synchrone dans un dossier temporaire (le SDK y range son état), supprimé ensuite.
-async function defaultImprove({ token, prompt, dir }) {
+async function defaultImprove({ token, prompt, dir, onUsage }) {
   mkdirSync(dir, { recursive: true });
   const work = mkdtempSync(join(dir, 'improve-'));
-  const sdk = createSdkAsk({ token, jobDir: work });
+  const sdk = createSdkAsk({ token, jobDir: work, onUsage });
   try {
-    return await sdk.ask(prompt);
+    return await sdk.ask(prompt, 'improve');
   } finally {
     await sdk.stop();
     rmSync(work, { recursive: true, force: true });
   }
 }
 
+const parseAdmins = (csv = '') => new Set(csv.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean));
+const LIST_LIMIT = 100;
+const summaryOf = (r) => ({
+  id: r.id,
+  kind: r.kind,
+  status: r.status,
+  endedAt: r.endedAt,
+  scenes: r.scenes,
+  calls: r.usage.calls,
+  inputTokens: r.usage.inputTokens,
+  outputTokens: r.usage.outputTokens,
+  aiu: r.usage.aiu,
+  byStep: r.usage.byStep,
+});
+
 export function createApp({
   jobsDir = process.env.SPARKGEN_JOBS_DIR ?? join(here, '..', '.jobs'),
   startWorker = defaultStartWorker,
   improveScript = defaultImprove,
+  usageStore = createUsageStore({
+    url: process.env.SPARKGEN_USAGE_URL,
+    dir: process.env.SPARKGEN_USAGE_DIR ?? join(here, '..', '.usage'),
+  }),
+  admins = parseAdmins(process.env.STUDIO_ADMINS),
 } = {}) {
   const app = new Hono();
   const api = new Hono();
@@ -85,6 +107,9 @@ export function createApp({
   const improving = new Set();
   // Processus worker des jobs en cours, pour pouvoir les tuer à l'annulation.
   const workers = new Map();
+  // Appels IA d'un job en cours, archivés à la fin du job.
+  const usageEvents = new Map();
+  const isAdmin = (login) => admins.has(String(login ?? '').toLowerCase());
 
   const cancel = (jobId) => {
     if (!cancelJob(jobId)) return;
@@ -102,6 +127,20 @@ export function createApp({
     states.set(jobId, state);
   };
 
+  // Journal serveur seulement (pas de compte) : le suivi par compte passe par l'archive.
+  const addUsage = (jobId, event) => {
+    usageEvents.set(jobId, [...(usageEvents.get(jobId) ?? []), event]);
+    console.log(`[storyboard] ${event.step} · ${event.model ?? '?'} · ${event.inputTokens ?? '?'} entrée · ${event.outputTokens ?? '?'} sortie · ${event.totalNanoAiu ?? '?'} nano-AIU`);
+  };
+
+  const archive = async (record) => {
+    try {
+      await usageStore.archive(record);
+    } catch (err) {
+      console.error('[storyboard] archive de consommation impossible :', err.message);
+    }
+  };
+
   // La connexion GitHub est faite par l'app `sparks` ; ici on ne lit que le cookie de session partagé.
   app.use('/api/*', requireSession);
 
@@ -113,18 +152,30 @@ export function createApp({
   api.post('/script/improve', async (c) => {
     const { script, error } = await readScript(c);
     if (error) return c.json({ error }, 400);
-    const { account, token } = c.get('user');
+    const { account, login, token } = c.get('user');
     if (improving.has(account)) return c.json({ error: 'Amélioration déjà en cours.' }, 409);
     improving.add(account);
+    const events = [];
+    let status = 'error';
     try {
-      const reply = await improveScript({ token, prompt: buildImproveScriptPrompt({ script }), dir: jobsDir });
+      const reply = await improveScript({
+        token,
+        prompt: buildImproveScriptPrompt({ script }),
+        dir: jobsDir,
+        onUsage: (u) => {
+          events.push(u);
+          console.log(`[storyboard] ${u.step} · ${u.model ?? '?'} · ${u.inputTokens ?? '?'} entrée · ${u.outputTokens ?? '?'} sortie · ${u.totalNanoAiu ?? '?'} nano-AIU`);
+        },
+      });
       const improved = stripFence(reply).slice(0, STORYBOARD_LIMITS.scriptMax);
       if (improved === '') return c.json({ error: 'Réponse du modèle vide.' }, 502);
+      status = 'done';
       return c.json({ script: improved });
     } catch {
       return c.json({ error: 'Amélioration impossible.' }, 502);
     } finally {
       improving.delete(account);
+      await archive(buildRecord({ id: randomUUID(), account, login, kind: 'improve', status, events }));
     }
   });
 
@@ -132,7 +183,7 @@ export function createApp({
     const { script, error } = await readScript(c);
     if (error) return c.json({ error }, 400);
 
-    const { account, token } = c.get('user');
+    const { account, login, token } = c.get('user');
     // Un nouveau « Suivant » remplace la génération précédente du compte (un seul job actif par compte).
     const running = activeJobId(account);
     if (running) cancel(running);
@@ -151,8 +202,15 @@ export function createApp({
         jobDir: job.dir,
         token,
         timeoutMs: WORKER_TIMEOUT_MS,
-        onEvent: (e) => record(job.id, e),
-        onEnd: () => workers.delete(job.id),
+        onEvent: (e) => (e?.type === 'usage' ? addUsage(job.id, e) : record(job.id, e)),
+        onEnd: () => {
+          workers.delete(job.id);
+          // Appelé après la fin du job : le statut et les scènes sont déjà à jour.
+          const events = usageEvents.get(job.id) ?? [];
+          usageEvents.delete(job.id);
+          const scenes = readStoryboard(job.id)?.scenes?.length ?? 0;
+          archive(buildRecord({ id: job.id, account, login, kind: 'storyboard', status: getJob(job.id).status, scenes, events }));
+        },
       });
       if (worker?.child) workers.set(job.id, worker.child);
     } catch (err) {
@@ -189,6 +247,31 @@ export function createApp({
     } catch (err) {
       return fail(c, err, 400);
     }
+  });
+
+  // Consommation du compte : liste récente et totaux de toutes ses générations.
+  api.get('/usage', async (c) => {
+    const { account, login } = c.get('user');
+    const records = await usageStore.forAccount(account);
+    const newest = [...records].sort((a, b) => b.endedAt.localeCompare(a.endedAt));
+    return c.json({
+      records: newest.slice(0, LIST_LIMIT).map(summaryOf),
+      totals: totalsOf(records),
+      admin: isAdmin(login),
+    });
+  });
+
+  // Consommation de toutes les générations, par compte. Réservé aux administrateurs (STUDIO_ADMINS).
+  api.get('/admin/stats', async (c) => {
+    if (!isAdmin(c.get('user').login)) return c.json({ error: 'Réservé aux administrateurs.' }, 403);
+    const records = await usageStore.all();
+    if (c.req.query('format') === 'csv') {
+      c.header('Content-Type', 'text/csv; charset=utf-8');
+      c.header('Content-Disposition', 'attachment; filename="storyboard-consommation.csv"');
+      // BOM : Excel lit l'UTF-8 correctement.
+      return c.body('\uFEFF' + toCsv(records));
+    }
+    return c.json({ totals: totalsOf(records), byLogin: byLogin(records) });
   });
 
   app.route('/api/sparkgen', api);

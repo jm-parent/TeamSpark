@@ -53,7 +53,7 @@ export async function producePlan({ ask, script, emit = () => {} }) {
   let errors = [];
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     emit({ type: 'log', text: `Plan du storyboard (essai ${attempt}/${MAX_ATTEMPTS})` });
-    const result = parsePlanReply(await ask(current), script);
+    const result = parsePlanReply(await ask(current, 'plan'), script);
     if (result.ok) return result;
 
     errors = result.errors;
@@ -71,7 +71,7 @@ export async function produceMockups({ ask, storyboard, save, emit = () => {} })
   for (const [index, scene] of storyboard.scenes.entries()) {
     emit({ type: 'log', text: `Maquette de la scène ${index + 1}/${storyboard.scenes.length}` });
     try {
-      scene.html = sanitizeHtml(await ask(buildSceneHtmlPrompt({ storyboard, index })));
+      scene.html = sanitizeHtml(await ask(buildSceneHtmlPrompt({ storyboard, index }), `scene-${index + 1}`));
       save(storyboard);
       emit({ type: 'step', id: scene.id });
     } catch (e) {
@@ -133,9 +133,11 @@ function defaultEmit(ev) {
 
 // Client Copilot SDK, démarré au premier appel seulement.
 // Aucun outil n'est autorisé : le modèle doit seulement répondre par du texte (JSON, HTML ou script).
-export function createSdkAsk({ token, jobDir, timeoutMs = Number(process.env.SPARKGEN_TIMEOUT_MS) || 5 * 60_000 }) {
+// `onUsage` reçoit un événement par appel facturé, étiqueté par l'étape passée à `ask(prompt, étape)`.
+export function createSdkAsk({ token, jobDir, timeoutMs = Number(process.env.SPARKGEN_TIMEOUT_MS) || 5 * 60_000, onUsage = () => {} }) {
   let client;
   let session;
+  let step = 'ask';
   const start = async () => {
     client = new CopilotClient({
       useLoggedInUser: false,
@@ -150,9 +152,20 @@ export function createSdkAsk({ token, jobDir, timeoutMs = Number(process.env.SPA
       availableTools: [],
       onPermissionRequest: () => ({ kind: 'reject', feedback: 'Aucun outil n’est nécessaire : réponds uniquement par du texte.' }),
     });
+    session.on('assistant.usage', (e) => {
+      const d = e.data ?? {};
+      onUsage({
+        step,
+        model: d.model,
+        inputTokens: d.inputTokens,
+        outputTokens: d.outputTokens,
+        totalNanoAiu: d.copilotUsage?.totalNanoAiu,
+      });
+    });
   };
   return {
-    ask: async (prompt) => {
+    ask: async (prompt, label = 'ask') => {
+      step = label;
       if (!session) await start();
       const response = await session.sendAndWait({ prompt }, timeoutMs);
       return response?.data?.content ?? '';
@@ -168,7 +181,7 @@ async function main() {
   const token = (await new Promise((res) => createInterface({ input: process.stdin }).once('line', res))).trim();
   const jobDir = resolve(process.env.SPARKGEN_JOB_DIR ?? '');
   const mode = process.env.SPARKGEN_MODE;
-  const sdk = createSdkAsk({ token, jobDir });
+  const sdk = createSdkAsk({ token, jobDir, onUsage: (usage) => defaultEmit({ type: 'usage', ...usage }) });
 
   // Le runner nous termine au timeout : on arrête proprement le CLI Copilot avant de partir.
   process.on('SIGTERM', () => sdk.stop().finally(() => process.exit(143)));
