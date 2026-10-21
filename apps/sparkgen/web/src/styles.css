@@ -686,7 +686,83 @@ button.secondary.danger {
 
 .strip > li {
   flex: none;
+  position: relative;
   width: 200px;
+}
+
+/* Ajout : « + » entre deux scènes (visible au survol) et tuile en fin de bande. */
+.strip > .strip-gap {
+  width: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.strip-add {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--accent);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.strip-gap .strip-add {
+  opacity: 0;
+  transition: opacity 120ms;
+}
+
+.strip-gap:hover .strip-add,
+.strip-gap:focus-within .strip-add {
+  opacity: 1;
+}
+
+.strip-end {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.strip-end .strip-add {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-style: dashed;
+  border-radius: 16px;
+  font-size: 1.6rem;
+}
+
+.strip-end .strip-add span {
+  font-size: 0.9rem;
+}
+
+/* Glisser-déposer : scène source estompée, trait d'insertion à gauche de la scène ou de la tuile visée. */
+.strip > li.dragging {
+  opacity: 0.4;
+}
+
+.strip > li.drop-before::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 12px;
+  left: -6px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.strip > li[draggable='true'] .preview-hit {
+  cursor: grab;
 }
 
 .editor-bar {

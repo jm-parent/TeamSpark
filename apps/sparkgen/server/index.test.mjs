@@ -274,6 +274,81 @@ test('modifier une scène est refusé pendant une génération', async () => {
   assert.equal((await send(app, 'PATCH', `/jobs/${id}/scenes/s1`, { duree: 6 })).status, 409);
 });
 
+test('insérer une scène vide à une position donnée, ou en fin de liste', async () => {
+  const app = makeApp({}, 26);
+  const id = await doneJob(app);
+  const res = await send(app, 'POST', `/jobs/${id}/scenes`, { index: 1 });
+  assert.equal(res.status, 201);
+  const { scene } = await res.json();
+  assert.match(scene.id, /^s[0-9a-f]{8}$/);
+  assert.equal(scene.titre, 'Nouvelle scène');
+  assert.equal(scene.duree, 5);
+  const { storyboard: saved } = await jobOf(app, id);
+  assert.deepEqual(saved.scenes.map((s) => s.id), ['s1', scene.id, 's2']);
+  assert.equal(saved.scenes[2].description, 'Description s2');
+  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes`, { index: 3 })).status, 201);
+  assert.equal((await jobOf(app, id)).storyboard.scenes.length, 4);
+});
+
+test('insérer une scène refuse une position invalide, douze scènes ou un autre compte', async () => {
+  const app = makeApp({}, 27);
+  const id = await doneJob(app);
+  for (const index of [-1, 3, 1.5, '1', undefined]) {
+    assert.equal((await send(app, 'POST', `/jobs/${id}/scenes`, { index })).status, 400);
+  }
+  assert.equal((await send(makeApp({}, 28), 'POST', `/jobs/${id}/scenes`, { index: 0 })).status, 404);
+  assert.equal((await jobOf(app, id)).storyboard.scenes.length, 2);
+
+  const full = makeApp({
+    startWorker: ({ jobId, jobDir }) => {
+      const scenes = Array.from({ length: 12 }, (_, i) => ({ ...storyboard().scenes[0], id: `n${i}` }));
+      writeFileSync(join(jobDir, 'storyboard.json'), JSON.stringify(storyboard(scenes)));
+      endJob(jobId, 'done');
+    },
+  }, 29);
+  const fullId = await doneJob(full);
+  const res = await send(full, 'POST', `/jobs/${fullId}/scenes`, { index: 0 });
+  assert.equal(res.status, 400);
+  assert.match((await res.json()).error, /12/);
+});
+
+test('insérer une scène est refusé pendant une génération', async () => {
+  let hold = false;
+  const app = makeApp({ startWorker: (args) => { if (!hold) fakeWorker(args); } }, 30);
+  const id = await doneJob(app);
+  hold = true;
+  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s1/regenerate`)).status, 202);
+  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes`, { index: 0 })).status, 409);
+});
+
+test('réordonner les scènes enregistre le nouvel ordre ; un ordre incomplet ou inconnu est refusé', async () => {
+  const app = makeApp({}, 31);
+  const id = await doneJob(app);
+  const path = `/jobs/${id}/scenes/order`;
+  assert.equal((await send(app, 'PUT', path, { ids: ['s1'] })).status, 400);
+  assert.equal((await send(app, 'PUT', path, { ids: ['s1', 's1'] })).status, 400);
+  assert.equal((await send(app, 'PUT', path, { ids: ['s1', 'zz'] })).status, 400);
+  assert.equal((await send(app, 'PUT', path, {})).status, 400);
+  assert.equal((await send(makeApp({}, 32), 'PUT', path, { ids: ['s2', 's1'] })).status, 404);
+  assert.deepEqual((await jobOf(app, id)).storyboard.scenes.map((s) => s.id), ['s1', 's2']);
+
+  const res = await send(app, 'PUT', path, { ids: ['s2', 's1'] });
+  assert.equal(res.status, 200);
+  assert.deepEqual((await res.json()).scenes.map((s) => s.id), ['s2', 's1']);
+  const { storyboard: saved } = await jobOf(app, id);
+  assert.deepEqual(saved.scenes.map((s) => s.id), ['s2', 's1']);
+  assert.equal(saved.scenes[0].description, 'Description s2');
+});
+
+test('réordonner les scènes est refusé pendant une génération', async () => {
+  let hold = false;
+  const app = makeApp({ startWorker: (args) => { if (!hold) fakeWorker(args); } }, 33);
+  const id = await doneJob(app);
+  hold = true;
+  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s1/regenerate`)).status, 202);
+  assert.equal((await send(app, 'PUT', `/jobs/${id}/scenes/order`, { ids: ['s2', 's1'] })).status, 409);
+});
+
 test('régénérer une maquette remet le job en file en mode scène ; une seconde demande est refusée', async () => {
   const calls = [];
   let hold = false;

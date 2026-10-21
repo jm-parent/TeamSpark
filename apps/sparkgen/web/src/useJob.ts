@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { getJob, type Job } from './api.ts';
 
 // Polling simple : on s'arrête dès que le job est terminé (done, error ou cancelled).
@@ -42,5 +42,11 @@ export function useJob(jobId: string | null, refreshKey = 0) {
     };
   }, [jobId, refreshKey]);
 
-  return { job, error };
+  // Relit le job tout de suite (après une insertion ou un réordonnancement), sans relancer le polling.
+  const reload = useCallback(async () => {
+    if (!jobId) return;
+    setJob(await getJob(jobId));
+  }, [jobId]);
+
+  return { job, error, reload };
 }

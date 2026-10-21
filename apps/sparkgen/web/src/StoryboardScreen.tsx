@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
-import { cancelJob, type Scene, type Storyboard, type Theme } from './api.ts';
-import { neighbourSceneId } from './sceneNavigation.ts';
+import { Fragment, useEffect, useRef, useState, type DragEvent } from 'react';
+import { cancelJob, insertScene, reorderScenes, type Scene, type Storyboard, type Theme } from './api.ts';
+import { moveSceneId, neighbourSceneId } from './sceneNavigation.ts';
 import { SceneDetails } from './SceneDetails.tsx';
 import { ScenePreview } from './ScenePreview.tsx';
 import { useJob } from './useJob.ts';
@@ -9,6 +9,9 @@ import { useJob } from './useJob.ts';
 const HEX = /^#[0-9a-f]{3,8}$/i;
 
 const PAINTER_GIF = `${import.meta.env?.BASE_URL ?? '/'}mascot-painter.gif`;
+
+// Miroir de STORYBOARD_LIMITS.scenesMax (server/storyboard.mjs).
+const SCENES_MAX = 12;
 
 function Arrow({ down = false }: { down?: boolean }) {
   return (
@@ -132,6 +135,8 @@ function SceneEditor({
   onSelect,
   onExit,
   onChanged,
+  onInsert,
+  onReorder,
 }: {
   jobId: string;
   scenes: Scene[];
@@ -142,30 +147,108 @@ function SceneEditor({
   onSelect: (id: string) => void;
   onExit: () => void;
   onChanged: () => void;
+  onInsert: (index: number) => void;
+  onReorder: (ids: string[]) => void;
 }) {
   const index = scenes.findIndex((s) => s.id === scene.id);
   const stripRef = useRef<HTMLOListElement>(null);
+  // Ajout et glisser-déposer seulement une fois la génération terminée. `dropAt` : position d'insertion visée (0 à n).
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dropAt, setDropAt] = useState<number | null>(null);
+  const full = scenes.length >= SCENES_MAX;
 
   // Une scène choisie au bout de la bande doit rester visible.
   useEffect(() => {
     stripRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [scene.id]);
 
+  const dragOver = (e: DragEvent<HTMLLIElement>, at: number) => {
+    if (dragId === null) return;
+    e.preventDefault();
+    setDropAt(at);
+  };
+  // Moitié gauche d'une scène : avant elle ; moitié droite : après elle.
+  const cardDragOver = (e: DragEvent<HTMLLIElement>, i: number) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    dragOver(e, e.clientX < rect.left + rect.width / 2 ? i : i + 1);
+  };
+  const endDrag = () => {
+    setDragId(null);
+    setDropAt(null);
+  };
+  const drop = (e: DragEvent<HTMLLIElement>) => {
+    e.preventDefault();
+    const ids = scenes.map((s) => s.id);
+    const next = dragId !== null && dropAt !== null ? moveSceneId(ids, dragId, dropAt) : ids;
+    endDrag();
+    if (next.some((id, i) => id !== ids[i])) onReorder(next);
+  };
+  const startDrag = (e: DragEvent<HTMLLIElement>, id: string) => {
+    e.dataTransfer.effectAllowed = 'move';
+    // Firefox n'entame le glisser que si des données sont posées.
+    e.dataTransfer.setData('text/plain', id);
+    setDragId(id);
+  };
+
   return (
     <section className="editor">
       <ol className="strip" ref={stripRef}>
         {scenes.map((s, i) => (
-          <li key={s.id}>
-            <SceneMedia
-              scene={s}
-              generating={generating}
-              badge={false}
-              selected={s.id === scene.id}
-              label={`Scène ${i + 1} : ${s.titre}`}
-              onSelect={() => onSelect(s.id)}
-            />
-          </li>
+          <Fragment key={s.id}>
+            {finished && i > 0 && (
+              <li className="strip-gap" onDragOver={(e) => dragOver(e, i)} onDrop={drop}>
+                {!full && (
+                  <button
+                    type="button"
+                    className="strip-add"
+                    aria-label={`Insérer une scène avant la scène ${i + 1}`}
+                    title="Insérer une scène"
+                    onClick={() => onInsert(i)}
+                  >
+                    +
+                  </button>
+                )}
+              </li>
+            )}
+            <li
+              className={[dragId === s.id && 'dragging', dropAt === i && 'drop-before'].filter(Boolean).join(' ') || undefined}
+              draggable={finished}
+              onDragStart={(e) => startDrag(e, s.id)}
+              onDragEnd={endDrag}
+              onDragOver={(e) => cardDragOver(e, i)}
+              onDrop={drop}
+            >
+              <SceneMedia
+                scene={s}
+                generating={generating}
+                badge={false}
+                selected={s.id === scene.id}
+                label={`Scène ${i + 1} : ${s.titre}`}
+                onSelect={() => onSelect(s.id)}
+              />
+            </li>
+          </Fragment>
         ))}
+        {finished && (
+          <li
+            className={dropAt === scenes.length ? 'strip-end drop-before' : 'strip-end'}
+            onDragOver={(e) => dragOver(e, scenes.length)}
+            onDrop={drop}
+          >
+            {full ? (
+              <span className="muted small">{SCENES_MAX} scènes maximum</span>
+            ) : (
+              <button
+                type="button"
+                className="strip-add"
+                aria-label="Ajouter une scène à la fin"
+                onClick={() => onInsert(scenes.length)}
+              >
+                +<span>Ajouter une scène</span>
+              </button>
+            )}
+          </li>
+        )}
       </ol>
 
       <div className="editor-bar">
@@ -240,7 +323,8 @@ function ThemeBar({ storyboard }: { storyboard: Storyboard }) {
 export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () => void }) {
   // Incrémenté après chaque modification : relance la lecture du job (une régénération le repasse en cours).
   const [refreshKey, setRefreshKey] = useState(0);
-  const { job, error } = useJob(jobId, refreshKey);
+  const { job, error, reload } = useJob(jobId, refreshKey);
+  const [actionError, setActionError] = useState<string | null>(null);
   const storyboard = job?.storyboard;
   const finished = !!job && job.status !== 'queued' && job.status !== 'running';
   const lastLog = [...(job?.events ?? [])].reverse().find((e) => e.type === 'log' || e.type === 'warning');
@@ -268,6 +352,28 @@ export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () 
   const leave = async () => {
     if (!finished) await cancelJob(jobId).catch(() => {});
     onBack();
+  };
+
+  // La nouvelle scène est ouverte dès que le storyboard relu la contient.
+  const insert = async (index: number) => {
+    setActionError(null);
+    try {
+      const { scene } = await insertScene(jobId, index);
+      await reload();
+      setChoice(scene.id);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Ajout de la scène impossible.');
+    }
+  };
+
+  const reorder = async (ids: string[]) => {
+    setActionError(null);
+    try {
+      await reorderScenes(jobId, ids);
+      await reload();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Réordonnancement impossible.');
+    }
   };
 
   const back = (
@@ -322,6 +428,7 @@ export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () 
       )}
       {job?.status === 'error' && <p className="alert" role="alert">{job.error ?? 'La génération a échoué.'}</p>}
       {job?.status === 'cancelled' && <p className="alert" role="alert">Génération annulée : les maquettes restantes ne seront pas créées.</p>}
+      {actionError && <p className="alert" role="alert">{actionError}</p>}
       {selected ? (
         <SceneEditor
           jobId={jobId}
@@ -333,6 +440,8 @@ export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () 
           onSelect={setChoice}
           onExit={() => setChoice(null)}
           onChanged={() => setRefreshKey((k) => k + 1)}
+          onInsert={insert}
+          onReorder={reorder}
         />
       ) : (
         <SceneTimeline scenes={storyboard.scenes} generating={!finished} onSelect={setChoice} />

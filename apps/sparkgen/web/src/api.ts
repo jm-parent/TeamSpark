@@ -151,6 +151,30 @@ export const updateScene = (jobId: string, sceneId: string, changes: SceneChange
     'Modification de la scène impossible.',
   );
 
+// Insère une scène vide à la position `index` (0 à n, n = en fin de liste).
+export const insertScene = (jobId: string, index: number) =>
+  request<{ scene: Scene }>(
+    `/jobs/${encodeURIComponent(jobId)}/scenes`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ index }),
+    },
+    'Ajout de la scène impossible.',
+  );
+
+// `ids` doit contenir les ids actuels, dans le nouvel ordre.
+export const reorderScenes = (jobId: string, ids: string[]) =>
+  request<{ scenes: Scene[] }>(
+    `/jobs/${encodeURIComponent(jobId)}/scenes/order`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids }),
+    },
+    'Réordonnancement impossible.',
+  );
+
 export const regenerateScene = (jobId: string, sceneId: string) =>
   request<{ status: Job['status'] }>(
     `${scenePath(jobId, sceneId)}/regenerate`,

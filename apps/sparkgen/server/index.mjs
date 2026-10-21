@@ -339,6 +339,58 @@ export function createApp({
     }
   });
 
+  // Insère une scène vide à la position `index` (0 à n, n = en fin de liste). Refusée pendant une génération.
+  api.post('/jobs/:id/scenes', async (c) => {
+    try {
+      const job = ownJob(c);
+      if (ACTIVE_STATUSES.includes(getJob(job.id).status))
+        return c.json({ error: 'Génération en cours : ajoutez la scène une fois la génération terminée.' }, 409);
+      const storyboard = readStoryboard(job.id);
+      if (!Array.isArray(storyboard?.scenes)) throw new Error('Storyboard introuvable.');
+      const body = await readBody(c);
+      if (!Number.isInteger(body.index) || body.index < 0 || body.index > storyboard.scenes.length)
+        return c.json({ error: 'Position de la scène invalide.' }, 400);
+      const scene = {
+        id: `s${randomUUID().slice(0, 8)}`,
+        titre: 'Nouvelle scène',
+        description: "Décrivez ce qu'on voit à l'écran.",
+        animation: 'Apparition en fondu, puis mise en avant du texte.',
+        duree: 5,
+      };
+      const scenes = [...storyboard.scenes];
+      scenes.splice(body.index, 0, scene);
+      const next = { ...storyboard, scenes };
+      const checked = validateStoryboard(next);
+      if (!checked.ok) return c.json({ error: checked.errors.slice(0, 5).join(' ') }, 400);
+      writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(next, null, 2));
+      return c.json({ scene }, 201);
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+
+  // Réordonne les scènes : `ids` doit contenir exactement les ids actuels, dans le nouvel ordre.
+  api.put('/jobs/:id/scenes/order', async (c) => {
+    try {
+      const job = ownJob(c);
+      if (ACTIVE_STATUSES.includes(getJob(job.id).status))
+        return c.json({ error: 'Génération en cours : réordonnez les scènes une fois la génération terminée.' }, 409);
+      const storyboard = readStoryboard(job.id);
+      if (!Array.isArray(storyboard?.scenes)) throw new Error('Storyboard introuvable.');
+      const body = await readBody(c);
+      const ids = Array.isArray(body.ids) ? body.ids : [];
+      const known = new Set(storyboard.scenes.map((s) => s.id));
+      if (ids.length !== known.size || new Set(ids).size !== ids.length || !ids.every((id) => known.has(id)))
+        return c.json({ error: 'Ordre des scènes invalide.' }, 400);
+      const byId = new Map(storyboard.scenes.map((s) => [s.id, s]));
+      const next = { ...storyboard, scenes: ids.map((id) => byId.get(id)) };
+      writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(next, null, 2));
+      return c.json({ scenes: next.scenes });
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+
   // Régénère seulement la maquette HTML d'une scène : le job terminé est remis en file, les autres scènes sont conservées.
   api.post('/jobs/:id/scenes/:sceneId/regenerate', (c) => {
     const { account, login, token } = c.get('user');
