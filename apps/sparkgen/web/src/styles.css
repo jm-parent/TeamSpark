@@ -542,47 +542,6 @@ button.secondary.danger {
   margin-right: -6px;
 }
 
-/* Timeline verticale : la liste est centrée dans l'espace disponible, sans être coupée si elle est longue. */
-.timeline-view {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: calc(100vh - 180px);
-}
-
-.timeline {
-  display: flex;
-  flex-direction: column;
-  width: min(560px, 100%);
-  margin: 0 auto;
-  padding: 0 0 16px;
-  list-style: none;
-}
-
-.timeline-arrow {
-  height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.scene {
-  width: 100%;
-}
-
-.arrow {
-  width: 48px;
-  height: 24px;
-  fill: none;
-  stroke: var(--muted);
-  stroke-width: 2.5;
-  stroke-linejoin: round;
-}
-
-.arrow-down {
-  transform: rotate(90deg);
-}
-
 .preview {
   position: relative;
   aspect-ratio: 16 / 9;
@@ -658,22 +617,6 @@ button.secondary.danger {
   background: rgba(0, 0, 0, 0.65);
 }
 
-.caption {
-  margin-top: 10px;
-  border: 2px solid var(--hairline);
-  border-radius: 6px;
-  padding: 8px 12px;
-}
-
-.caption h3 {
-  margin: 0 0 4px;
-  font-size: 1rem;
-}
-
-.caption p {
-  margin: 0 0 4px;
-}
-
 /* Mode édition : bandeau des scènes en haut, scène en grand avec ses détails en dessous. */
 .strip {
   display: flex;
@@ -690,12 +633,33 @@ button.secondary.danger {
   width: 200px;
 }
 
-/* Ajout : « + » entre deux scènes (visible au survol) et tuile en fin de bande. */
+/* Ajout : « + » entre deux scènes (visible au survol) et tuile en fin de bande.
+   Au repos l'emplacement a une largeur nulle, l'écart reste celui de la bande ; au survol il s'élargit. */
 .strip > .strip-gap {
-  width: 28px;
+  position: relative;
+  width: 0;
+  min-width: 0;
+  margin: 0 -5px;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: width 150ms ease, margin 150ms ease;
+}
+
+/* Zone de survol élargie pour atteindre l'écart sans le viser au pixel près. */
+.strip > .strip-gap::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 12px;
+  left: -6px;
+  right: -6px;
+}
+
+.strip > .strip-gap:hover,
+.strip > .strip-gap:focus-within {
+  width: 44px;
+  margin: 0;
 }
 
 .strip-add {
@@ -713,12 +677,14 @@ button.secondary.danger {
 
 .strip-gap .strip-add {
   opacity: 0;
+  pointer-events: none;
   transition: opacity 120ms;
 }
 
 .strip-gap:hover .strip-add,
 .strip-gap:focus-within .strip-add {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .strip-end {

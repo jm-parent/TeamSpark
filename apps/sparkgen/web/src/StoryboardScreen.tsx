@@ -13,14 +13,6 @@ const PAINTER_GIF = `${import.meta.env?.BASE_URL ?? '/'}mascot-painter.gif`;
 // Miroir de STORYBOARD_LIMITS.scenesMax (server/storyboard.mjs).
 const SCENES_MAX = 12;
 
-function Arrow({ down = false }: { down?: boolean }) {
-  return (
-    <svg className={down ? 'arrow arrow-down' : 'arrow'} viewBox="0 0 64 32" aria-hidden="true">
-      <path d="M2 11h34V3l26 13-26 13v-8H2z" />
-    </svg>
-  );
-}
-
 // La maquette, avec un bouton par-dessus pour la sélectionner : l'iframe ne reçoit donc aucun clic.
 function SceneMedia({
   scene,
@@ -64,67 +56,6 @@ function SceneMedia({
   );
 }
 
-function SceneCard({
-  scene,
-  index,
-  generating,
-  onSelect,
-}: {
-  scene: Scene;
-  index: number;
-  generating: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <article className="scene">
-      <SceneMedia
-        scene={scene}
-        generating={generating}
-        label={`Ouvrir la scène ${index + 1} : ${scene.titre}`}
-        onSelect={onSelect}
-      />
-      <div className="caption">
-        <h3>
-          {index + 1}. {scene.titre}
-        </h3>
-        <p>{scene.description}</p>
-        <p className="muted small">
-          <strong>Animation :</strong> {scene.animation}
-        </p>
-      </div>
-    </article>
-  );
-}
-
-function SceneTimeline({
-  scenes,
-  generating,
-  onSelect,
-}: {
-  scenes: Scene[];
-  generating: boolean;
-  onSelect: (id: string) => void;
-}) {
-  return (
-    <div className="timeline-view">
-      <ol className="timeline">
-        {scenes.map((scene, i) => (
-          <Fragment key={scene.id}>
-            {i > 0 && (
-              <li className="timeline-arrow" aria-hidden="true">
-                <Arrow down />
-              </li>
-            )}
-            <li>
-              <SceneCard scene={scene} index={i} generating={generating} onSelect={() => onSelect(scene.id)} />
-            </li>
-          </Fragment>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
 function SceneEditor({
   jobId,
   scenes,
@@ -133,7 +64,6 @@ function SceneEditor({
   generating,
   finished,
   onSelect,
-  onExit,
   onChanged,
   onInsert,
   onReorder,
@@ -145,7 +75,6 @@ function SceneEditor({
   generating: boolean;
   finished: boolean;
   onSelect: (id: string) => void;
-  onExit: () => void;
   onChanged: () => void;
   onInsert: (index: number) => void;
   onReorder: (ids: string[]) => void;
@@ -279,9 +208,6 @@ function SceneEditor({
         >
           →
         </button>
-        <button type="button" className="secondary" title="Revenir à la timeline (Échap)" onClick={onExit}>
-          Vue compacte
-        </button>
       </div>
 
       <div className="editor-body">
@@ -329,19 +255,19 @@ export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () 
   const finished = !!job && job.status !== 'queued' && job.status !== 'running';
   const lastLog = [...(job?.events ?? [])].reverse().find((e) => e.type === 'log' || e.type === 'warning');
 
-  // undefined : pas encore choisi, la première scène s'ouvre dès que le storyboard existe. null : timeline.
-  const [choice, setChoice] = useState<string | null | undefined>(undefined);
-  const selectedId = choice === undefined ? (storyboard?.scenes[0]?.id ?? null) : choice;
+  // Pas encore choisi : la première scène s'ouvre dès que le storyboard existe.
+  const [choice, setChoice] = useState<string>();
+  const selected = storyboard?.scenes.find((s) => s.id === choice) ?? storyboard?.scenes[0];
+  const selectedId = selected?.id ?? null;
 
-  // Échap revient à la timeline, les flèches passent d'une scène à l'autre.
+  // Les flèches passent d'une scène à l'autre.
   useEffect(() => {
     if (!storyboard || selectedId === null) return;
     const ids = storyboard.scenes.map((s) => s.id);
     const onKey = (e: KeyboardEvent) => {
       // Les champs de saisie et la popup de confirmation gèrent leurs propres touches.
       if (e.target instanceof Element && e.target.closest('input, textarea, select, [role="dialog"]')) return;
-      if (e.key === 'Escape') setChoice(null);
-      else if (e.key === 'ArrowLeft') setChoice(neighbourSceneId(ids, selectedId, -1));
+      if (e.key === 'ArrowLeft') setChoice(neighbourSceneId(ids, selectedId, -1));
       else if (e.key === 'ArrowRight') setChoice(neighbourSceneId(ids, selectedId, 1));
     };
     window.addEventListener('keydown', onKey);
@@ -416,7 +342,6 @@ export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () 
   }
 
   const ready = storyboard.scenes.filter((s) => s.html).length;
-  const selected = storyboard.scenes.find((s) => s.id === selectedId);
   return (
     <>
       {back}
@@ -429,7 +354,7 @@ export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () 
       {job?.status === 'error' && <p className="alert" role="alert">{job.error ?? 'La génération a échoué.'}</p>}
       {job?.status === 'cancelled' && <p className="alert" role="alert">Génération annulée : les maquettes restantes ne seront pas créées.</p>}
       {actionError && <p className="alert" role="alert">{actionError}</p>}
-      {selected ? (
+      {selected && (
         <SceneEditor
           jobId={jobId}
           scenes={storyboard.scenes}
@@ -438,13 +363,10 @@ export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () 
           generating={!finished}
           finished={finished}
           onSelect={setChoice}
-          onExit={() => setChoice(null)}
           onChanged={() => setRefreshKey((k) => k + 1)}
           onInsert={insert}
           onReorder={reorder}
         />
-      ) : (
-        <SceneTimeline scenes={storyboard.scenes} generating={!finished} onSelect={setChoice} />
       )}
     </>
   );
