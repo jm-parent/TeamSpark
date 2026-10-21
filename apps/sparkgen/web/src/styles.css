@@ -516,6 +516,10 @@ button.secondary.danger {
   .dash-ring-fill {
     transition: none;
   }
+
+  .painter {
+    display: none;
+  }
 }
 
 .theme-bar {
@@ -629,14 +633,18 @@ button.secondary.danger {
   font-size: 0.9rem;
 }
 
-.preview-placeholder.loading {
-  animation: pulse 1.4s ease-in-out infinite;
+.preview-placeholder.painting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
 }
 
-@keyframes pulse {
-  50% {
-    opacity: 0.4;
-  }
+.painter {
+  height: 70%;
+  aspect-ratio: 1;
+  image-rendering: pixelated;
 }
 
 .duration-badge {

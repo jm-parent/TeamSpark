@@ -8,6 +8,8 @@ import { useJob } from './useJob.ts';
 // Seules les couleurs hexadécimales sont rendues : une valeur CSS libre venue de l'IA (ex. url(...)) ne doit pas atteindre le style.
 const HEX = /^#[0-9a-f]{3,8}$/i;
 
+const PAINTER_GIF = `${import.meta.env?.BASE_URL ?? '/'}mascot-painter.gif`;
+
 function Arrow({ down = false }: { down?: boolean }) {
   return (
     <svg className={down ? 'arrow arrow-down' : 'arrow'} viewBox="0 0 64 32" aria-hidden="true">
@@ -40,8 +42,15 @@ function SceneMedia({
       {scene.html ? (
         <ScenePreview html={scene.html} title={scene.titre} />
       ) : (
-        <div className={generating ? 'preview-placeholder loading' : 'preview-placeholder'}>
-          {generating ? 'Maquette en cours…' : 'Maquette indisponible'}
+        <div className={generating ? 'preview-placeholder painting' : 'preview-placeholder'}>
+          {generating ? (
+            <>
+              <img className="painter" src={PAINTER_GIF} alt="" />
+              <span>Maquette en cours…</span>
+            </>
+          ) : (
+            'Maquette indisponible'
+          )}
         </div>
       )}
       {badge && <span className="duration-badge">durée {scene.duree} sec</span>}
