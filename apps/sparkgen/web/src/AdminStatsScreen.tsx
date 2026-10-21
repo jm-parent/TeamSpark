@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { adminCsvUrl, errorMessage, getAdminStats, type AdminAverages, type Average, type DayCount } from './api.ts';
+import { adminCsvUrl, errorMessage, getAdminStats, type AdminAverages, type Average, type DayCount, type PlannedScenes } from './api.ts';
 
 type Props = { onBack: () => void };
 
@@ -19,29 +19,6 @@ function formatDuration(ms: number | null): string {
   const minutes = Math.floor(total / 60);
   const seconds = total % 60;
   return minutes === 0 ? `${seconds} s` : `${minutes} min ${seconds} s`;
-}
-
-// Courbe des dernières générations ; les valeurs absentes (null) sont sautées.
-function Sparkline({ values, label }: { values: (number | null)[]; label: string }) {
-  const points = values.flatMap((v, i) => (v === null ? [] : [{ i, v }]));
-  if (points.length < 2) return <div className="dash-spark-empty" aria-hidden="true" />;
-
-  const width = 160;
-  const height = 48;
-  const min = Math.min(...points.map((p) => p.v));
-  const max = Math.max(...points.map((p) => p.v));
-  const span = max - min || 1;
-  const x = (i: number) => (i / Math.max(values.length - 1, 1)) * width;
-  const y = (v: number) => height - 4 - ((v - min) / span) * (height - 8);
-  const line = points.map((p) => `${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
-  const last = points[points.length - 1];
-
-  return (
-    <svg className="dash-spark" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label={label}>
-      <polyline points={line} fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx={x(last.i)} cy={y(last.v)} r={3} className="dash-spark-dot" />
-    </svg>
-  );
 }
 
 // Compteur qui s'anime jusqu'à la valeur finale ; instantané si l'utilisateur réduit les animations.
@@ -116,54 +93,43 @@ function Kpi({
   );
 }
 
-// Carte d'une étape : coût et temps moyens, médiane et p90, courbes des dernières générations.
+// Carte d'une étape : coût moyen en premier, puis temps moyen, puis volume ; médiane et p90 en infobulle sur le temps.
 function StepCard({
   i,
   title,
   unit,
   average,
   color,
-  maxAiu,
 }: {
   i: number;
   title: string;
   unit: string;
   average: Average;
   color: string;
-  maxAiu: number;
 }) {
-  const meter = average.aiu !== null && maxAiu > 0 ? clamp01(average.aiu / maxAiu) : 0;
-  const lower = title.toLowerCase();
+  // Tout chronométré : le total suffit ; sinon on affiche les deux pour ne pas masquer les anciennes générations.
+  const allTimed = average.samples > 0 && average.timed === average.samples;
+  const percentiles = `Médiane ${formatDuration(average.msMedian)} · p90 ${formatDuration(average.msP90)}`;
   return (
     <article className="dash-card dash-step" style={{ ...css(i), '--c': color } as CSSProperties}>
       <div className="dash-step-head">
         <span className="dash-dot" />
         <h3>{title}</h3>
       </div>
-      <p className="muted small">
-        {average.samples} {unit}
-        {average.timed > 0 && ` · ${average.timed} chronométrée(s)`}
-      </p>
       <div className="dash-step-figs">
-        <div>
+        <div className="dash-step-cost">
           <span className="muted small">Coût moyen</span>
           <strong>{aiuFmt(average.aiu)}</strong>
         </div>
-        <div>
+        <div className="dash-step-time" title={percentiles}>
           <span className="muted small">Temps moyen</span>
           <strong>{formatDuration(average.ms)}</strong>
         </div>
       </div>
-      <div className="dash-meter" aria-hidden="true">
-        <span style={{ width: `${meter * 100}%` }} />
-      </div>
       <p className="muted small">
-        Médiane {formatDuration(average.msMedian)} · p90 {formatDuration(average.msP90)}
+        {average.samples} {unit}
+        {average.timed > 0 && !allTimed && ` · ${average.timed} chronométrée(s)`}
       </p>
-      <div className="dash-spark-row">
-        <Sparkline values={average.series.map((p) => p.aiu)} label={`Coût de ${lower} par ${unit}`} />
-        <Sparkline values={average.series.map((p) => p.ms)} label={`Temps de ${lower} par ${unit}`} />
-      </div>
     </article>
   );
 }
@@ -271,6 +237,44 @@ function SceneRows({ scenes }: { scenes: AdminAverages['scenes'] }) {
 }
 
 
+// Générations par nombre de scènes prévu : une colonne par valeur de 1 au maximum observé (les valeurs absentes restent à 0).
+function PlannedSceneChart({ planned }: { planned: PlannedScenes[] }) {
+  const total = planned.reduce((sum, p) => sum + p.count, 0);
+  if (total === 0) return <p className="muted small">Aucun plan de storyboard sur les 30 derniers jours.</p>;
+  const byScenes = new Map(planned.map((p) => [p.scenes, p.count] as const));
+  const top = Math.max(...planned.map((p) => p.scenes));
+  const rows = Array.from({ length: top }, (_, k) => ({ scenes: k + 1, count: byScenes.get(k + 1) ?? 0 }));
+  const max = Math.max(...rows.map((r) => r.count), 1);
+  const peak = rows.reduce((best, r) => (r.count > best.count ? r : best));
+  const mean = planned.reduce((sum, p) => sum + p.scenes * p.count, 0) / total;
+  return (
+    <>
+      <p className="muted small">
+        Moyenne de {mean.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} scène(s) sur {total} storyboard(s).
+        Le plus fréquent : {peak.scenes} scène(s).
+      </p>
+      <div className="dash-scene-chart" role="img" aria-label="Nombre de générations par nombre de scènes prévu">
+        {rows.map((r, k) => (
+          <div
+            key={r.scenes}
+            className={`dash-scene-col${r.scenes === peak.scenes ? ' is-peak' : ''}`}
+            style={css(k)}
+            title={`${r.scenes} scène(s) : ${r.count} génération(s) (${Math.round((r.count / total) * 100)} %)`}
+          >
+            <strong>{r.count}</strong>
+            <div className="dash-scene-bar" style={{ height: `${(r.count / max) * 128}px` }} />
+          </div>
+        ))}
+      </div>
+      <div className="dash-scene-labels muted small" aria-hidden="true">
+        {rows.map((r) => (
+          <span key={r.scenes}>{r.scenes}</span>
+        ))}
+      </div>
+    </>
+  );
+}
+
 export function AdminStatsScreen({ onBack }: Props) {
   const [averages, setAverages] = useState<AdminAverages | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -309,7 +313,6 @@ export function AdminStatsScreen({ onBack }: Props) {
 
 function Dashboard({ averages }: { averages: AdminAverages }) {
   const { creation, improve, storyboard, maquette, storyboardRuns: runs, breakdown } = averages;
-  const maxAiu = Math.max(...[creation, improve, storyboard, maquette].map((a) => a.aiu ?? 0), 0);
 
   return (
     <div className="dash-body">
@@ -345,12 +348,18 @@ function Dashboard({ averages }: { averages: AdminAverages }) {
         </Kpi>
       </div>
 
+      <article className="dash-card">
+        <h3>Générations par nombre de scènes</h3>
+        <p className="muted small">Nombre de générations de storyboard pour chaque nombre de scènes prévu au plan.</p>
+        <PlannedSceneChart planned={averages.plannedScenes} />
+      </article>
+
       <h3>Coût et temps par étape</h3>
       <div className="dash-steps">
-        <StepCard i={0} title="Génération de script" unit="génération(s)" average={creation} color={PALETTE[0]} maxAiu={maxAiu} />
-        <StepCard i={1} title="Amélioration de script" unit="génération(s)" average={improve} color={PALETTE[1]} maxAiu={maxAiu} />
-        <StepCard i={2} title="Création du storyboard" unit="génération(s)" average={storyboard} color={PALETTE[2]} maxAiu={maxAiu} />
-        <StepCard i={3} title="Création de maquette" unit="scène(s)" average={maquette} color={PALETTE[3]} maxAiu={maxAiu} />
+        <StepCard i={0} title="Génération de script" unit="génération(s)" average={creation} color={PALETTE[0]} />
+        <StepCard i={1} title="Amélioration de script" unit="génération(s)" average={improve} color={PALETTE[1]} />
+        <StepCard i={2} title="Création du storyboard" unit="génération(s)" average={storyboard} color={PALETTE[2]} />
+        <StepCard i={3} title="Création de maquette" unit="scène(s)" average={maquette} color={PALETTE[3]} />
       </div>
 
       <div className="dash-grid">

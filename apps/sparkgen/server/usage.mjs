@@ -154,6 +154,9 @@ export function averagesOf(records) {
     }
   }
   const storyboards = generations('storyboard');
+  // Répartition du nombre de scènes prévu par storyboard ; 0 = plan échoué, exclu.
+  const planned = new Map();
+  for (const r of storyboards) if (r.scenes > 0) planned.set(r.scenes, (planned.get(r.scenes) ?? 0) + 1);
   const timedJobs = storyboards.filter((r) => r.status === 'done' && r.durationMs != null);
   const sceneMs = (timings = {}) => Object.entries(timings).filter(([k]) => k.startsWith('scene-')).reduce((s, [, v]) => s + v, 0);
   return {
@@ -165,6 +168,7 @@ export function averagesOf(records) {
       .map(([scene, { aiu, samples }]) => ({ scene: Number(scene), aiu: aiu / samples, samples }))
       .sort((a, b) => a.scene - b.scene),
     storyboardRuns: { total: storyboards.length, done: storyboards.filter((r) => r.status === 'done').length },
+    plannedScenes: [...planned].map(([scenes, count]) => ({ scenes, count })).sort((a, b) => a.scenes - b.scenes),
     daily: dailyOf(storyboards),
     // Temps moyen par storyboard réussi : plan, puis somme des scènes.
     breakdown: {

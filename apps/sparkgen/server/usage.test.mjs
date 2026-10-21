@@ -141,6 +141,16 @@ test('la série garde les 30 générations les plus récentes et les durées inv
   assert.deepEqual(sanitized.timings, { 'scene-1': 12 });
 });
 
+test('répartition du nombre de scènes prévu par storyboard, plans échoués exclus', () => {
+  const gen = (id, scenes) => buildRecord({ id, account: '1', login: 'a', kind: 'storyboard', status: 'done', scenes, events: [] });
+  const records = [gen('a', 3), gen('b', 5), gen('c', 3), gen('d', 0)];
+  assert.deepEqual(averagesOf(records).plannedScenes, [
+    { scenes: 3, count: 2 },
+    { scenes: 5, count: 1 },
+  ]);
+  assert.deepEqual(averagesOf([]).plannedScenes, []);
+});
+
 test('le CSV échappe les champs contenant « ; » ou des guillemets', () => {
   const record = buildRecord({ id: 'j1', account: '1', login: 'a;"b"', kind: 'storyboard', status: 'done', events: [] });
   assert.match(toCsv([record]), /"a;""b"""/);

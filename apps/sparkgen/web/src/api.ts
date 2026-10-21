@@ -117,6 +117,8 @@ export type Average = {
 
 export type SceneAverage = { scene: number; aiu: number; samples: number };
 
+export type PlannedScenes = { scenes: number; count: number };
+
 export type DayCount = { day: string; n: number; done: number };
 
 export type AdminAverages = {
@@ -126,6 +128,7 @@ export type AdminAverages = {
   maquette: Average;
   scenes: SceneAverage[];
   storyboardRuns: { total: number; done: number };
+  plannedScenes: PlannedScenes[];
   daily: DayCount[];
   breakdown: { plan: number | null; scenes: number | null };
 };
