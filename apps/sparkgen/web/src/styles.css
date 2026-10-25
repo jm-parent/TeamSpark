@@ -615,12 +615,13 @@ button.secondary.danger {
   flex-direction: column;
   align-items: center;
   gap: 0.45rem;
+  width: 60%;
   max-width: 100%;
 }
 
 .maquette-loader-card {
   position: relative;
-  width: min(300px, 70vw);
+  width: 100%;
   padding: 0.5rem;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.1);
