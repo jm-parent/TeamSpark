@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BETA_MESSAGE_MAX, errorMessage, requestBeta, type BetaRequest } from './api.ts';
+import { BETA_MESSAGE_MAX, errorMessage, requestBeta, type BetaRequest } from '../api.ts';
 
 type Props = {
   request: BetaRequest | null;

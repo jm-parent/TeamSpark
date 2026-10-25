@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
-import { cancelJob, deleteScene, insertScene, reorderScenes, type Scene, type Storyboard, type Theme } from './api.ts';
-import { moveSceneId, neighbourSceneId } from './sceneNavigation.ts';
-import { SceneDetails } from './SceneDetails.tsx';
-import { ScenePreview } from './ScenePreview.tsx';
-import { useJob } from './useJob.ts';
+import { cancelJob, deleteScene, insertScene, reorderScenes, type Scene, type Storyboard, type Theme } from '../api.ts';
+import { moveSceneId, neighbourSceneId } from '../sceneNavigation.ts';
+import { SceneDetails } from '../components/SceneDetails.tsx';
+import { ScenePreview } from '../components/ScenePreview.tsx';
+import { useJob } from '../useJob.ts';
 
 // Seules les couleurs hexadécimales sont rendues : une valeur CSS libre venue de l'IA (ex. url(...)) ne doit pas atteindre le style.
 const HEX = /^#[0-9a-f]{3,8}$/i;

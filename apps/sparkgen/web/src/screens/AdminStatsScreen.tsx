@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { adminCsvUrl, errorMessage, getAdminStats, type AdminAverages, type Average, type DayCount, type PlannedScenes } from './api.ts';
+import { adminCsvUrl, errorMessage, getAdminStats, type AdminAverages, type Average, type DayCount, type PlannedScenes } from '../api.ts';
 
 type Props = { onBack: () => void };
 

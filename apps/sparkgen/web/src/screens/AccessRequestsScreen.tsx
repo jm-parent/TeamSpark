@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { errorMessage, listBetaRequests, setWhitelisted, type BetaRequest } from './api.ts';
+import { errorMessage, listBetaRequests, setWhitelisted, type BetaRequest } from '../api.ts';
 
 type Props = { onBack: () => void };
 

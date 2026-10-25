@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { createStoryboard, errorMessage, improveScript, SCRIPT_MAX, saveDraft } from './api.ts';
-import { TEMPLATES } from './templates.ts';
+import { createStoryboard, errorMessage, improveScript, SCRIPT_MAX, saveDraft } from '../api.ts';
+import { TEMPLATES } from '../templates.ts';
 
 // Délai entre la dernière frappe et l'enregistrement du brouillon.
 const DRAFT_DELAY_MS = 800;

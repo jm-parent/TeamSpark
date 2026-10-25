@@ -1113,38 +1113,23 @@ button.secondary.danger {
   width: 100%;
 }
 
-.editor-details {
-  border: 2px solid var(--hairline);
-  border-radius: 6px;
-  padding: 8px 14px;
+.refine-button i {
+  margin-right: 6px;
 }
 
-.editor-details h4 {
-  margin: 12px 0 4px;
-  color: var(--muted);
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.duration-presets {
+  margin-top: 0;
 }
 
-.editor-details h4:first-child {
-  margin-top: 4px;
+.duration-presets button.chip {
+  background: var(--raised);
+  color: var(--text);
+  font-family: var(--font-mono, monospace);
 }
 
-.editor-details p {
-  margin: 0;
-}
-
-.editor-details h4 label {
-  font: inherit;
-  text-transform: inherit;
-  letter-spacing: inherit;
-  color: inherit;
-}
-
-.editor-details input[type='range'] {
-  width: 100%;
-  margin: 6px 0 0;
+.duration-presets button.chip.active {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .scene-description {

@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import AccountMenu, { type Account } from '@sparks/ui/AccountMenu';
 import AppHeader from '@sparks/ui/AppHeader';
 import { getAccess, getJob, type Access, type HistoryItem, openHistory } from './api.ts';
-import { ScriptScreen } from './ScriptScreen.tsx';
-import { StoryboardScreen } from './StoryboardScreen.tsx';
-import { HistoryScreen } from './HistoryScreen.tsx';
-import { AdminStatsScreen } from './AdminStatsScreen.tsx';
-import { AccessRequestsScreen } from './AccessRequestsScreen.tsx';
-import { BetaGate } from './BetaGate.tsx';
+import { ScriptScreen } from './screens/ScriptScreen.tsx';
+import { StoryboardScreen } from './screens/StoryboardScreen.tsx';
+import { HistoryScreen } from './screens/HistoryScreen.tsx';
+import { AdminStatsScreen } from './screens/AdminStatsScreen.tsx';
+import { AccessRequestsScreen } from './screens/AccessRequestsScreen.tsx';
+import { BetaGate } from './screens/BetaGate.tsx';
 
 type View = 'script' | 'history' | 'stats' | 'requests';
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { deleteHistory, errorMessage, getHistory, type HistoryItem, renameHistory } from './api.ts';
+import { deleteHistory, errorMessage, getHistory, type HistoryItem, renameHistory } from '../api.ts';
 
 // Miroir de TITLE_MAX (server/sessions.mjs).
 const TITLE_MAX = 80;
