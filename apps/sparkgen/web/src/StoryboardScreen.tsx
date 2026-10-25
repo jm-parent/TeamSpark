@@ -8,10 +8,70 @@ import { useJob } from './useJob.ts';
 // Seules les couleurs hexadécimales sont rendues : une valeur CSS libre venue de l'IA (ex. url(...)) ne doit pas atteindre le style.
 const HEX = /^#[0-9a-f]{3,8}$/i;
 
-const PAINTER_GIF = `${import.meta.env?.BASE_URL ?? '/'}mascot-painter.gif`;
-
 // Miroir de STORYBOARD_LIMITS.scenesMax (server/storyboard.mjs).
 const SCENES_MAX = 12;
+
+const LOADER_STEPS = [
+  'Analyse intelligente du script...',
+  'Génération de la palette & styles...',
+  'Composition des scènes visuelles...',
+  'Finalisation des wireframes interactifs...',
+];
+
+// Maquette de chargement reprise de l'export Stitch ; ses styles sont dans les classes .maquette-loader* de styles.css.
+function PaintingLoader() {
+  const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    const id = setInterval(() => setStep((s) => (s + 1) % LOADER_STEPS.length), 1800);
+    return () => clearInterval(id);
+  }, []);
+
+  return (
+    <div className="maquette-loader" role="status">
+      <div className="maquette-loader-card">
+        <div className="maquette-loader-scan" />
+        <div className="maquette-loader-head">
+          <span className="maquette-loader-dots">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span className="maquette-loader-file">scene_01.sparks</span>
+          <span />
+        </div>
+        <div className="maquette-loader-body">
+          <div className="maquette-loader-row">
+            <span className="maquette-loader-bar maquette-loader-bar-title" />
+            <span className="maquette-loader-tag" />
+          </div>
+          <div className="maquette-loader-grid">
+            <div className="maquette-loader-asset">
+              <span className="maquette-loader-icon" />
+              <span className="maquette-loader-bar maquette-loader-bar-short" />
+              <span className="maquette-loader-shimmer" />
+            </div>
+            <div className="maquette-loader-side">
+              <span className="maquette-loader-note maquette-loader-note-amber" />
+              <span className="maquette-loader-note maquette-loader-note-blue" />
+            </div>
+          </div>
+        </div>
+        <div className="maquette-loader-timeline">
+          <span className="maquette-loader-dot" />
+          <span className="maquette-loader-track">
+            <span className="maquette-loader-fill" />
+          </span>
+          <span>00:06</span>
+        </div>
+      </div>
+      <span className="maquette-loader-title">Maquette en cours…</span>
+      <span key={step} className="maquette-loader-step">
+        {LOADER_STEPS[step]}
+      </span>
+    </div>
+  );
+}
 
 // La maquette, avec un bouton par-dessus pour la sélectionner : l'iframe ne reçoit donc aucun clic.
 function SceneMedia({
@@ -38,14 +98,7 @@ function SceneMedia({
         <ScenePreview html={scene.html} title={scene.titre} />
       ) : (
         <div className={generating ? 'preview-placeholder painting' : 'preview-placeholder'}>
-          {generating ? (
-            <>
-              <img className="painter" src={PAINTER_GIF} alt="" />
-              <span>Maquette en cours…</span>
-            </>
-          ) : (
-            'Maquette indisponible'
-          )}
+          {generating ? <PaintingLoader /> : 'Maquette indisponible'}
         </div>
       )}
       {badge && <span className="duration-badge">durée {scene.duree} sec</span>}

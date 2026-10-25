@@ -517,7 +517,15 @@ button.secondary.danger {
     transition: none;
   }
 
-  .painter {
+  .maquette-loader-card,
+  .maquette-loader-shimmer,
+  .maquette-loader-step,
+  .maquette-loader-step::before,
+  .maquette-loader-dot {
+    animation: none;
+  }
+
+  .maquette-loader-scan {
     display: none;
   }
 }
@@ -598,12 +606,299 @@ button.secondary.danger {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
+  padding: 0.75rem;
+  box-sizing: border-box;
 }
 
-.painter {
-  height: 70%;
-  aspect-ratio: 1;
-  image-rendering: pixelated;
+.maquette-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: 100%;
+}
+
+.maquette-loader-card {
+  position: relative;
+  width: min(300px, 70vw);
+  padding: 0.5rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(14, 19, 29, 0.9);
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.15);
+  overflow: hidden;
+  animation: maquette-float 4s ease-in-out infinite;
+}
+
+@keyframes maquette-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.maquette-loader-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 28%;
+  background: linear-gradient(to bottom, transparent, rgba(251, 191, 36, 0.15), transparent);
+  border-bottom: 1px solid rgba(251, 191, 36, 0.4);
+  pointer-events: none;
+  animation: maquette-scan 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes maquette-scan {
+  0% {
+    top: -15%;
+    opacity: 0;
+  }
+  25%,
+  75% {
+    opacity: 0.9;
+  }
+  100% {
+    top: 115%;
+    opacity: 0;
+  }
+}
+
+.maquette-loader-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 0.4rem;
+  margin-bottom: 0.4rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.maquette-loader-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.maquette-loader-dots i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.maquette-loader-dots i:nth-child(1) {
+  background: rgba(244, 63, 94, 0.7);
+}
+
+.maquette-loader-dots i:nth-child(2) {
+  background: rgba(245, 158, 11, 0.7);
+}
+
+.maquette-loader-dots i:nth-child(3) {
+  background: rgba(16, 185, 129, 0.7);
+}
+
+.maquette-loader-file {
+  padding: 1px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.04);
+  font-family: monospace;
+  font-size: 0.6rem;
+  color: var(--muted);
+}
+
+.maquette-loader-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.45rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  background-color: rgba(0, 0, 0, 0.2);
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.maquette-loader-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.maquette-loader-bar {
+  display: block;
+  height: 6px;
+  width: 40%;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.maquette-loader-bar-title {
+  width: 45%;
+  height: 8px;
+  animation: maquette-pulse 2s ease-in-out infinite;
+}
+
+.maquette-loader-bar-short {
+  width: 60%;
+}
+
+.maquette-loader-tag {
+  width: 2.2rem;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.3);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+@keyframes maquette-pulse {
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.maquette-loader-grid {
+  display: grid;
+  grid-template-columns: 7fr 5fr;
+  gap: 0.35rem;
+}
+
+.maquette-loader-asset {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.25rem;
+  height: 3.5rem;
+  padding: 0.3rem;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  overflow: hidden;
+}
+
+.maquette-loader-icon {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 4px;
+  background: rgba(37, 99, 235, 0.4);
+}
+
+.maquette-loader-shimmer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #2563eb, #f59e0b, transparent);
+}
+
+.maquette-loader-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.maquette-loader-note {
+  height: 1.7rem;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.maquette-loader-note-amber {
+  box-shadow: inset 3px 0 0 rgba(245, 158, 11, 0.5);
+}
+
+.maquette-loader-note-blue {
+  box-shadow: inset 3px 0 0 rgba(56, 189, 248, 0.5);
+}
+
+.maquette-loader-timeline {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-family: monospace;
+  font-size: 0.55rem;
+  color: var(--muted);
+}
+
+.maquette-loader-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fbbf24;
+  animation: maquette-pulse 1.5s ease-in-out infinite;
+}
+
+.maquette-loader-track {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.maquette-loader-fill {
+  display: block;
+  width: 66%;
+  height: 100%;
+  background: linear-gradient(90deg, #2563eb, #f59e0b);
+}
+
+.maquette-loader-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.maquette-loader-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  font-family: monospace;
+  font-size: 0.6rem;
+  color: rgba(253, 230, 138, 0.9);
+  animation: maquette-fade 0.3s ease-out;
+}
+
+.maquette-loader-step::before {
+  content: '';
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 2px solid rgba(251, 191, 36, 0.3);
+  border-top-color: #fbbf24;
+  border-radius: 50%;
+  animation: maquette-spin 0.9s linear infinite;
+}
+
+@keyframes maquette-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes maquette-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .duration-badge {
