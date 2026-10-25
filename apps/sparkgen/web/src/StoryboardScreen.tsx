@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type DragEvent } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import { cancelJob, deleteScene, insertScene, reorderScenes, type Scene, type Storyboard, type Theme } from './api.ts';
 import { moveSceneId, neighbourSceneId } from './sceneNavigation.ts';
 import { SceneDetails } from './SceneDetails.tsx';
@@ -19,16 +19,39 @@ const LOADER_STEPS = [
 ];
 
 // Maquette de chargement reprise de l'export Stitch ; ses styles sont dans les classes .maquette-loader* de styles.css.
+// Le loader est dessiné à taille fixe puis mis à l'échelle pour occuper 60 % de la zone (largeur et hauteur), en vignette comme en grand.
+const LOADER_ZONE_RATIO = 0.6;
+
 function PaintingLoader() {
   const [step, setStep] = useState(0);
+  const [scale, setScale] = useState(1);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const id = setInterval(() => setStep((s) => (s + 1) % LOADER_STEPS.length), 1800);
     return () => clearInterval(id);
   }, []);
 
+  // offsetWidth/offsetHeight ignorent le transform : on mesure la taille naturelle, pas la taille mise à l'échelle.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const zone = root?.parentElement;
+    if (!root || !zone) return;
+    const fit = () =>
+      setScale(
+        Math.min(
+          (zone.clientWidth * LOADER_ZONE_RATIO) / root.offsetWidth,
+          (zone.clientHeight * LOADER_ZONE_RATIO) / root.offsetHeight,
+        ),
+      );
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(zone);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div className="maquette-loader" role="status">
+    <div className="maquette-loader" role="status" ref={rootRef} style={{ transform: `scale(${scale})` }}>
       <div className="maquette-loader-card">
         <div className="maquette-loader-scan" />
         <div className="maquette-loader-head">

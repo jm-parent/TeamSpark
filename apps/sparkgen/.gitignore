@@ -1,3 +1,5 @@
 .jobs/
 .usage/
 .history/
+test-results/
+playwright-report/
