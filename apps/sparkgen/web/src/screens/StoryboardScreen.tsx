@@ -351,13 +351,11 @@ export function StoryboardScreen({ jobId, onLeave }: { jobId: string; onLeave: (
     return () => window.removeEventListener('keydown', onKey);
   }, [storyboard, selectedId]);
 
-  // Pendant la génération, seule l'annulation reste disponible ici ; la sortie passe par le fil d'ariane.
-  const toolbar = !finished ? (
-    <div className="app-toolbar">
-      <button type="button" className="secondary" onClick={onLeave}>
-        Annuler la génération
-      </button>
-    </div>
+  // Pendant la génération, l'annulation reste sur place ; la sortie passe par le fil d'ariane.
+  const cancelButton = !finished ? (
+    <button type="button" className="secondary" onClick={onLeave}>
+      Annuler la génération
+    </button>
   ) : null;
   // La nouvelle scène est ouverte dès que le storyboard relu la contient.
   const insert = async (index: number) => {
@@ -421,25 +419,25 @@ export function StoryboardScreen({ jobId, onLeave }: { jobId: string; onLeave: (
 
   if (!storyboard) {
     return (
-      <>
-        {toolbar}
-        <section className="panel">
-          <p>Rédaction du storyboard…</p>
-          {lastLog && 'text' in lastLog && <p className="muted small">{lastLog.text}</p>}
-          {error && <p className="alert" role="alert">{error}</p>}
-        </section>
-      </>
+      <section className="panel">
+        <p>Rédaction du storyboard…</p>
+        {lastLog && 'text' in lastLog && <p className="muted small">{lastLog.text}</p>}
+        {error && <p className="alert" role="alert">{error}</p>}
+        {cancelButton}
+      </section>
     );
   }
 
   const ready = storyboard.scenes.filter((s) => s.html).length;
   return (
     <>
-      {toolbar}
       {!finished && (
-        <p className="muted small" role="status">
-          Maquettes : {ready} / {storyboard.scenes.length}
-        </p>
+        <div className="generation-status">
+          <p className="muted small" role="status">
+            Maquettes : {ready} / {storyboard.scenes.length}
+          </p>
+          {cancelButton}
+        </div>
       )}
       {job?.status === 'error' && <p className="alert" role="alert">{job.error ?? 'La génération a échoué.'}</p>}
       {job?.status === 'cancelled' && <p className="alert" role="alert">Génération annulée : les maquettes restantes ne seront pas créées.</p>}

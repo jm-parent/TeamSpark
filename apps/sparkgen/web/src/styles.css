@@ -19,10 +19,16 @@ body {
   max-width: none;
 }
 
-.app-toolbar {
+.generation-status {
   display: flex;
-  gap: 8px;
-  margin-bottom: 16px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.generation-status p {
+  margin: 0;
 }
 
 .panel {
