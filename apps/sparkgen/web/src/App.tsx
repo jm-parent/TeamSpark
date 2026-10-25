@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import AccountMenu, { type Account } from '@sparks/ui/AccountMenu';
 import AppHeader from '@sparks/ui/AppHeader';
-import { getAccess, getJob, type Access, type HistoryItem, openHistory } from './api.ts';
+import { cancelJob, getAccess, getJob, type Access, type HistoryItem, openHistory } from './api.ts';
 import { ScriptScreen } from './screens/ScriptScreen.tsx';
 import { StoryboardScreen } from './screens/StoryboardScreen.tsx';
 import { HistoryScreen } from './screens/HistoryScreen.tsx';
@@ -48,6 +48,12 @@ export function App() {
     setView(next);
   };
 
+  // Quitter l'édition annule la génération en cours (sans effet sur un job terminé).
+  const leaveStoryboard = () => {
+    if (jobId) cancelJob(jobId).catch(() => {});
+    setJobId(null);
+  };
+
   // Brouillon : reprise du script et de sa session. Génération en cours : on la rejoint.
   // Archive : remise en mémoire du job, avec une nouvelle session pour que les modifications forment un brouillon à part.
   const openItem = async (item: HistoryItem) => {
@@ -71,6 +77,17 @@ export function App() {
       <AppHeader
         app="StoryBoard"
         appHref="/gen/"
+        crumb={
+          jobId && (
+            <>
+              <button type="button" onClick={leaveStoryboard}>
+                Script
+              </button>
+              <span aria-hidden="true">/</span>
+              <span aria-current="page">Storyboard</span>
+            </>
+          )
+        }
         right={
           me && (
             <AccountMenu
@@ -117,7 +134,7 @@ export function App() {
       />
       <main className={jobId ? 'app wide' : 'app'}>
         {jobId ? (
-          <StoryboardScreen key={jobId} jobId={jobId} onBack={() => setJobId(null)} />
+          <StoryboardScreen key={jobId} jobId={jobId} onLeave={leaveStoryboard} />
         ) : view === 'history' ? (
           <HistoryScreen onBack={() => setView('script')} onOpen={openItem} />
         ) : view === 'stats' ? (

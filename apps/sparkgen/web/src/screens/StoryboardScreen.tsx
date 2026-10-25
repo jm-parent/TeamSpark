@@ -1,12 +1,10 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
-import { cancelJob, deleteScene, duplicateScene, insertScene, reorderScenes, type Scene, type Storyboard, type Theme } from '../api.ts';
+import { deleteScene, duplicateScene, insertScene, reorderScenes, type Scene, type Storyboard, type Theme } from '../api.ts';
 import { moveSceneId, neighbourSceneId } from '../sceneNavigation.ts';
 import { SceneDetails } from '../components/SceneDetails.tsx';
 import { ScenePreview } from '../components/ScenePreview.tsx';
 import { useJob } from '../useJob.ts';
 
-// Seules les couleurs hexadécimales sont rendues : une valeur CSS libre venue de l'IA (ex. url(...)) ne doit pas atteindre le style.
-const HEX = /^#[0-9a-f]{3,8}$/i;
 
 // Miroir de STORYBOARD_LIMITS.scenesMax (server/storyboard.mjs).
 const SCENES_MAX = 12;
@@ -326,29 +324,7 @@ function SceneEditor({
   );
 }
 
-function ThemeBar({ storyboard }: { storyboard: Storyboard }) {
-  const { theme, scenes } = storyboard;
-  const total = scenes.reduce((sum, s) => sum + s.duree, 0);
-  return (
-    <div className="theme-bar">
-      <span className="swatches" aria-hidden="true">
-        {theme.couleurs.filter((c) => HEX.test(c)).map((c) => (
-          <i key={c} style={{ background: c }} />
-        ))}
-      </span>
-      <span>
-        <strong>Thème : {theme.nom}</strong> <span className="muted">— {theme.ambiance}</span>
-      </span>
-      <span className="spacer" />
-      <span className="muted">
-        {scenes.length} scènes · {total} s
-      </span>
-    </div>
-  );
-}
-
-export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () => void }) {
-  // Incrémenté après chaque modification : relance la lecture du job (une régénération le repasse en cours).
+export function StoryboardScreen({ jobId, onLeave }: { jobId: string; onLeave: () => void }) {  // Incrémenté après chaque modification : relance la lecture du job (une régénération le repasse en cours).
   const [refreshKey, setRefreshKey] = useState(0);
   const { job, error, reload } = useJob(jobId, refreshKey);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -375,12 +351,14 @@ export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () 
     return () => window.removeEventListener('keydown', onKey);
   }, [storyboard, selectedId]);
 
-  // Quitter pendant la génération l'annule : sinon elle continuerait en tâche de fond. Sans effet si le job est terminé.
-  const leave = async () => {
-    if (!finished) await cancelJob(jobId).catch(() => {});
-    onBack();
-  };
-
+  // Pendant la génération, seule l'annulation reste disponible ici ; la sortie passe par le fil d'ariane.
+  const toolbar = !finished ? (
+    <div className="app-toolbar">
+      <button type="button" className="secondary" onClick={onLeave}>
+        Annuler la génération
+      </button>
+    </div>
+  ) : null;
   // La nouvelle scène est ouverte dès que le storyboard relu la contient.
   const insert = async (index: number) => {
     setActionError(null);
@@ -431,36 +409,20 @@ export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () 
     }
   };
 
-  const back = (
-    <div className="app-toolbar">
-      <button type="button" className="secondary" onClick={leave}>
-        ← Modifier le script
-      </button>
-      {!finished && (
-        <button type="button" className="secondary" onClick={leave}>
-          Annuler la génération
-        </button>
-      )}
-    </div>
-  );
-
   if (finished && job.status !== 'done' && !storyboard) {
     return (
-      <>
-        {back}
-        <section className="panel">
-          <p className="alert" role="alert">
-            {job.status === 'cancelled' ? 'Génération annulée.' : (job.error ?? 'La génération a échoué.')}
-          </p>
-        </section>
-      </>
+      <section className="panel">
+        <p className="alert" role="alert">
+          {job.status === 'cancelled' ? 'Génération annulée.' : (job.error ?? 'La génération a échoué.')}
+        </p>
+      </section>
     );
   }
 
   if (!storyboard) {
     return (
       <>
-        {back}
+        {toolbar}
         <section className="panel">
           <p>Rédaction du storyboard…</p>
           {lastLog && 'text' in lastLog && <p className="muted small">{lastLog.text}</p>}
@@ -473,8 +435,7 @@ export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () 
   const ready = storyboard.scenes.filter((s) => s.html).length;
   return (
     <>
-      {back}
-      <ThemeBar storyboard={storyboard} />
+      {toolbar}
       {!finished && (
         <p className="muted small" role="status">
           Maquettes : {ready} / {storyboard.scenes.length}

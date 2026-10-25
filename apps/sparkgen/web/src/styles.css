@@ -530,25 +530,7 @@ button.secondary.danger {
   }
 }
 
-.theme-bar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 16px;
-}
 
-.swatches {
-  display: inline-flex;
-}
-
-.swatches i {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 2px solid var(--panel);
-  margin-right: -6px;
-}
 
 .preview {
   position: relative;
@@ -1077,7 +1059,7 @@ button.secondary.danger {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
   gap: 20px;
-  height: calc(100dvh - 15rem);
+  height: calc(100dvh - 11rem);
   min-height: 420px;
 }
 

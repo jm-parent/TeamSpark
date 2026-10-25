@@ -23,6 +23,35 @@
   color: inherit;
   text-decoration: none;
 }
+.bar-start {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+.crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: 1.5rem;
+  font-size: 14px;
+  color: var(--muted);
+}
+.crumb button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.crumb button:hover {
+  color: var(--text);
+}
+.crumb [aria-current='page'] {
+  color: var(--text);
+}
 .brand svg,
 .brand .brand-app {
   color: var(--accent-text);
