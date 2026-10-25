@@ -1041,37 +1041,6 @@ button.secondary.danger {
   cursor: grab;
 }
 
-/* Suppression : × discret en haut à droite de la carte, visible au survol ou au focus. */
-.scene-delete {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 2;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.65);
-  color: #fff;
-  font-size: 1rem;
-  line-height: 1;
-  cursor: pointer;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 120ms;
-}
-
-.strip > li:hover .scene-delete,
-.strip > li:focus-within .scene-delete {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.scene-delete:hover {
-  background: #b91c1c;
-}
-
 .editor-bar {
   display: flex;
   align-items: center;
@@ -1102,15 +1071,35 @@ button.secondary.danger {
   font-size: 0.8rem;
 }
 
+/* Hauteur fixe : l'aperçu reste visible, seul le panneau de droite défile.
+   L'offset soustrait l'en-tête et la bande de scènes (approximation). */
 .editor-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr) 340px;
   gap: 20px;
-  align-items: start;
+  height: calc(100dvh - 15rem);
+  min-height: 420px;
 }
 
-.editor-body .preview {
-  width: 100%;
+.editor-preview {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.editor-preview .preview {
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+.editor-panel {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 6px;
 }
 
 .refine-button i {
@@ -1269,5 +1258,15 @@ button.secondary.danger {
 @media (max-width: 760px) {
   .editor-body {
     grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .editor-panel {
+    overflow: visible;
+  }
+
+  .editor-preview .preview {
+    height: auto;
+    width: 100%;
   }
 }

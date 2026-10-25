@@ -166,6 +166,14 @@ export const insertScene = (jobId: string, index: number) =>
 export const deleteScene = (jobId: string, sceneId: string) =>
   request<{ scenes: Scene[] }>(scenePath(jobId, sceneId), { method: 'DELETE' }, 'Suppression de la scène impossible.');
 
+// Copie la scène juste après elle.
+export const duplicateScene = (jobId: string, sceneId: string) =>
+  request<{ scene: Scene }>(
+    `${scenePath(jobId, sceneId)}/duplicate`,
+    { method: 'POST' },
+    'Duplication de la scène impossible.',
+  );
+
 // `ids` doit contenir les ids actuels, dans le nouvel ordre.
 export const reorderScenes = (jobId: string, ids: string[]) =>
   request<{ scenes: Scene[] }>(

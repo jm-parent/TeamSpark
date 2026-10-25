@@ -434,6 +434,30 @@ test('supprimer une scène la retire de la maquette ; la dernière scène ne peu
   assert.deepEqual((await jobOf(app, id)).storyboard.scenes.map((s) => s.id), ['s2']);
 });
 
+test('dupliquer une scène insère sa copie juste après elle, maquette comprise', async () => {
+  const app = makeApp({}, 43);
+  const id = await doneJob(app);
+  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/zz/duplicate`)).status, 404);
+
+  const res = await send(app, 'POST', `/jobs/${id}/scenes/s1/duplicate`);
+  assert.equal(res.status, 201);
+  const { scene } = await res.json();
+  const { storyboard: saved } = await jobOf(app, id);
+  assert.deepEqual(saved.scenes.map((s) => s.id), ['s1', scene.id, 's2']);
+  assert.deepEqual(saved.scenes[1], scene);
+  assert.equal(saved.scenes[1].description, saved.scenes[0].description);
+  assert.equal(saved.scenes[1].html, saved.scenes[0].html);
+});
+
+test('dupliquer une scène est refusé pendant une génération', async () => {
+  let hold = false;
+  const app = makeApp({ startWorker: (args) => { if (!hold) fakeWorker(args); } }, 44);
+  const id = await doneJob(app);
+  hold = true;
+  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s1/regenerate`)).status, 202);
+  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s1/duplicate`)).status, 409);
+});
+
 test('supprimer une scène est refusé pendant une génération', async () => {
   let hold = false;
   const app = makeApp({ startWorker: (args) => { if (!hold) fakeWorker(args); } }, 42);

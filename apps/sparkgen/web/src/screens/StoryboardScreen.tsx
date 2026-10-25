@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
-import { cancelJob, deleteScene, insertScene, reorderScenes, type Scene, type Storyboard, type Theme } from '../api.ts';
+import { cancelJob, deleteScene, duplicateScene, insertScene, reorderScenes, type Scene, type Storyboard, type Theme } from '../api.ts';
 import { moveSceneId, neighbourSceneId } from '../sceneNavigation.ts';
 import { SceneDetails } from '../components/SceneDetails.tsx';
 import { ScenePreview } from '../components/ScenePreview.tsx';
@@ -143,6 +143,7 @@ function SceneEditor({
   onChanged,
   onInsert,
   onReorder,
+  onDuplicate,
   onDelete,
 }: {
   jobId: string;
@@ -155,6 +156,7 @@ function SceneEditor({
   onChanged: () => void;
   onInsert: (index: number) => void;
   onReorder: (ids: string[]) => void;
+  onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
   const index = scenes.findIndex((s) => s.id === scene.id);
@@ -233,17 +235,6 @@ function SceneEditor({
                 label={`Scène ${i + 1} : ${s.titre}`}
                 onSelect={() => onSelect(s.id)}
               />
-              {finished && scenes.length > 1 && (
-                <button
-                  type="button"
-                  className="scene-delete"
-                  aria-label={`Supprimer la scène ${i + 1}`}
-                  title="Supprimer la scène"
-                  onClick={() => onDelete(s.id)}
-                >
-                  ×
-                </button>
-              )}
             </li>
           </Fragment>
         ))}
@@ -297,18 +288,39 @@ function SceneEditor({
         >
           →
         </button>
+        <button
+          type="button"
+          className="secondary"
+          disabled={!finished || full}
+          title={full ? `${SCENES_MAX} scènes maximum` : undefined}
+          onClick={() => onDuplicate(scene.id)}
+        >
+          Dupliquer
+        </button>
+        <button
+          type="button"
+          className="secondary danger"
+          disabled={!finished || scenes.length <= 1}
+          onClick={() => onDelete(scene.id)}
+        >
+          Supprimer
+        </button>
       </div>
 
       <div className="editor-body">
-        <SceneMedia scene={scene} generating={generating} />
-        <SceneDetails
-          key={scene.id}
-          jobId={jobId}
-          scene={scene}
-          theme={theme}
-          finished={finished}
-          onChanged={onChanged}
-        />
+        <div className="editor-preview">
+          <SceneMedia scene={scene} generating={generating} />
+        </div>
+        <div className="editor-panel">
+          <SceneDetails
+            key={scene.id}
+            jobId={jobId}
+            scene={scene}
+            theme={theme}
+            finished={finished}
+            onChanged={onChanged}
+          />
+        </div>
       </div>
     </section>
   );
@@ -388,6 +400,18 @@ export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () 
       await reload();
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'Réordonnancement impossible.');
+    }
+  };
+
+  // La copie est ouverte dès que le storyboard relu la contient.
+  const duplicate = async (sceneId: string) => {
+    setActionError(null);
+    try {
+      const { scene } = await duplicateScene(jobId, sceneId);
+      await reload();
+      setChoice(scene.id);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Duplication de la scène impossible.');
     }
   };
 
@@ -471,6 +495,7 @@ export function StoryboardScreen({ jobId, onBack }: { jobId: string; onBack: () 
           onChanged={() => setRefreshKey((k) => k + 1)}
           onInsert={insert}
           onReorder={reorder}
+          onDuplicate={duplicate}
           onDelete={remove}
         />
       )}

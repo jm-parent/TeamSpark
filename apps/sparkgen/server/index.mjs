@@ -398,6 +398,25 @@ export function createApp({
     }
   });
 
+  // Duplique une scène (maquette comprise) juste après elle. Refusée pendant une génération.
+  api.post('/jobs/:id/scenes/:sceneId/duplicate', (c) => {
+    try {
+      const { job, storyboard, index } = ownScene(c);
+      if (ACTIVE_STATUSES.includes(getJob(job.id).status))
+        return c.json({ error: 'Génération en cours : dupliquez la scène une fois la génération terminée.' }, 409);
+      const copy = { ...storyboard.scenes[index], id: `s${randomUUID().slice(0, 8)}` };
+      const scenes = [...storyboard.scenes];
+      scenes.splice(index + 1, 0, copy);
+      const next = { ...storyboard, scenes };
+      const checked = validateStoryboard(next);
+      if (!checked.ok) return c.json({ error: checked.errors.slice(0, 5).join(' ') }, 400);
+      writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(next, null, 2));
+      return c.json({ scene: copy }, 201);
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+
   // Réordonne les scènes : `ids` doit contenir exactement les ids actuels, dans le nouvel ordre.
   api.put('/jobs/:id/scenes/order', async (c) => {
     try {
