@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { deleteScene, duplicateScene, insertScene, reorderScenes, type Scene, type Storyboard, type Theme } from '../api.ts';
 import { moveSceneId, neighbourSceneId } from '../sceneNavigation.ts';
 import { SceneDetails } from '../components/SceneDetails.tsx';
@@ -143,6 +143,7 @@ function SceneEditor({
   onReorder,
   onDuplicate,
   onDelete,
+  statusSlot,
 }: {
   jobId: string;
   scenes: Scene[];
@@ -156,6 +157,7 @@ function SceneEditor({
   onReorder: (ids: string[]) => void;
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
+  statusSlot?: ReactNode;
 }) {
   const index = scenes.findIndex((s) => s.id === scene.id);
   const stripRef = useRef<HTMLOListElement>(null);
@@ -199,6 +201,7 @@ function SceneEditor({
 
   return (
     <section className="editor">
+      <div className="strip-row">
       <ol className="strip" ref={stripRef}>
         {scenes.map((s, i) => (
           <Fragment key={s.id}>
@@ -257,6 +260,8 @@ function SceneEditor({
           </li>
         )}
       </ol>
+      {statusSlot && <div className="strip-status">{statusSlot}</div>}
+      </div>
 
       <div className="editor-bar">
         <span className="editor-title">
@@ -429,21 +434,26 @@ export function StoryboardScreen({ jobId, onLeave }: { jobId: string; onLeave: (
   }
 
   const ready = storyboard.scenes.filter((s) => s.html).length;
+  const progress = (
+    <div className="generation-status">
+      {!finished && (
+        <p className="muted small" role="status">
+          Maquettes : {ready} / {storyboard.scenes.length}
+        </p>
+      )}
+      {cancelButton}
+    </div>
+  );
+  const hasStatus = !finished;
   return (
     <>
-      {!finished && (
-        <div className="generation-status">
-          <p className="muted small" role="status">
-            Maquettes : {ready} / {storyboard.scenes.length}
-          </p>
-          {cancelButton}
-        </div>
-      )}
+      {!selected && hasStatus && progress}
       {job?.status === 'error' && <p className="alert" role="alert">{job.error ?? 'La génération a échoué.'}</p>}
       {job?.status === 'cancelled' && <p className="alert" role="alert">Génération annulée : les maquettes restantes ne seront pas créées.</p>}
       {actionError && <p className="alert" role="alert">{actionError}</p>}
       {selected && (
         <SceneEditor
+          statusSlot={hasStatus ? progress : undefined}
           jobId={jobId}
           scenes={storyboard.scenes}
           scene={selected}

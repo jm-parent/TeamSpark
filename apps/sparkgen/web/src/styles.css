@@ -900,6 +900,28 @@ button.secondary.danger {
 }
 
 /* Mode édition : bandeau des scènes en haut, scène en grand avec ses détails en dessous. */
+.strip-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.strip-row .strip {
+  flex: 1;
+  min-width: 0;
+}
+
+.strip-status {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding-top: 4px;
+}
+
+.strip-status .generation-status {
+  margin: 0;
+}
+
 .strip {
   display: flex;
   gap: 10px;
