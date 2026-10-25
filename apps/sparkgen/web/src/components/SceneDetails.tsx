@@ -177,7 +177,6 @@ export function SceneDetails({
           onChange={(e) => setDuree(Number(e.target.value))}
         />
         <div className="duration-presets flex flex-wrap items-center gap-2">
-          <span className="muted small">Raccourcis :</span>
           {DUREE_PRESETS.filter((p) => p >= DUREE_MIN && p <= dureeMax).map((p) => (
             <button
               key={p}
