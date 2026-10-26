@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Card from '@sparks/ui/Card';
-import { errorMessage, refineScene, regenerateScene, updateScene, type Scene, type Theme } from '../api.ts';
+import { errorMessage, refineScene, regenerateScene, updateScene, type Scene, type SceneChanges, type Sortie, type Theme } from '../api.ts';
 import { isSceneDirty, regenerateBlockReason, saveStatusLabel } from '../sceneEdit.ts';
 
 // Miroir de STORYBOARD_LIMITS et de validateScene (server/storyboard.mjs) : le serveur reste la référence.
@@ -28,6 +28,10 @@ function sliderFill(value: number, min: number, max: number): string {
 }
 
 type Busy = 'save' | 'refine' | 'regenerate' | null;
+
+// Valeur du select « suivant » : '' = scène suivante dans la liste, FIN = fin de l'histoire, sinon id de scène ou de fin.
+const FIN = '__fin__';
+const suivantValue = (v: string | null | undefined): string => (v === undefined ? '' : v === null ? FIN : v);
 
 // Le brouillon reste local ; seule une valeur hexadécimale complète remonte à la palette.
 function PaletteHexInput({
@@ -62,6 +66,8 @@ function PaletteHexInput({
 export function SceneDetails({
   jobId,
   scene,
+  scenes,
+  sorties,
   theme,
   finished,
   onChanged,
@@ -69,6 +75,8 @@ export function SceneDetails({
 }: {
   jobId: string;
   scene: Scene;
+  scenes: Scene[];
+  sorties: Sortie[];
   theme: Theme;
   finished: boolean;
   onChanged: () => void;
@@ -77,6 +85,14 @@ export function SceneDetails({
   const [description, setDescription] = useState(scene.description);
   const [duree, setDuree] = useState(scene.duree);
   const [palette, setPalette] = useState<string[]>(scene.palette ?? []);
+  const [type, setType] = useState<'scene' | 'interactive'>(scene.type ?? 'scene');
+  const [choix, setChoix] = useState<{ libelle: string; cible: string }[]>(
+    scene.choix ?? [
+      { libelle: '', cible: '' },
+      { libelle: '', cible: '' },
+    ],
+  );
+  const [suivant, setSuivant] = useState(suivantValue(scene.suivant));
   const [proposal, setProposal] = useState<string | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
@@ -93,11 +109,24 @@ export function SceneDetails({
     if (error) errorRef.current?.focus();
   }, [error]);
 
-  const dirty = isSceneDirty(scene, { description: description.trim(), duree, palette });
+  const savedChoix = scene.choix ?? [];
+  const choixDirty = choix.some(
+    (c, i) => c.libelle.trim() !== (savedChoix[i]?.libelle ?? '') || c.cible !== (savedChoix[i]?.cible ?? ''),
+  );
+  const parcoursDirty =
+    type !== (scene.type ?? 'scene') || (type === 'interactive' ? choixDirty : suivant !== suivantValue(scene.suivant));
+  const parcoursValid = type !== 'interactive' || choix.every((c) => c.libelle.trim().length > 0 && c.cible !== '');
+  const dirty = isSceneDirty(scene, { description: description.trim(), duree, palette }) || parcoursDirty;
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
-  const canApply = finished && busy === null && dirty && description.trim().length > 0;
+  const canApply = finished && busy === null && dirty && description.trim().length > 0 && parcoursValid;
+
+  // Cibles possibles : les autres scènes et les fins.
+  const cibles = [
+    ...scenes.filter((s) => s.id !== scene.id).map((s) => ({ id: s.id, label: s.titre || s.id })),
+    ...sorties.map((o) => ({ id: o.id, label: `Fin : ${o.titre || o.id}` })),
+  ];
   const canRegenerate = finished && busy === null && !dirty;
   const regenerateReason = regenerateBlockReason(dirty, finished);
   const dureeMax = Math.max(DUREE_MAX, scene.duree);
@@ -117,7 +146,13 @@ export function SceneDetails({
 
   const apply = () =>
     run('save', async () => {
-      await updateScene(jobId, scene.id, { description: description.trim(), duree, palette });
+      const changes: SceneChanges = { description: description.trim(), duree, palette, type };
+      if (type === 'interactive') {
+        changes.choix = choix.map((c) => ({ libelle: c.libelle.trim(), cible: c.cible }));
+      } else {
+        changes.suivant = suivant === FIN ? null : suivant;
+      }
+      await updateScene(jobId, scene.id, changes);
       onChanged();
     });
 
@@ -279,6 +314,80 @@ export function SceneDetails({
           >
             <i className="fa-solid fa-plus" aria-hidden="true" /> Ajouter une couleur
           </button>
+        )}
+      </Card>
+
+      <Card>
+        <div className={HEAD}>
+          <span className={CARD_TITLE}>Parcours</span>
+        </div>
+        <div className="flex gap-2" role="group" aria-label="Type de scène">
+          <button
+            type="button"
+            className={`chip${type === 'scene' ? ' active' : ''}`}
+            aria-pressed={type === 'scene'}
+            disabled={busy !== null}
+            onClick={() => setType('scene')}
+          >
+            Scène
+          </button>
+          <button
+            type="button"
+            className={`chip${type === 'interactive' ? ' active' : ''}`}
+            aria-pressed={type === 'interactive'}
+            disabled={busy !== null}
+            onClick={() => setType('interactive')}
+          >
+            Interactive
+          </button>
+        </div>
+
+        {type === 'interactive' ? (
+          <>
+            <p className="muted small">Le lecteur affiche ces deux choix, puis enchaîne sur la suite choisie.</p>
+            {choix.map((c, i) => (
+              <div className="flex flex-col gap-1" key={i}>
+                <label className="muted small" htmlFor={`choix-libelle-${i}`}>
+                  Choix {i === 0 ? 'A' : 'B'}
+                </label>
+                <input
+                  id={`choix-libelle-${i}`}
+                  type="text"
+                  value={c.libelle}
+                  disabled={busy !== null}
+                  onChange={(e) => setChoix(choix.map((x, j) => (j === i ? { ...x, libelle: e.target.value } : x)))}
+                />
+                <select
+                  aria-label={`Suite du choix ${i === 0 ? 'A' : 'B'}`}
+                  value={c.cible}
+                  disabled={busy !== null}
+                  onChange={(e) => setChoix(choix.map((x, j) => (j === i ? { ...x, cible: e.target.value } : x)))}
+                >
+                  <option value="">Choisir la suite…</option>
+                  {cibles.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          </>
+        ) : (
+          <div className="flex flex-col gap-1">
+            <label className="muted small" htmlFor="scene-suivant">
+              Après cette scène
+            </label>
+            <select id="scene-suivant" value={suivant} disabled={busy !== null} onChange={(e) => setSuivant(e.target.value)}>
+              <option value="">Scène suivante dans la liste</option>
+              <option value={FIN}>Fin de l’histoire</option>
+              {cibles.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </div>
         )}
       </Card>
 

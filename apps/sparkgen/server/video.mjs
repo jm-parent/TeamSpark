@@ -12,13 +12,15 @@ const SCREENSHOT_TIMEOUT_MS = 30_000;
 export const VIEWPORT = { width: 1280, height: 720 };
 const STATE = 'video.json';
 const HYPERFRAMES_STATE = 'hyperframes.json';
+const INTERACTIVE_STATE = 'interactive.json';
 const MP4 = 'video.mp4';
 const USAGE = 'usage.jsonl';
 
 export const frameCount = (dureeSeconds) => Math.round(dureeSeconds * FPS);
 
-// Le storyboard est figé dès qu'un rendu (moteur direct ou HyperFrames) est lancé.
-export const isFrozen = (jobDir) => existsSync(join(jobDir, STATE)) || existsSync(join(jobDir, HYPERFRAMES_STATE));
+// Le storyboard est figé dès qu'un rendu (moteur direct, HyperFrames ou interactif) est lancé.
+export const isFrozen = (jobDir) =>
+  [STATE, HYPERFRAMES_STATE, INTERACTIVE_STATE].some((name) => existsSync(join(jobDir, name)));
 export const videoFile = (jobDir) => join(jobDir, MP4);
 
 const readState = (jobDir, name) => {
@@ -38,6 +40,8 @@ export const readVideo = (jobDir) => readState(jobDir, STATE);
 export const writeVideo = (jobDir, state) => writeState(jobDir, STATE, state);
 export const readHyperframes = (jobDir) => readState(jobDir, HYPERFRAMES_STATE);
 export const writeHyperframes = (jobDir, state) => writeState(jobDir, HYPERFRAMES_STATE, state);
+export const readInteractive = (jobDir) => readState(jobDir, INTERACTIVE_STATE);
+export const writeInteractive = (jobDir, state) => writeState(jobDir, INTERACTIVE_STATE, state);
 
 // Un événement d'usage par appel facturé, pour le coût affiché à la fin.
 export const appendUsage = (jobDir, event) => appendFileSync(join(jobDir, USAGE), JSON.stringify(event) + '\n');
@@ -70,10 +74,11 @@ export async function launchChromium() {
   return chromium.launch({ executablePath: process.env.SPARKGEN_CHROME_PATH || undefined, args: ['--no-sandbox'] });
 }
 
-// Capture chaque scène image par image et les envoie à ffmpeg. `onProgress` reçoit le nombre d'images faites.
-export async function renderVideo({ jobDir, scenes, launchBrowser = launchChromium, emit = () => {}, onProgress = () => {} }) {
+// Capture chaque scène image par image et les envoie à ffmpeg. `output` : fichier MP4 cible (par défaut video.mp4 du job).
+// `onProgress` reçoit le nombre d'images faites.
+export async function renderVideo({ jobDir, scenes, output = videoFile(jobDir), launchBrowser = launchChromium, emit = () => {}, onProgress = () => {} }) {
   const total = scenes.reduce((n, s) => n + frameCount(s.duree), 0);
-  const partial = join(jobDir, `${MP4}.partial.mp4`);
+  const partial = `${output}.partial.mp4`;
   const ffmpeg = spawn(
     'ffmpeg',
     ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', 'pipe:0',
@@ -125,6 +130,6 @@ export async function renderVideo({ jobDir, scenes, launchBrowser = launchChromi
     await browser?.close();
   }
   await encoded;
-  renameSync(partial, videoFile(jobDir));
+  renameSync(partial, output);
   return { frames: total };
 }

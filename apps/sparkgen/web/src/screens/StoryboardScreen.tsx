@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { deleteScene, duplicateScene, insertScene, reorderScenes, type Scene, type Storyboard, type Theme } from '../api.ts';
+import Card from '@sparks/ui/Card';
+import { deleteScene, duplicateScene, errorMessage, insertScene, reorderScenes, updateSorties, type Scene, type Sortie, type Storyboard, type Theme } from '../api.ts';
 import { confirmSceneSwitch, moveSceneId, neighbourSceneId } from '../sceneNavigation.ts';
 import { SceneDetails } from '../components/SceneDetails.tsx';
 import { ScenePreview } from '../components/ScenePreview.tsx';
@@ -136,6 +137,7 @@ function SceneMedia({
 function SceneEditor({
   jobId,
   scenes,
+  sorties,
   scene,
   theme,
   generating,
@@ -152,6 +154,7 @@ function SceneEditor({
 }: {
   jobId: string;
   scenes: Scene[];
+  sorties: Sortie[];
   scene: Scene;
   theme: Theme;
   generating: boolean;
@@ -327,6 +330,8 @@ function SceneEditor({
             key={scene.id}
             jobId={jobId}
             scene={scene}
+            scenes={scenes}
+            sorties={sorties}
             theme={theme}
             finished={finished}
             onChanged={onChanged}
@@ -335,6 +340,96 @@ function SceneEditor({
         </div>
       </div>
     </section>
+  );
+}
+
+// Fins de l'histoire (sorties). Sans `suivant`, la fin est une carte finale ; avec, elle rejoint une scène.
+function SortiesEditor({
+  jobId,
+  scenes,
+  sorties,
+  onChanged,
+}: {
+  jobId: string;
+  scenes: Scene[];
+  sorties: Sortie[];
+  onChanged: () => void;
+}) {
+  const [draft, setDraft] = useState<Sortie[]>(sorties);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(sorties);
+
+  const add = () =>
+    setDraft([...draft, { id: `fin-${Math.random().toString(36).slice(2, 8)}`, titre: `Fin ${draft.length + 1}` }]);
+  const rename = (i: number, titre: string) => setDraft(draft.map((o, j) => (j === i ? { ...o, titre } : o)));
+  const setSuivant = (i: number, value: string) =>
+    setDraft(
+      draft.map((o, j) => {
+        if (j !== i) return o;
+        const next: Sortie = { id: o.id, titre: o.titre };
+        if (value) next.suivant = value;
+        return next;
+      }),
+    );
+  const remove = (i: number) => setDraft(draft.filter((_, j) => j !== i));
+
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await updateSorties(jobId, draft);
+      onChanged();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[0.8rem] font-semibold uppercase tracking-[0.04em] text-fg-2">Fins de l’histoire</span>
+        <button type="button" className="secondary" disabled={busy} onClick={add}>
+          <i className="fa-solid fa-plus" aria-hidden="true" /> Ajouter une fin
+        </button>
+      </div>
+      <p className="muted small">Une fin sans suite affiche une carte finale. Une fin peut aussi rejoindre une scène.</p>
+      {draft.map((o, i) => (
+        <div className="flex flex-col gap-1" key={o.id}>
+          <input
+            type="text"
+            aria-label={`Titre de la fin ${i + 1}`}
+            value={o.titre}
+            disabled={busy}
+            onChange={(e) => rename(i, e.target.value)}
+          />
+          <select
+            aria-label={`Suite de la fin ${i + 1}`}
+            value={o.suivant ?? ''}
+            disabled={busy}
+            onChange={(e) => setSuivant(i, e.target.value)}
+          >
+            <option value="">Carte finale (fin de l’histoire)</option>
+            {scenes.map((s) => (
+              <option key={s.id} value={s.id}>
+                {`Rejoindre : ${s.titre || s.id}`}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="secondary" disabled={busy} onClick={() => remove(i)}>
+            Supprimer
+          </button>
+        </div>
+      ))}
+      {error && <p className="alert" role="alert">{error}</p>}
+      <div className="apply-row">
+        <button type="button" disabled={!dirty || busy} onClick={save}>
+          {busy ? 'Enregistrement…' : 'Enregistrer les fins'}
+        </button>
+      </div>
+    </Card>
   );
 }
 
@@ -508,6 +603,7 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
           videoSlot={videoAction || undefined}
           jobId={jobId}
           scenes={storyboard.scenes}
+          sorties={storyboard.sorties ?? []}
           scene={selected}
           theme={storyboard.theme}
           generating={!finished}
@@ -519,6 +615,15 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
           onReorder={reorder}
           onDuplicate={duplicate}
           onDelete={remove}
+        />
+      )}
+      {editable && storyboard && (
+        <SortiesEditor
+          key={refreshKey}
+          jobId={jobId}
+          scenes={storyboard.scenes}
+          sorties={storyboard.sorties ?? []}
+          onChanged={() => setRefreshKey((k) => k + 1)}
         />
       )}
     </>

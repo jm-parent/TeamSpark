@@ -14,7 +14,8 @@ import { buildImproveScriptPrompt, buildRefineScenePrompt } from './prompts.mjs'
 import { createSdkAsk, writeAtomic } from './worker.mjs';
 import { killTree, startWorker as defaultStartWorker } from './runner.mjs';
 import { averagesOf, buildRecord, byLogin, createUsageStore, summarizeUsage, toCsv, totalsOf } from './usage.mjs';
-import { appendUsage, frameCount, isFrozen, readHyperframes, readUsageEvents, readVideo, videoFile, writeHyperframes, writeVideo } from './video.mjs';
+import { appendUsage, frameCount, isFrozen, readHyperframes, readInteractive, readUsageEvents, readVideo, videoFile, writeHyperframes, writeInteractive, writeVideo } from './video.mjs';
+import { INTERACTIVE_ZIP, planStory } from './interactive.mjs';
 import { HF_MP4 } from './hyperframes.mjs';
 import { SessionError, TITLE_MAX, createSessions, defaultTitle } from './sessions.mjs';
 import { MESSAGE_MAX, createAccessStore } from './access.mjs';
@@ -27,6 +28,8 @@ const MAX_BODY_BYTES = 100_000;
 const WORKER_TIMEOUT_MS = 20 * 60_000;
 // Capture image par image : une vidéo de 6 minutes compte près de 9 000 images.
 const RENDER_TIMEOUT_MS = 60 * 60_000;
+// Un storyboard interactif rend plusieurs segments dans le même worker.
+const INTERACTIVE_TIMEOUT_MS = 4 * RENDER_TIMEOUT_MS;
 // HyperFrames compose la vidéo en agent (HTML, vérification, rendu) : plus long qu'un rendu direct.
 const HYPERFRAMES_TIMEOUT_MS = 30 * 60_000;
 const FROZEN_ERROR = 'Storyboard figé : la vidéo a été lancée.';
@@ -49,6 +52,26 @@ function sanitizeEvent(event) {
   if (event?.type === 'phase') return { type: 'phase', id: Number(event.id) || 0 };
   if (event?.type === 'done') return { type: 'done' };
   return null;
+}
+
+// Répond { error } avec le statut adapté au message : erreurs de job, conflits, sinon le statut par défaut.
+// Nombre de segments qu'un storyboard interactif produirait, ou null si le graphe est invalide.
+function plannedSegments(storyboard) {
+  try {
+    return planStory({ scenes: storyboard?.scenes ?? [], sorties: storyboard?.sorties ?? [] }).segments.length;
+  } catch {
+    return null;
+  }
+}
+
+// Sorties et scènes qui pointent vers `id` (suivant, cible de choix). Sert à bloquer une suppression qui casserait le graphe.
+function referencesTo(storyboard, id) {
+  const refs = [];
+  for (const s of storyboard.scenes ?? []) {
+    if (s.suivant === id || (s.choix ?? []).some((c) => c.cible === id)) refs.push(s.titre || s.id);
+  }
+  for (const o of storyboard.sorties ?? []) if (o.suivant === id) refs.push(o.titre || o.id);
+  return refs;
 }
 
 // Répond { error } avec le statut adapté au message : erreurs de job, conflits, sinon le statut par défaut.
@@ -268,6 +291,26 @@ export function createApp({
     });
     if (worker?.child) workers.set(job.id, worker.child);
   }
+  function launchInteractive({ job, account, login, token }) {
+    const startedAt = Date.now();
+    const worker = startWorker({
+      mode: 'interactive',
+      jobId: job.id,
+      jobDir: job.dir,
+      token,
+      timeoutMs: INTERACTIVE_TIMEOUT_MS,
+      settleJob: false,
+      onEvent: (e) => record(job.id, e),
+      onEnd: (ok) => {
+        workers.delete(job.id);
+        const state = readInteractive(job.dir);
+        if (state?.status === 'rendering') writeInteractive(job.dir, { ...state, status: 'error', error: 'Génération interrompue.' });
+        const scenes = readStoryboard(job.id)?.scenes?.length ?? 0;
+        archive(buildRecord({ id: randomUUID(), account, login, kind: 'interactive', status: ok ? 'done' : 'error', scenes, events: [], durationMs: ok ? Date.now() - startedAt : null }));
+      },
+    });
+    if (worker?.child) workers.set(job.id, worker.child);
+  }
   function ownJob(c) {
     const job = getJob(c.req.param('id'));
     if (job.account !== c.get('user').account) throw new Error('Job introuvable.');
@@ -409,11 +452,41 @@ export function createApp({
       }
       if (body.duree !== undefined) scene.duree = body.duree;
       if (body.palette !== undefined) scene.palette = body.palette;
+      if (body.type !== undefined) {
+        scene.type = body.type;
+        if (body.type !== 'interactive') delete scene.choix;
+      }
+      if (body.choix !== undefined) scene.choix = body.choix;
+      // '' rétablit le comportement par défaut (scène suivante dans la liste).
+      if (body.suivant === '') delete scene.suivant;
+      else if (body.suivant !== undefined) scene.suivant = body.suivant;
+      if (scene.type !== 'interactive' && scene.choix === undefined) delete scene.type;
       const next = { ...storyboard, scenes: storyboard.scenes.map((s, i) => (i === index ? scene : s)) };
       const checked = validateStoryboard(next);
       if (!checked.ok) return c.json({ error: checked.errors.slice(0, 5).join(' ') }, 400);
       writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(next, null, 2));
       return c.json({ scene });
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+
+  // Remplace la liste des fins (sorties). Une sortie sans `suivant` termine l'histoire.
+  api.put('/jobs/:id/sorties', async (c) => {
+    try {
+      const job = ownJob(c);
+      if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
+      if (ACTIVE_STATUSES.includes(getJob(job.id).status))
+        return c.json({ error: 'Génération en cours : modifiez les fins une fois la génération terminée.' }, 409);
+      const storyboard = readStoryboard(job.id);
+      if (!Array.isArray(storyboard?.scenes)) throw new Error('Storyboard introuvable.');
+      const body = await readBody(c);
+      if (!Array.isArray(body.sorties)) return c.json({ error: 'Liste des fins invalide.' }, 400);
+      const next = { ...storyboard, sorties: body.sorties };
+      const checked = validateStoryboard(next);
+      if (!checked.ok) return c.json({ error: checked.errors.slice(0, 5).join(' ') }, 400);
+      writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(next, null, 2));
+      return c.json({ sorties: next.sorties });
     } catch (err) {
       return fail(c, err);
     }
@@ -458,6 +531,8 @@ export function createApp({
       if (ACTIVE_STATUSES.includes(getJob(job.id).status))
         return c.json({ error: 'Génération en cours : supprimez la scène une fois la génération terminée.' }, 409);
       if (storyboard.scenes.length <= 1) return c.json({ error: 'Une maquette doit garder au moins une scène.' }, 400);
+      const referrers = referencesTo(storyboard, storyboard.scenes[index].id);
+      if (referrers.length) return c.json({ error: `Scène ciblée par : ${referrers.join(', ')}. Modifiez-les avant de la supprimer.` }, 409);
       const next = { ...storyboard, scenes: storyboard.scenes.filter((_, i) => i !== index) };
       writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(next, null, 2));
       return c.json({ scenes: next.scenes });
@@ -594,6 +669,55 @@ export function createApp({
       return c.json({ status: 'rendering' }, 202);
     } catch (err) {
       return fail(c, err);
+    }
+  });
+
+  // Lance la génération interactive : un MP4 par segment, puis lecteur HTML et zip. Le plan est vérifié avant le lancement.
+  api.post('/jobs/:id/interactive', (c) => {
+    const { account, login, token } = c.get('user');
+    try {
+      const job = ownJob(c);
+      if (getJob(job.id).status !== 'done') return c.json({ error: 'La génération du storyboard doit être terminée.' }, 409);
+      const storyboard = readStoryboard(job.id);
+      if (!Array.isArray(storyboard?.scenes) || storyboard.scenes.length === 0) throw new Error('Storyboard introuvable.');
+      if (storyboard.scenes.some((s) => !s.html)) return c.json({ error: 'Toutes les maquettes doivent être prêtes avant le storyboard interactif.' }, 409);
+      let segments;
+      try {
+        segments = planStory({ scenes: storyboard.scenes, sorties: storyboard.sorties ?? [] }).segments.length;
+      } catch (err) {
+        return c.json({ error: err.message }, 400);
+      }
+      const current = readInteractive(job.dir);
+      if (current?.status === 'done') return c.json({ error: 'Storyboard interactif déjà généré.' }, 409);
+      if (current?.status === 'rendering' && workers.has(job.id)) return c.json({ error: 'Génération interactive déjà en cours.' }, 409);
+      writeInteractive(job.dir, { status: 'rendering', startedAt: new Date().toISOString(), segment: 0, segments });
+      launchInteractive({ job, account, login, token });
+      return c.json({ status: 'rendering', segments }, 202);
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+
+  api.get('/jobs/:id/interactive', (c) => {
+    try {
+      const job = ownJob(c);
+      return c.json({ interactive: readInteractive(job.dir), segments: plannedSegments(readStoryboard(job.id)) });
+    } catch (err) {
+      return fail(c, err, 400);
+    }
+  });
+
+  // Paquet zip : index.html (lecteur), story.json (manifeste) et les segments MP4.
+  api.get('/jobs/:id/interactive/file', (c) => {
+    try {
+      const job = ownJob(c);
+      if (readInteractive(job.dir)?.status !== 'done') return c.json({ error: 'Storyboard interactif indisponible.' }, 404);
+      return c.body(readFileSync(join(job.dir, INTERACTIVE_ZIP)), 200, {
+        'Content-Type': 'application/zip',
+        'Content-Disposition': `attachment; filename="storyboard-interactif-${job.id.slice(0, 8)}.zip"`,
+      });
+    } catch (err) {
+      return fail(c, err, 400);
     }
   });
 

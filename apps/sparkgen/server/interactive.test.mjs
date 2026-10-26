@@ -1,0 +1,65 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { planStory, manifestFor, playerHtml, zipStore } from './interactive.mjs';
+
+const s = (id, extra = {}) => ({ id, titre: id, duree: 2, ...extra });
+
+test('une scène interactive découpe la suite en segments par choix', () => {
+  const plan = planStory({
+    scenes: [
+      s('a'),
+      s('q', { type: 'interactive', choix: [{ libelle: 'A', cible: 'a1' }, { libelle: 'B', cible: 'b1' }] }),
+      s('a1'),
+      s('a2', { suivant: null }),
+      s('b1'),
+    ],
+    sorties: [],
+  });
+  const m = manifestFor(plan);
+  assert.equal(m.segments.length, 3);
+  assert.deepEqual(plan.segments[0].scenes.map((x) => x.id), ['a', 'q']);
+  assert.deepEqual(m.segments[0].choix, [
+    { libelle: 'A', cible: { segment: 1 } },
+    { libelle: 'B', cible: { segment: 2 } },
+  ]);
+  assert.deepEqual(plan.segments[1].scenes.map((x) => x.id), ['a1', 'a2']);
+  assert.deepEqual(m.segments[1].suite, { fin: null });
+  assert.equal(m.segments[2].file, 'segment-3.mp4');
+});
+
+test('une sortie vers une scène existante rejoint ce segment ; une sortie sans suite termine', () => {
+  const plan = planStory({
+    scenes: [s('a'), s('b', { suivant: 'fin1' }), s('c')],
+    sorties: [{ id: 'fin1', titre: 'Merci' }],
+  });
+  assert.deepEqual(plan.segments[0].suite, { fin: 'Merci' });
+});
+
+test('une boucle sans choix ni fin est refusée', () => {
+  assert.throws(
+    () => planStory({ scenes: [s('a', { suivant: 'b' }), s('b', { suivant: 'a' })], sorties: [] }),
+    /Boucle/,
+  );
+});
+
+test('zip stocké : en-têtes et entrées valides', () => {
+  const zip = zipStore([{ name: 'index.html', data: Buffer.from('hello') }]);
+  assert.equal(zip.readUInt32LE(0), 0x04034b50);
+  assert.equal(zip.subarray(zip.length - 22, zip.length - 18).readUInt32LE(0), 0x06054b50);
+});
+
+test('le lecteur intègre un manifeste JSON valide, sans balise ouvrante dans les libellés', () => {
+  const plan = planStory({
+    scenes: [
+      s('q', { type: 'interactive', choix: [{ libelle: 'A <b>', cible: 'a' }, { libelle: 'B', cible: 'b' }] }),
+      s('a', { suivant: null }),
+      s('b', { suivant: null }),
+    ],
+    sorties: [],
+  });
+  const html = playerHtml(manifestFor(plan));
+  const json = html.match(/<script type="application\/json" id="story">([\s\S]*?)<\/script>/)[1];
+  const manifest = JSON.parse(json);
+  assert.equal(manifest.segments[0].choix[0].libelle, 'A <b>');
+  assert.deepEqual(manifest.segments[0].choix.map((c) => c.cible), [{ segment: 1 }, { segment: 2 }]);
+});

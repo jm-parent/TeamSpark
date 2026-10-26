@@ -13,6 +13,8 @@ export const STORYBOARD_LIMITS = {
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const nonEmpty = (v) => typeof v === 'string' && v.trim() !== '';
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+const SCENE_TYPES = ['scene', 'interactive'];
+export const CHOIX_COUNT = 2;
 // Palette propre à une scène : 0 (couleurs du thème) à 2 couleurs #rrggbb.
 export const isPalette = (v) =>
   Array.isArray(v) && v.length <= STORYBOARD_LIMITS.paletteMax && v.every((c) => typeof c === 'string' && HEX_COLOR.test(c));
@@ -47,7 +49,44 @@ function validateScene(scene, i, ids, errors) {
   if (scene.html !== undefined && (typeof scene.html !== 'string' || scene.html.length > htmlMax))
     errors.push(`${label} : html doit être une chaîne de ${htmlMax} caractères maximum.`);
 
+  // suivant : absent = scène suivante dans la liste, null = fin, sinon id d'une scène ou d'une sortie (vérifié plus bas).
+  if (scene.suivant !== undefined && scene.suivant !== null && !nonEmpty(scene.suivant))
+    errors.push(`${label} : suivant doit être un identifiant, ou null pour finir.`);
+  if (scene.type !== undefined && !SCENE_TYPES.includes(scene.type)) errors.push(`${label} : type inconnu.`);
+  if (scene.type === 'interactive') {
+    const valid = Array.isArray(scene.choix) && scene.choix.length === CHOIX_COUNT && scene.choix.every((c) => isObject(c) && nonEmpty(c.libelle) && nonEmpty(c.cible));
+    if (!valid) errors.push(`${label} : une scène interactive a exactement ${CHOIX_COUNT} choix (libellé et cible).`);
+  } else if (scene.choix !== undefined) errors.push(`${label} : les choix ne concernent que les scènes interactives.`);
+
   return Number.isFinite(scene.duree) ? scene.duree : 0;
+}
+
+function validateSorties(sorties, ids, errors) {
+  if (!Array.isArray(sorties)) return errors.push('sorties doit être une liste.');
+  sorties.forEach((sortie, i) => {
+    const label = `Sortie ${i + 1}`;
+    if (!isObject(sortie)) return errors.push(`${label} : objet attendu.`);
+    if (!nonEmpty(sortie.id)) errors.push(`${label} : id obligatoire.`);
+    else if (ids.has(sortie.id)) errors.push(`${label} : id « ${sortie.id} » déjà utilisé.`);
+    else ids.add(sortie.id);
+    if (!nonEmpty(sortie.titre)) errors.push(`${label} : titre obligatoire.`);
+    if (sortie.suivant !== undefined && sortie.suivant !== null && !nonEmpty(sortie.suivant))
+      errors.push(`${label} : suivant doit être un identifiant de scène, ou null pour finir.`);
+  });
+}
+
+// Chaque cible (suivant, choix) doit désigner une scène ou une sortie existante.
+function validateTargets(obj, errors) {
+  const known = new Set([...obj.scenes.map((s) => s.id), ...(obj.sorties ?? []).map((s) => s.id)]);
+  const check = (target, label) => {
+    if (nonEmpty(target) && !known.has(target)) errors.push(`${label} : cible « ${target} » introuvable.`);
+  };
+  obj.scenes.forEach((scene, i) => {
+    if (!isObject(scene)) return;
+    check(scene.suivant, `Scène ${i + 1}`);
+    if (Array.isArray(scene.choix)) scene.choix.forEach((c) => isObject(c) && check(c.cible, `Scène ${i + 1}, choix`));
+  });
+  (obj.sorties ?? []).forEach((sortie, i) => isObject(sortie) && check(sortie.suivant, `Sortie ${i + 1}`));
 }
 
 export function validateStoryboard(obj) {
@@ -65,6 +104,8 @@ export function validateStoryboard(obj) {
     const ids = new Set();
     const total = obj.scenes.reduce((sum, scene, i) => sum + validateScene(scene, i, ids, errors), 0);
     if (total > STORYBOARD_LIMITS.totalMax) errors.push(`Durée totale de ${total} s : maximum ${STORYBOARD_LIMITS.totalMax} s.`);
+    if (obj.sorties !== undefined) validateSorties(obj.sorties, ids, errors);
+    validateTargets(obj, errors);
   }
 
   return errors.length ? { ok: false, errors } : { ok: true, value: obj };

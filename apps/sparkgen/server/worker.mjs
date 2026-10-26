@@ -12,7 +12,8 @@ import { CopilotClient } from '@github/copilot-sdk';
 import { buildPlanPrompt, buildRepairPrompt, buildSceneHtmlPrompt } from './prompts.mjs';
 import { sanitizeHtml } from './sanitize.mjs';
 import { validateStoryboard } from './storyboard.mjs';
-import { readVideo, renderVideo, writeHyperframes, writeVideo } from './video.mjs';
+import { readVideo, renderVideo, writeHyperframes, writeInteractive, writeVideo } from './video.mjs';
+import { planStory, renderInteractive } from './interactive.mjs';
 import { HF_MP4, HF_OUTPUT, decideHyperframesPermission, describeHyperframesActivity, describeToolFailure, hyperframesPrompt } from './hyperframes.mjs';
 
 
@@ -169,6 +170,31 @@ async function runRender({ jobDir, emit }) {
   }
 }
 
+// Storyboard interactif : un MP4 par segment linéaire, puis lecteur HTML et zip (interactive.mjs). Pas de modèle.
+async function runInteractive({ jobDir, emit }) {
+  const storyboard = readJson(join(jobDir, FILE));
+  if (!Array.isArray(storyboard?.scenes) || storyboard.scenes.length === 0) throw new Error('Storyboard introuvable.');
+  if (storyboard.scenes.some((s) => !s.html)) throw new Error('Maquettes incomplètes : générez toutes les scènes avant le storyboard interactif.');
+  const plan = planStory({ scenes: storyboard.scenes, sorties: storyboard.sorties ?? [] });
+  const started = Date.now();
+  const startedAt = new Date(started).toISOString();
+  try {
+    await renderInteractive({
+      jobDir,
+      plan,
+      emit,
+      render: ({ scenes, output }) => renderVideo({ jobDir, scenes, output, emit }),
+      readFile: (path) => readFileSync(path),
+      onProgress: (p) => writeInteractive(jobDir, { status: 'rendering', startedAt, ...p }),
+    });
+    writeInteractive(jobDir, { status: 'done', startedAt, endedAt: new Date().toISOString(), durationMs: Date.now() - started, segments: plan.segments.length });
+    emit({ type: 'done' });
+  } catch (e) {
+    writeInteractive(jobDir, { status: 'error', startedAt, error: e.message });
+    throw e;
+  }
+}
+
 // HyperFrames : une session avec outils (permissions filtrées, voir hyperframes.mjs) monte la vidéo depuis les scènes,
 // puis son fichier est copié à la racine du job : la route de téléchargement n'a pas à connaître son dossier de travail.
 async function runHyperframes({ jobDir, ask, emit }) {
@@ -205,6 +231,7 @@ export async function runWorker({ mode, jobDir, token = '', ask, emit = defaultE
     else if (mode === 'scene') await runScene({ jobDir: dir, ask, emit });
     else if (mode === 'render') await runRender({ jobDir: dir, emit });
     else if (mode === 'hyperframes') await runHyperframes({ jobDir: dir, ask, emit });
+    else if (mode === 'interactive') await runInteractive({ jobDir: dir, emit });
     else throw new Error(`Mode inconnu : ${mode}.`);
   } catch (e) {
     emit({ type: 'error', message: redact(e.message) });

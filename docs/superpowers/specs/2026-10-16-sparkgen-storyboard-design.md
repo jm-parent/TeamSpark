@@ -85,7 +85,14 @@ SparkGen est une app indépendante (`apps/sparkgen`) qui transforme des entrées
 - Rejet des fichiers invalides et respect des plafonds.
 - Test manuel de bout en bout : formulaire, storyboard, édition, validation, rendu.
 
-## Points ouverts
+## Storyboard interactif
+
+Une scène de type `interactive` pose une question avec deux choix (`choix`, chacun avec `libelle` et `cible`). Chaque scène a un `suivant` optionnel : absent = scène suivante de la liste, `null` = fin, sinon id d'une scène ou d'une fin. Les fins (`sorties`) sont une liste à part : sans `suivant`, la fin affiche une carte finale ; avec, elle rejoint une scène.
+
+Génération (`POST /jobs/:id/interactive`) : chaque segment linéaire devient un MP4 (même moteur Playwright + ffmpeg que la vidéo). Le paquet contient `segment-N.mp4`, `story.json`, un `index.html` autonome (manifeste intégré, lecture en file:// sans serveur) et `interactive.zip` (store, sans compression). Le lecteur joue le segment, affiche les deux choix, puis enchaîne sur la cible choisie. HyperFrames n'est pas utilisé pour ce format.
+
+Édition : `PATCH /jobs/:id/scenes/:sceneId` accepte `type`, `choix` et `suivant` (`''` rétablit la scène suivante par défaut). `PUT /jobs/:id/sorties` remplace les fins. Une scène ou une fin référencée ne peut pas être supprimée.
+
 
 - Le « storyboard de la session précédente » mentionné au départ n'a pas été retrouvé dans la session store ni dans le dépôt. Le format est donc neuf. À confirmer si un format existant doit être repris.
 - Voix off : sous-projet 4, à spécifier séparément.

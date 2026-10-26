@@ -16,9 +16,17 @@ export type Scene = {
   palette?: string[];
   // Absent tant que la maquette n'est pas générée (ou si sa génération a échoué).
   html?: string;
+  // Storyboard interactif : une scène `interactive` pose une question et envoie vers `choix` (exactement 2).
+  // `suivant` : absent = scène suivante de la liste, null = fin, sinon id d'une scène ou d'une fin.
+  type?: 'scene' | 'interactive';
+  choix?: { libelle: string; cible: string }[];
+  suivant?: string | null;
 };
 
-export type Storyboard = { version: 2; script: string; theme: Theme; scenes: Scene[] };
+// Fin de l'histoire. Sans `suivant`, la fin est une carte finale ; avec `suivant`, elle rejoint une scène.
+export type Sortie = { id: string; titre: string; suivant?: string | null };
+
+export type Storyboard = { version: 2; script: string; theme: Theme; scenes: Scene[]; sorties?: Sortie[] };
 
 export class ApiError extends Error {
   constructor(message: string) {
@@ -137,7 +145,15 @@ export const getJob = (id: string) => request<Job>(`/jobs/${id}`, {}, 'Lecture d
 export const cancelJob = (id: string) =>
   request<{ status: Job['status'] }>(`/jobs/${id}/cancel`, { method: 'POST' }, 'Annulation impossible.');
 
-export type SceneChanges = { description?: string; duree?: number; palette?: string[] };
+export type SceneChanges = {
+  description?: string;
+  duree?: number;
+  palette?: string[];
+  type?: 'scene' | 'interactive';
+  choix?: { libelle: string; cible: string }[];
+  // '' rétablit la scène suivante par défaut ; null termine l'histoire.
+  suivant?: string | null;
+};
 
 const scenePath = (jobId: string, sceneId: string) =>
   `/jobs/${encodeURIComponent(jobId)}/scenes/${encodeURIComponent(sceneId)}`;
@@ -251,6 +267,34 @@ export const startHyperframes = (jobId: string) =>
 export const getHyperframes = (jobId: string) =>
   request<HyperframesStatus>(`/jobs/${encodeURIComponent(jobId)}/hyperframes`, {}, 'Lecture de la vidéo HyperFrames impossible.');
 export const hyperframesFileUrl = (jobId: string) => `${BASE}/jobs/${encodeURIComponent(jobId)}/hyperframes/file`;
+
+// Storyboard interactif : un MP4 par segment, lecteur HTML et zip (état écrit par le serveur : interactive.json).
+export type InteractiveState = {
+  status: 'rendering' | 'done' | 'error';
+  startedAt: string;
+  endedAt?: string;
+  durationMs?: number;
+  segment?: number;
+  segments?: number;
+  error?: string;
+};
+export const startInteractive = (jobId: string) =>
+  request<{ status: 'rendering'; segments: number }>(`/jobs/${encodeURIComponent(jobId)}/interactive`, { method: 'POST' }, 'Lancement du storyboard interactif impossible.');
+export const getInteractive = (jobId: string) =>
+  request<{ interactive: InteractiveState | null; segments: number | null }>(`/jobs/${encodeURIComponent(jobId)}/interactive`, {}, 'Lecture du storyboard interactif impossible.');
+export const interactiveFileUrl = (jobId: string) => `${BASE}/jobs/${encodeURIComponent(jobId)}/interactive/file`;
+
+// Remplace la liste des fins du storyboard.
+export const updateSorties = (jobId: string, sorties: Sortie[]) =>
+  request<{ sorties: Sortie[] }>(
+    `/jobs/${encodeURIComponent(jobId)}/sorties`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sorties }),
+    },
+    'Enregistrement des fins impossible.',
+  );
 
 // Miroir de server/usage.mjs : totalsOf, byLogin et summaryOf (server/index.mjs).
 export type Totals = { generations: number; calls: number; inputTokens: number; outputTokens: number; aiu: number };

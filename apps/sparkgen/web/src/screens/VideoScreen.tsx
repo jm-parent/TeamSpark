@@ -4,15 +4,19 @@ import type { MascotSignal } from '../mascot/mood.ts';
 import {
   errorMessage,
   getHyperframes,
+  getInteractive,
   getJob,
   getVideo,
   hyperframesFileUrl,
+  interactiveFileUrl,
   startHyperframes,
+  startInteractive,
   startVideo,
   videoFileUrl,
   type HyperframesEvent,
   type HyperframesState,
   type HyperframesStatus,
+  type InteractiveState,
   type Job,
   type VideoStatus,
 } from '../api.ts';
@@ -67,6 +71,89 @@ function formatDuration(ms: number): string {
   const m = Math.floor(total / 60);
   const s = total % 60;
   return m > 0 ? `${m} min ${s} s` : `${s} s`;
+}
+
+// Storyboard interactif : un MP4 par segment, lecteur HTML et zip. Gère son propre état et son polling.
+function InteractiveBlock({ jobId }: { jobId: string }) {
+  const [state, setState] = useState<InteractiveState | null>(null);
+  const [planned, setPlanned] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const rendering = state?.status === 'rendering';
+
+  const refresh = () =>
+    getInteractive(jobId).then((r) => {
+      setState(r.interactive);
+      setPlanned(r.segments);
+    });
+
+  useEffect(() => {
+    refresh().catch((e) => setError(errorMessage(e)));
+  }, [jobId]);
+
+  useEffect(() => {
+    if (!rendering) return;
+    const id = setInterval(() => {
+      refresh().catch(() => {});
+    }, POLL_MS);
+    return () => clearInterval(id);
+  }, [jobId, rendering]);
+
+  const launch = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await startInteractive(jobId);
+      await refresh();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="interactive-block">
+      <h3>Storyboard interactif</h3>
+      <p className="muted small">
+        Un MP4 par segment, un lecteur HTML qui affiche les choix puis lance la suite choisie, le tout dans un zip à décompresser.
+      </p>
+      {!rendering && planned !== null && (
+        <p className="muted small">
+          Ce storyboard produira {planned} segment{planned > 1 ? 's' : ''} : chacun est un rendu vidéo complet.
+        </p>
+      )}
+      {rendering && (
+        <p className="muted small" role="status">
+          Génération en cours
+          {state?.segments ? ` : segment ${state.segment ?? 0} / ${state.segments}` : ''}…
+        </p>
+      )}
+      {state?.status === 'error' && <p className="alert" role="alert">{state.error ?? 'La génération a échoué.'}</p>}
+      {state?.status === 'done' && (
+        <>
+          <p className="muted small">
+            {state.segments} segment(s){state.durationMs !== undefined ? ` · généré en ${formatDuration(state.durationMs)}` : ''}
+          </p>
+          <div className="actions">
+            <a className="button" href={interactiveFileUrl(jobId)} download>
+              Télécharger le zip interactif
+            </a>
+          </div>
+        </>
+      )}
+      {error && <p className="alert" role="alert">{error}</p>}
+      <div className="actions">
+        <button type="button" className="secondary" onClick={launch} disabled={busy || rendering}>
+          {state?.status === 'done'
+            ? 'Régénérer le storyboard interactif'
+            : state?.status === 'error'
+              ? 'Relancer le storyboard interactif'
+              : 'Générer le storyboard interactif'}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 // Récapitulatif, rendu puis résultat : la phase vient de l'état serveur (video.json et hyperframes.json), relu pendant le rendu.
@@ -217,6 +304,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
         </dl>
         <p className="muted small">Le rendu de la vidéo n'utilise pas d'IA : le coût correspond au storyboard et aux maquettes.</p>
         {hfSection}
+        <InteractiveBlock jobId={jobId} />
         <div className="actions">
           <a className="button" href={videoFileUrl(jobId)} download>
             Télécharger la vidéo
@@ -274,6 +362,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
         </p>
       )}
       {hf && <HyperframesDetails hyperframes={hf} events={hfStatus.events} />}
+      <InteractiveBlock jobId={jobId} />
       <div className="actions">
         <button type="button" onClick={launch} disabled={busy || hfBusy}>
           {video?.status === 'error' ? 'Relancer la génération de la vidéo' : 'Lancer la génération de la vidéo'}

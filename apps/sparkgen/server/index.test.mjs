@@ -340,6 +340,90 @@ test('modifier une scène est refusé pendant une génération', async () => {
   assert.equal((await send(app, 'PATCH', `/jobs/${id}/scenes/s1`, { duree: 6 })).status, 409);
 });
 
+test('une scène devient interactive avec deux choix ; repasser en scène retire les choix', async () => {
+  const app = makeApp({}, 24);
+  const id = await doneJob(app);
+  const path = `/jobs/${id}/scenes/s1`;
+  const choix = [{ libelle: 'A', cible: 's2' }, { libelle: 'B', cible: 's2' }];
+  const asInteractive = await send(app, 'PATCH', path, { type: 'interactive', choix });
+  assert.equal(asInteractive.status, 200);
+  assert.equal((await asInteractive.json()).scene.type, 'interactive');
+  assert.equal((await jobOf(app, id)).storyboard.scenes[0].type, 'interactive');
+
+  assert.equal((await send(app, 'PATCH', path, { type: 'interactive', choix: [{ libelle: 'A', cible: 's2' }] })).status, 400);
+  assert.equal((await send(app, 'PATCH', path, { type: 'interactive', choix: [{ libelle: 'A', cible: 'zz' }, { libelle: 'B', cible: 's2' }] })).status, 400);
+
+  const back = await send(app, 'PATCH', path, { type: 'scene' });
+  assert.equal(back.status, 200);
+  const { scene } = await back.json();
+  assert.equal(scene.type, undefined);
+  assert.equal(scene.choix, undefined);
+});
+
+test('suivant pointe vers une scène existante ; la chaîne vide rétablit la scène suivante par défaut', async () => {
+  const app = makeApp({}, 25);
+  const id = await doneJob(app);
+  const path = `/jobs/${id}/scenes/s1`;
+  assert.equal((await send(app, 'PATCH', path, { suivant: 'zz' })).status, 400);
+  assert.equal((await send(app, 'PATCH', path, { suivant: 's2' })).status, 200);
+  assert.equal((await jobOf(app, id)).storyboard.scenes[0].suivant, 's2');
+
+  const reset = await send(app, 'PATCH', path, { suivant: '' });
+  assert.equal(reset.status, 200);
+  assert.equal((await reset.json()).scene.suivant, undefined);
+  assert.equal((await jobOf(app, id)).storyboard.scenes[0].suivant, undefined);
+
+  const end = await send(app, 'PATCH', path, { suivant: null });
+  assert.equal(end.status, 200);
+  assert.equal((await jobOf(app, id)).storyboard.scenes[0].suivant, null);
+});
+
+test('PUT sorties enregistre les fins ; une fin mal formée est refusée ; un autre compte ne voit rien', async () => {
+  const app = makeApp({}, 27);
+  const id = await doneJob(app);
+  const path = `/jobs/${id}/sorties`;
+  const ok = await send(app, 'PUT', path, { sorties: [{ id: 'f1', titre: 'Fin A' }, { id: 'f2', titre: 'Fin B', suivant: 's1' }] });
+  assert.equal(ok.status, 200);
+  assert.deepEqual((await ok.json()).sorties.map((o) => o.id), ['f1', 'f2']);
+  assert.deepEqual((await jobOf(app, id)).storyboard.sorties.map((o) => o.id), ['f1', 'f2']);
+
+  assert.equal((await send(app, 'PUT', path, { sorties: 'pas une liste' })).status, 400);
+  assert.equal((await send(app, 'PUT', path, { sorties: [{ id: 'f3', titre: 'Fin C', suivant: 'zz' }] })).status, 400);
+  assert.equal((await send(makeApp({}, 28), 'PUT', path, { sorties: [] })).status, 404);
+  assert.deepEqual((await jobOf(app, id)).storyboard.sorties.map((o) => o.id), ['f1', 'f2']);
+});
+
+test('PUT sorties est refusé pendant une génération', async () => {
+  let hold = false;
+  const app = makeApp({ startWorker: (args) => { if (!hold) fakeWorker(args); } }, 29);
+  const id = await doneJob(app);
+  hold = true;
+  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s1/regenerate`)).status, 202);
+  assert.equal((await send(app, 'PUT', `/jobs/${id}/sorties`, { sorties: [] })).status, 409);
+});
+
+test('supprimer une scène visée par une fin ou un choix est refusé (409)', async () => {
+  const app = makeApp({}, 30);
+  const id = await doneJob(app);
+  assert.equal((await send(app, 'PUT', `/jobs/${id}/sorties`, { sorties: [{ id: 'f1', titre: 'Fin', suivant: 's2' }] })).status, 200);
+  const blocked = await send(app, 'DELETE', `/jobs/${id}/scenes/s2`);
+  assert.equal(blocked.status, 409);
+  assert.match((await blocked.json()).error, /Fin/);
+  assert.deepEqual((await jobOf(app, id)).storyboard.scenes.map((s) => s.id), ['s1', 's2']);
+});
+
+test('GET interactif annonce le nombre de segments prévus, avant toute génération', async () => {
+  const app = makeApp({}, 31);
+  const id = await doneJob(app);
+  const first = await (await app.request(`/api/sparkgen/jobs/${id}/interactive`)).json();
+  assert.equal(first.interactive, null);
+  assert.equal(first.segments, 1);
+
+  assert.equal((await send(app, 'PATCH', `/jobs/${id}/scenes/s1`, { type: 'interactive', choix: [{ libelle: 'A', cible: 's2' }, { libelle: 'B', cible: 's2' }] })).status, 200);
+  const split = await (await app.request(`/api/sparkgen/jobs/${id}/interactive`)).json();
+  assert.equal(split.segments, 2);
+});
+
 test('insérer une scène vide à une position donnée, ou en fin de liste', async () => {
   const app = makeApp({}, 26);
   const id = await doneJob(app);
