@@ -144,6 +144,7 @@ function SceneEditor({
   onDuplicate,
   onDelete,
   statusSlot,
+  videoSlot,
 }: {
   jobId: string;
   scenes: Scene[];
@@ -158,6 +159,7 @@ function SceneEditor({
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
   statusSlot?: ReactNode;
+  videoSlot?: ReactNode;
 }) {
   const index = scenes.findIndex((s) => s.id === scene.id);
   const stripRef = useRef<HTMLOListElement>(null);
@@ -261,6 +263,7 @@ function SceneEditor({
         )}
       </ol>
       {statusSlot && <div className="strip-status">{statusSlot}</div>}
+      {videoSlot && <div className="strip-video">{videoSlot}</div>}
       </div>
 
       <div className="editor-bar">
@@ -463,10 +466,11 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
       {job?.status === 'error' && <p className="alert" role="alert">{job.error ?? 'La génération a échoué.'}</p>}
       {job?.status === 'cancelled' && <p className="alert" role="alert">Génération annulée : les maquettes restantes ne seront pas créées.</p>}
       {actionError && <p className="alert" role="alert">{actionError}</p>}
-      {videoAction}
+      {!selected && videoAction}
       {selected && (
         <SceneEditor
           statusSlot={hasStatus ? progress : undefined}
+          videoSlot={videoAction || undefined}
           jobId={jobId}
           scenes={storyboard.scenes}
           scene={selected}

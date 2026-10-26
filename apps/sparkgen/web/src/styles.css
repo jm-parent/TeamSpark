@@ -978,6 +978,15 @@ button.secondary.danger {
   margin: 0;
 }
 
+.strip-video {
+  flex: none;
+  padding-top: 4px;
+}
+
+.strip-video .actions {
+  margin: 0;
+}
+
 .strip {
   display: flex;
   gap: 10px;
