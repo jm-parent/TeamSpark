@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
 import {
-  bragFileUrl,
   errorMessage,
-  getBrag,
+  getHyperframes,
   getJob,
   getVideo,
-  startBrag,
+  hyperframesFileUrl,
+  startHyperframes,
   startVideo,
   videoFileUrl,
-  type BragEvent,
-  type BragState,
-  type BragStatus,
+  type HyperframesEvent,
+  type HyperframesState,
+  type HyperframesStatus,
   type Job,
   type VideoStatus,
 } from '../api.ts';
@@ -21,30 +21,30 @@ const aiu = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 
 const count = (n: number) => Math.round(n).toLocaleString('fr-FR');
 const seconds = (s: number) => `${s} s`;
 
-// Étapes du skill Brag, dans l'ordre (libellés côté serveur : brag.mjs, BRAG_PHASE_LABELS).
-const BRAG_PHASES = ['Inspection', 'Plan', 'Composition', 'Livraison'];
+// Étapes HyperFrames, dans l'ordre (libellés côté serveur : hyperframes.mjs, HF_PHASE_LABELS).
+const HF_PHASES = ['Composition', 'Vérification', 'Rendu'];
 
-// Progression et journal de Brag, repliés comme dans Studio. Ouvert seulement en cas d'erreur.
-function BragDetails({ brag, events }: { brag: BragState | null; events: BragEvent[] }) {
+// Progression et journal de HyperFrames, repliés comme dans Studio. Ouvert seulement en cas d'erreur.
+function HyperframesDetails({ hyperframes, events }: { hyperframes: HyperframesState | null; events: HyperframesEvent[] }) {
   const phase = events.reduce((n, e) => (e.type === 'phase' ? Math.max(n, e.id) : n), 0);
   const lines = events.flatMap((e) => (e.type === 'phase' ? [] : [e.type === 'error' ? `Erreur : ${e.message ?? ''}` : (e.text ?? '')]));
   const label =
-    brag?.status === 'error'
+    hyperframes?.status === 'error'
       ? 'Erreur'
-      : brag?.status === 'done'
+      : hyperframes?.status === 'done'
         ? 'Terminé'
         : phase > 0
-          ? `Étape ${phase}/${BRAG_PHASES.length} : ${BRAG_PHASES[phase - 1]}`
+          ? `Étape ${phase}/${HF_PHASES.length} : ${HF_PHASES[phase - 1]}`
           : 'Démarrage…';
   return (
-    <details className="brag-details" open={brag?.status === 'error'}>
+    <details className="hf-details" open={hyperframes?.status === 'error'}>
       <summary>
-        <span>Détails Brag</span> <span className="muted small">{label}</span>
+        <span>Détails HyperFrames</span> <span className="muted small">{label}</span>
       </summary>
-      <ol className="brag-steps">
-        {BRAG_PHASES.map((name, i) => {
+      <ol className="hf-steps">
+        {HF_PHASES.map((name, i) => {
           const id = i + 1;
-          const state = brag?.status === 'done' || id < phase ? 'done' : id === phase ? 'current' : 'todo';
+          const state = hyperframes?.status === 'done' || id < phase ? 'done' : id === phase ? 'current' : 'todo';
           return (
             <li key={name} className={state}>
               {state === 'done' ? '✓ ' : ''}
@@ -53,7 +53,7 @@ function BragDetails({ brag, events }: { brag: BragState | null; events: BragEve
           );
         })}
       </ol>
-      <pre className="brag-log" aria-label="Journal de Brag">
+      <pre className="hf-log" aria-label="Journal de HyperFrames">
         {lines.length > 0 ? lines.join('\n') : 'Aucune ligne pour l’instant.'}
       </pre>
     </details>
@@ -67,30 +67,30 @@ function formatDuration(ms: number): string {
   return m > 0 ? `${m} min ${s} s` : `${s} s`;
 }
 
-// Récapitulatif, rendu puis résultat : la phase vient de l'état serveur (video.json et brag.json), relu pendant le rendu.
+// Récapitulatif, rendu puis résultat : la phase vient de l'état serveur (video.json et hyperframes.json), relu pendant le rendu.
 export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => void }) {
   const [job, setJob] = useState<Job | null>(null);
   const [status, setStatus] = useState<VideoStatus | null>(null);
-  const [bragStatus, setBragStatus] = useState<BragStatus | null>(null);
+  const [hfStatus, setHfStatus] = useState<HyperframesStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     getJob(jobId).then(setJob).catch((e) => setError(errorMessage(e)));
     getVideo(jobId).then(setStatus).catch((e) => setError(errorMessage(e)));
-    getBrag(jobId).then(setBragStatus).catch((e) => setError(errorMessage(e)));
+    getHyperframes(jobId).then(setHfStatus).catch((e) => setError(errorMessage(e)));
   }, [jobId]);
 
   const rendering = status?.video?.status === 'rendering';
-  const bragRendering = bragStatus?.brag?.status === 'rendering';
+  const hfRendering = hfStatus?.hyperframes?.status === 'rendering';
   useEffect(() => {
-    if (!rendering && !bragRendering) return;
+    if (!rendering && !hfRendering) return;
     const id = setInterval(() => {
       if (rendering) getVideo(jobId).then(setStatus).catch(() => {});
-      if (bragRendering) getBrag(jobId).then(setBragStatus).catch(() => {});
+      if (hfRendering) getHyperframes(jobId).then(setHfStatus).catch(() => {});
     }, POLL_MS);
     return () => clearInterval(id);
-  }, [jobId, rendering, bragRendering]);
+  }, [jobId, rendering, hfRendering]);
 
   const launch = async () => {
     setBusy(true);
@@ -105,12 +105,12 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
     }
   };
 
-  const launchBrag = async () => {
+  const launchHyperframes = async () => {
     setBusy(true);
     setError(null);
     try {
-      await startBrag(jobId);
-      setBragStatus(await getBrag(jobId));
+      await startHyperframes(jobId);
+      setHfStatus(await getHyperframes(jobId));
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -118,7 +118,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
     }
   };
 
-  if (!job?.storyboard || !status || !bragStatus) {
+  if (!job?.storyboard || !status || !hfStatus) {
     return (
       <section className="panel">
         {error ? <p className="alert" role="alert">{error}</p> : <p>Chargement…</p>}
@@ -132,49 +132,49 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   const { storyboard } = job;
   const totalSeconds = storyboard.scenes.reduce((n, s) => n + s.duree, 0);
   const video = status.video;
-  const brag = bragStatus.brag;
-  const bragDone = brag?.status === 'done';
-  const bragBusy = brag?.status === 'rendering';
+  const hf = hfStatus.hyperframes;
+  const hfDone = hf?.status === 'done';
+  const hfBusy = hf?.status === 'rendering';
   const videoDone = video?.status === 'done';
 
-  // Résultat Brag (seul, ou en complément de la vidéo directe si elle est prête).
-  const bragSection = bragDone && (
+  // Résultat HyperFrames (seul, ou en complément de la vidéo directe si elle est prête).
+  const hfSection = hfDone && (
     <>
-      <h3>Vidéo Brag</h3>
+      <h3>Vidéo HyperFrames</h3>
       <dl className="video-stats">
         <dt>Temps de génération</dt>
-        <dd>{brag.durationMs !== undefined ? formatDuration(brag.durationMs) : '–'}</dd>
-        <dt>Coût Brag</dt>
-        <dd>{aiu(bragStatus.usage.aiu)} AIU</dd>
+        <dd>{hf.durationMs !== undefined ? formatDuration(hf.durationMs) : '–'}</dd>
+        <dt>Coût HyperFrames</dt>
+        <dd>{aiu(hfStatus.usage.aiu)} AIU</dd>
         <dt>Appels au modèle</dt>
-        <dd>{count(bragStatus.usage.calls)}</dd>
+        <dd>{count(hfStatus.usage.calls)}</dd>
       </dl>
-      <p className="muted small">Vidéo composée par Brag à partir des scènes, sans voix ni musique.</p>
+      <p className="muted small">Vidéo composée avec HyperFrames à partir des scènes, sans voix ni musique.</p>
       <div className="actions">
-        <a className="button" href={bragFileUrl(jobId)} download>
-          Télécharger la vidéo Brag
+        <a className="button" href={hyperframesFileUrl(jobId)} download>
+          Télécharger la vidéo HyperFrames
         </a>
       </div>
     </>
   );
 
-  if (bragBusy && !rendering) {
+  if (hfBusy && !rendering) {
     return (
       <section className="panel">
-        <h2>Génération avec Brag</h2>
+        <h2>Génération avec HyperFrames</h2>
         <p className="muted small" role="status">
-          Brag compose la vidéo à partir des scènes. Cela peut prendre plusieurs minutes. Vous pouvez quitter cet écran : il continue.
+          HyperFrames compose la vidéo à partir des scènes. Cela peut prendre plusieurs minutes. Vous pouvez quitter cet écran : il continue.
         </p>
-        <BragDetails brag={brag} events={bragStatus.events} />
+        <HyperframesDetails hyperframes={hf} events={hfStatus.events} />
       </section>
     );
   }
 
-  if (bragDone && !videoDone && !rendering) {
+  if (hfDone && !videoDone && !rendering) {
     return (
       <section className="panel">
-        <h2>Vidéo Brag prête</h2>
-        {bragSection}
+        <h2>Vidéo HyperFrames prête</h2>
+        {hfSection}
         <div className="actions">
           <button type="button" className="secondary" onClick={onBack}>
             Retour au storyboard
@@ -203,10 +203,9 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
           </dd>
         </dl>
         <p className="muted small">Le rendu de la vidéo n'utilise pas d'IA : le coût correspond au storyboard et aux maquettes.</p>
-        {bragSection}
+        {hfSection}
         <div className="actions">
           <a className="button" href={videoFileUrl(jobId)} download>
-
             Télécharger la vidéo
           </a>
           <button type="button" className="secondary" onClick={onBack}>
@@ -254,18 +253,18 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
         ))}
       </ol>
       {error && <p className="alert" role="alert">{error}</p>}
-      {brag?.status === 'error' && (
+      {hf?.status === 'error' && (
         <p className="alert" role="alert">
-          Brag : {brag.error ?? 'la génération a échoué.'}
+          HyperFrames : {hf.error ?? 'la génération a échoué.'}
         </p>
       )}
-      {brag && <BragDetails brag={brag} events={bragStatus.events} />}
+      {hf && <HyperframesDetails hyperframes={hf} events={hfStatus.events} />}
       <div className="actions">
-        <button type="button" onClick={launch} disabled={busy || bragBusy}>
+        <button type="button" onClick={launch} disabled={busy || hfBusy}>
           {video?.status === 'error' ? 'Relancer la génération de la vidéo' : 'Lancer la génération de la vidéo'}
         </button>
-        <button type="button" className="secondary" onClick={launchBrag} disabled={busy}>
-          {brag?.status === 'error' ? 'Relancer avec Brag' : 'Générer avec Brag'}
+        <button type="button" className="secondary" onClick={launchHyperframes} disabled={busy}>
+          {hf?.status === 'error' ? 'Relancer avec HyperFrames' : 'Générer avec HyperFrames'}
         </button>
         <button type="button" className="secondary" onClick={onBack}>
           Retour au storyboard

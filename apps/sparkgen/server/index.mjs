@@ -14,8 +14,8 @@ import { buildImproveScriptPrompt, buildRefineScenePrompt } from './prompts.mjs'
 import { createSdkAsk, writeAtomic } from './worker.mjs';
 import { killTree, startWorker as defaultStartWorker } from './runner.mjs';
 import { averagesOf, buildRecord, byLogin, createUsageStore, summarizeUsage, toCsv, totalsOf } from './usage.mjs';
-import { appendUsage, frameCount, isFrozen, readBrag, readUsageEvents, readVideo, videoFile, writeBrag, writeVideo } from './video.mjs';
-import { BRAG_MP4 } from './brag.mjs';
+import { appendUsage, frameCount, isFrozen, readHyperframes, readUsageEvents, readVideo, videoFile, writeHyperframes, writeVideo } from './video.mjs';
+import { HF_MP4 } from './hyperframes.mjs';
 import { SessionError, TITLE_MAX, createSessions, defaultTitle } from './sessions.mjs';
 import { MESSAGE_MAX, createAccessStore } from './access.mjs';
 
@@ -27,12 +27,12 @@ const MAX_BODY_BYTES = 100_000;
 const WORKER_TIMEOUT_MS = 20 * 60_000;
 // Capture image par image : une vidéo de 6 minutes compte près de 9 000 images.
 const RENDER_TIMEOUT_MS = 60 * 60_000;
-// Brag compose la vidéo en agent (HTML, vérification, rendu) : plus long qu'un rendu direct.
-const BRAG_TIMEOUT_MS = 30 * 60_000;
+// HyperFrames compose la vidéo en agent (HTML, vérification, rendu) : plus long qu'un rendu direct.
+const HYPERFRAMES_TIMEOUT_MS = 30 * 60_000;
 const FROZEN_ERROR = 'Storyboard figé : la vidéo a été lancée.';
 const EVENT_LIMIT = 20;
-// Brag produit un journal d'appels d'outils : on garde davantage de lignes que pour la génération.
-const BRAG_EVENT_LIMIT = 200;
+// HyperFrames produit un journal d'appels d'outils : on garde davantage de lignes que pour la génération.
+const HYPERFRAMES_EVENT_LIMIT = 200;
 // Messages d'erreur des modules existants qui signalent un conflit d'état (409).
 const CONFLICT = /déjà en cours/;
 const JOB_ERRORS = { 'Identifiant de job invalide.': 400, 'Job introuvable.': 404, 'Scène introuvable.': 404 };
@@ -274,33 +274,33 @@ export function createApp({
     return job;
   }
 
-  // Brag : l'agent écrit brag/brag.mp4 dans le job, puis le worker le copie et écrit brag.json.
-  // Le coût Brag est archivé à part (kind 'brag') et n'entre pas dans le coût de génération.
-  function launchBrag({ job, account, login, token }) {
+  // HyperFrames : l'agent écrit hyperframes/hyperframes.mp4 dans le job, puis le worker le copie et écrit hyperframes.json.
+  // Le coût HyperFrames est archivé à part (kind 'hyperframes') et n'entre pas dans le coût de génération.
+  function launchHyperframes({ job, account, login, token }) {
     const startedAt = Date.now();
     // Journal propre à cette exécution : les lignes de la génération précédente ne se mêlent pas.
     states.set(job.id, { events: [], error: null });
     const worker = startWorker({
-      mode: 'brag',
+      mode: 'hyperframes',
       jobId: job.id,
       jobDir: job.dir,
       token,
-      timeoutMs: BRAG_TIMEOUT_MS,
+      timeoutMs: HYPERFRAMES_TIMEOUT_MS,
       settleJob: false,
       onEvent: (e) => {
         if (e?.type === 'usage') {
           addUsage(job.id, e);
           appendUsage(job.dir, e);
-        } else record(job.id, e, BRAG_EVENT_LIMIT);
+        } else record(job.id, e, HYPERFRAMES_EVENT_LIMIT);
       },
       onEnd: (ok) => {
         workers.delete(job.id);
-        const brag = readBrag(job.dir);
-        if (brag?.status === 'rendering') writeBrag(job.dir, { ...brag, status: 'error', error: 'Brag interrompu.' });
+        const hf = readHyperframes(job.dir);
+        if (hf?.status === 'rendering') writeHyperframes(job.dir, { ...hf, status: 'error', error: 'HyperFrames interrompu.' });
         const events = usageEvents.get(job.id) ?? [];
         usageEvents.delete(job.id);
         const scenes = readStoryboard(job.id)?.scenes?.length ?? 0;
-        archive(buildRecord({ id: randomUUID(), account, login, kind: 'brag', status: ok ? 'done' : 'error', scenes, events, durationMs: ok ? Date.now() - startedAt : null }));
+        archive(buildRecord({ id: randomUUID(), account, login, kind: 'hyperframes', status: ok ? 'done' : 'error', scenes, events, durationMs: ok ? Date.now() - startedAt : null }));
       },
     });
     if (worker?.child) workers.set(job.id, worker.child);
@@ -551,13 +551,13 @@ export function createApp({
     }
   });
 
-  // État du rendu et coût de la génération (appels de modèle du job : storyboard et maquettes, sans Brag).
+  // État du rendu et coût de la génération (appels de modèle du job : storyboard et maquettes, sans HyperFrames).
   api.get('/jobs/:id/video', (c) => {
     try {
       const job = ownJob(c);
       return c.json({
         video: readVideo(job.dir),
-        usage: summarizeUsage(readUsageEvents(job.dir).filter((e) => e.step !== 'brag')),
+        usage: summarizeUsage(readUsageEvents(job.dir).filter((e) => e.step !== 'hyperframes')),
       });
     } catch (err) {
       return fail(c, err, 400);
@@ -577,8 +577,8 @@ export function createApp({
     }
   });
 
-  // Lance Brag à partir des scènes. Même garde-fous que le rendu ; le storyboard est figé au lancement.
-  api.post('/jobs/:id/brag', (c) => {
+  // Lance la vidéo HyperFrames à partir des scènes. Même garde-fous que le rendu ; le storyboard est figé au lancement.
+  api.post('/jobs/:id/hyperframes', (c) => {
     const { account, login, token } = c.get('user');
     try {
       const job = ownJob(c);
@@ -586,38 +586,38 @@ export function createApp({
       const storyboard = readStoryboard(job.id);
       if (!Array.isArray(storyboard?.scenes) || storyboard.scenes.length === 0) throw new Error('Storyboard introuvable.');
       if (storyboard.scenes.some((s) => !s.html)) return c.json({ error: 'Toutes les maquettes doivent être prêtes avant la vidéo.' }, 409);
-      const current = readBrag(job.dir);
-      if (current?.status === 'done') return c.json({ error: 'Vidéo Brag déjà générée.' }, 409);
-      if (current?.status === 'rendering' && workers.has(job.id)) return c.json({ error: 'Brag déjà en cours.' }, 409);
-      writeBrag(job.dir, { status: 'rendering', startedAt: new Date().toISOString() });
-      launchBrag({ job, account, login, token });
+      const current = readHyperframes(job.dir);
+      if (current?.status === 'done') return c.json({ error: 'Vidéo HyperFrames déjà générée.' }, 409);
+      if (current?.status === 'rendering' && workers.has(job.id)) return c.json({ error: 'HyperFrames déjà en cours.' }, 409);
+      writeHyperframes(job.dir, { status: 'rendering', startedAt: new Date().toISOString() });
+      launchHyperframes({ job, account, login, token });
       return c.json({ status: 'rendering' }, 202);
     } catch (err) {
       return fail(c, err);
     }
   });
 
-  // État de Brag, journal et coût des appels Brag.
-  api.get('/jobs/:id/brag', (c) => {
+  // État de HyperFrames, journal et coût des appels HyperFrames.
+  api.get('/jobs/:id/hyperframes', (c) => {
     try {
       const job = ownJob(c);
       return c.json({
-        brag: readBrag(job.dir),
+        hyperframes: readHyperframes(job.dir),
         events: states.get(job.id)?.events ?? [],
-        usage: summarizeUsage(readUsageEvents(job.dir).filter((e) => e.step === 'brag')),
+        usage: summarizeUsage(readUsageEvents(job.dir).filter((e) => e.step === 'hyperframes')),
       });
     } catch (err) {
       return fail(c, err, 400);
     }
   });
 
-  api.get('/jobs/:id/brag/file', (c) => {
+  api.get('/jobs/:id/hyperframes/file', (c) => {
     try {
       const job = ownJob(c);
-      if (readBrag(job.dir)?.status !== 'done') return c.json({ error: 'Vidéo Brag indisponible.' }, 404);
-      return c.body(readFileSync(join(job.dir, BRAG_MP4)), 200, {
+      if (readHyperframes(job.dir)?.status !== 'done') return c.json({ error: 'Vidéo HyperFrames indisponible.' }, 404);
+      return c.body(readFileSync(join(job.dir, HF_MP4)), 200, {
         'Content-Type': 'video/mp4',
-        'Content-Disposition': `attachment; filename="storyboard-brag-${job.id.slice(0, 8)}.mp4"`,
+        'Content-Disposition': `attachment; filename="storyboard-hyperframes-${job.id.slice(0, 8)}.mp4"`,
       });
     } catch (err) {
       return fail(c, err, 400);

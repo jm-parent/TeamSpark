@@ -236,21 +236,21 @@ export const getVideo = (jobId: string) =>
 
 export const videoFileUrl = (jobId: string) => `${BASE}/jobs/${encodeURIComponent(jobId)}/video/file`;
 
-// Vidéo Brag : état écrit par le serveur (brag.json). Son coût est séparé de celui de la génération.
-export type BragState = {
+// Vidéo HyperFrames : état écrit par le serveur (hyperframes.json). Son coût est séparé de celui de la génération.
+export type HyperframesState = {
   status: 'rendering' | 'done' | 'error';
   startedAt: string;
   endedAt?: string;
   durationMs?: number;
   error?: string;
 };
-export type BragEvent = { type: 'log' | 'warning'; text?: string } | { type: 'error'; message?: string } | { type: 'phase'; id: number };
-export type BragStatus = { brag: BragState | null; events: BragEvent[]; usage: VideoUsage };
-export const startBrag = (jobId: string) =>
-  request<{ status: 'rendering' }>(`/jobs/${encodeURIComponent(jobId)}/brag`, { method: 'POST' }, 'Lancement de Brag impossible.');
-export const getBrag = (jobId: string) =>
-  request<BragStatus>(`/jobs/${encodeURIComponent(jobId)}/brag`, {}, 'Lecture de Brag impossible.');
-export const bragFileUrl = (jobId: string) => `${BASE}/jobs/${encodeURIComponent(jobId)}/brag/file`;
+export type HyperframesEvent = { type: 'log' | 'warning'; text?: string } | { type: 'error'; message?: string } | { type: 'phase'; id: number };
+export type HyperframesStatus = { hyperframes: HyperframesState | null; events: HyperframesEvent[]; usage: VideoUsage };
+export const startHyperframes = (jobId: string) =>
+  request<{ status: 'rendering' }>(`/jobs/${encodeURIComponent(jobId)}/hyperframes`, { method: 'POST' }, 'Lancement de la vidéo HyperFrames impossible.');
+export const getHyperframes = (jobId: string) =>
+  request<HyperframesStatus>(`/jobs/${encodeURIComponent(jobId)}/hyperframes`, {}, 'Lecture de la vidéo HyperFrames impossible.');
+export const hyperframesFileUrl = (jobId: string) => `${BASE}/jobs/${encodeURIComponent(jobId)}/hyperframes/file`;
 
 // Miroir de server/usage.mjs : totalsOf, byLogin et summaryOf (server/index.mjs).
 export type Totals = { generations: number; calls: number; inputTokens: number; outputTokens: number; aiu: number };
