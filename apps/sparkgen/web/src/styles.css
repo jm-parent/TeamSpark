@@ -1402,6 +1402,11 @@ button.secondary.danger {
   background: var(--panel);
   border: 1px solid var(--hairline);
   border-radius: 8px;
+  color: inherit;
+}
+
+.modal::backdrop {
+  background: rgb(0 0 0 / 45%);
 }
 
 .modal h3 {

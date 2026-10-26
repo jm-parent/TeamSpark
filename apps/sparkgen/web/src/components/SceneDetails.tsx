@@ -51,6 +51,13 @@ export function SceneDetails({
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = dialogRef.current;
+    if (!d) return;
+    if (confirming && !d.open) d.showModal();
+    if (!confirming && d.open) d.close();
+  }, [confirming]);
   const errorRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (error) errorRef.current?.focus();
@@ -279,36 +286,21 @@ export function SceneDetails({
         )}
       </div>
 
-      {confirming && (
-        <div className="modal-backdrop">
-          <div
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="regenerate-title"
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                e.stopPropagation();
-                setConfirming(false);
-              }
-            }}
-          >
-            <h3 id="regenerate-title">Régénérer la maquette ?</h3>
-            <p>
-              La maquette actuelle de cette scène sera remplacée. Le titre, la description, la durée et les couleurs sont
-              conservés.
-            </p>
-            <div className="modal-actions">
-              <button type="button" className="secondary" autoFocus onClick={() => setConfirming(false)}>
-                Annuler
-              </button>
-              <button type="button" disabled={busy !== null} onClick={regenerate}>
-                {busy === 'regenerate' ? 'Lancement…' : 'Régénérer'}
-              </button>
-            </div>
-          </div>
+      <dialog ref={dialogRef} className="modal" aria-labelledby="regenerate-title" onClose={() => setConfirming(false)}>
+        <h3 id="regenerate-title">Régénérer la maquette ?</h3>
+        <p>
+          La maquette actuelle de cette scène sera remplacée. Le titre, la description, la durée et les couleurs sont
+          conservés.
+        </p>
+        <div className="modal-actions">
+          <button type="button" className="secondary" autoFocus onClick={() => setConfirming(false)}>
+            Annuler
+          </button>
+          <button type="button" disabled={busy !== null} onClick={regenerate}>
+            {busy === 'regenerate' ? 'Lancement…' : 'Régénérer'}
+          </button>
         </div>
-      )}
+      </dialog>
     </aside>
   );
 }
