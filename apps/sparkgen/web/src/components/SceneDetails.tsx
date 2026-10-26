@@ -103,7 +103,7 @@ export function SceneDetails({
           <label htmlFor="scene-description" className={CARD_TITLE}>
             Description / Prompt visuel
           </label>
-          <span className="text-xs tabular-nums text-fg-2">
+          <span id="scene-description-count" className="text-xs tabular-nums text-fg-2">
             {description.length} / {DESCRIPTION_MAX}
           </span>
         </div>
@@ -112,9 +112,13 @@ export function SceneDetails({
           className="scene-description"
           rows={5}
           maxLength={DESCRIPTION_MAX}
+          aria-describedby="scene-description-count"
           value={description}
           disabled={busy !== null}
           onChange={(e) => setDescription(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && canApply) apply();
+          }}
         />
         <div className="h-1 overflow-hidden rounded-full bg-raised" aria-hidden="true">
           <span className="block h-full bg-accent" style={{ width: `${(description.length / DESCRIPTION_MAX) * 100}%` }} />
