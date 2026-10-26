@@ -53,6 +53,7 @@ export function SceneDetails({
   const dirty = isSceneDirty(scene, { description: description.trim(), duree, palette });
   const canApply = finished && busy === null && dirty && description.trim().length > 0;
   const canRegenerate = finished && busy === null && !dirty;
+  const regenerateReason = regenerateBlockReason(dirty, finished);
   const dureeMax = Math.max(DUREE_MAX, scene.duree);
 
   // Chaque action passe par run : un seul appel à la fois, et l'erreur s'affiche au même endroit.
@@ -253,11 +254,14 @@ export function SceneDetails({
           type="button"
           className="secondary"
           disabled={!canRegenerate}
-          title={dirty ? 'Appliquez d’abord vos modifications' : undefined}
+          aria-describedby={regenerateReason ? 'regenerate-reason' : undefined}
           onClick={() => setConfirming(true)}
         >
           Régénérer la maquette
         </button>
+        {regenerateReason && (
+          <p id="regenerate-reason" className="muted small m-0">{regenerateReason}</p>
+        )}
       </div>
 
       {error && (
