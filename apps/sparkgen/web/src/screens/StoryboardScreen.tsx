@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import Card from '@sparks/ui/Card';
 import { deleteScene, duplicateScene, errorMessage, insertScene, regenerateScene, reorderScenes, updateSorties, type Scene, type Sortie, type Storyboard, type Theme } from '../api.ts';
 import { confirmSceneSwitch, moveSceneId, neighbourSceneId } from '../sceneNavigation.ts';
@@ -8,6 +8,7 @@ import { Mascot } from '../mascot/Mascot.tsx';
 import type { MascotSignal } from '../mascot/mood.ts';
 import { StoryboardWaiting } from './StoryboardWaiting.tsx';
 import { StoryboardTimelineScreen } from './StoryboardTimelineScreen.tsx';
+import { stripColumns } from '../timelineGraph.ts';
 import { useJob } from '../useJob.ts';
 
 
@@ -100,36 +101,15 @@ function PaintingLoader() {
 }
 
 // La maquette, avec un bouton par-dessus pour la sélectionner : l'iframe ne reçoit donc aucun clic.
-function SceneMedia({
-  scene,
-  generating,
-  small = false,
-  badge = true,
-  selected,
-  label,
-  onSelect,
-}: {
-  scene: Scene;
-  generating: boolean;
-  small?: boolean;
-  badge?: boolean;
-  selected?: boolean;
-  label?: string;
-  onSelect?: () => void;
-}) {
-  const classes = ['preview', selected && 'selected'].filter(Boolean).join(' ');
+function SceneMedia({ scene, generating, small = false }: { scene: Scene; generating: boolean; small?: boolean }) {
   return (
-    <div className={classes}>
+    <div className="preview">
       {scene.html ? (
         <ScenePreview html={scene.html} title={scene.titre} />
       ) : (
         <div className={generating ? 'preview-placeholder painting' : 'preview-placeholder'}>
           {generating ? <PaintingLoader /> : 'Maquette indisponible'}
         </div>
-      )}
-      {badge && <span className="duration-badge">durée {scene.duree} sec</span>}
-      {onSelect && (
-        <button type="button" className="preview-hit" aria-label={label} aria-pressed={selected} onClick={onSelect} />
       )}
     </div>
   );
@@ -150,6 +130,7 @@ function SceneEditor({
   onDuplicate,
   onDelete,
   onDirtyChange,
+  onTimeline,
   statusSlot,
   videoSlot,
 }: {
@@ -167,6 +148,7 @@ function SceneEditor({
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
   onDirtyChange: (dirty: boolean) => void;
+  onTimeline: () => void;
   statusSlot?: ReactNode;
   videoSlot?: ReactNode;
 }) {
@@ -176,6 +158,13 @@ function SceneEditor({
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
   const full = scenes.length >= SCENES_MAX;
+  // Colonnes de la bande : les branches d'une interaction s'empilent dans la colonne suivante.
+  const columns = useMemo(() => {
+    const depths = stripColumns(scenes);
+    const cols: number[][] = [];
+    depths.forEach((d, i) => (cols[d] ??= []).push(i));
+    return cols;
+  }, [scenes]);
 
   // Une scène choisie au bout de la bande doit rester visible.
   useEffect(() => {
@@ -214,41 +203,37 @@ function SceneEditor({
     <section className="editor">
       <div className="strip-row">
       <ol className="strip" ref={stripRef}>
-        {scenes.map((s, i) => (
-          <Fragment key={s.id}>
-            {finished && i > 0 && (
-              <li className="strip-gap" onDragOver={(e) => dragOver(e, i)} onDrop={drop}>
-                {!full && (
-                  <button
-                    type="button"
-                    className="strip-add"
-                    aria-label={`Insérer une scène avant la scène ${i + 1}`}
-                    title="Insérer une scène"
-                    onClick={() => onInsert(i)}
+        {columns.map((column, c) => (
+          <li key={c} className="strip-col">
+            <ol className="strip-stack">
+              {column.map((i) => {
+                const s = scenes[i];
+                return (
+                  <li
+                    key={s.id}
+                    className={[dragId === s.id && 'dragging', dropAt === i && 'drop-before'].filter(Boolean).join(' ') || undefined}
+                    draggable={finished}
+                    onDragStart={(e) => startDrag(e, s.id)}
+                    onDragEnd={endDrag}
+                    onDragOver={(e) => cardDragOver(e, i)}
+                    onDrop={drop}
                   >
-                    +
-                  </button>
-                )}
-              </li>
-            )}
-            <li
-              className={[dragId === s.id && 'dragging', dropAt === i && 'drop-before'].filter(Boolean).join(' ') || undefined}
-              draggable={finished}
-              onDragStart={(e) => startDrag(e, s.id)}
-              onDragEnd={endDrag}
-              onDragOver={(e) => cardDragOver(e, i)}
-              onDrop={drop}
-            >
-              <SceneMedia
-                scene={s}
-                generating={generating}
-                badge={false}
-                selected={s.id === scene.id}
-                label={`Scène ${i + 1} : ${s.titre}`}
-                onSelect={() => onSelect(s.id)}
-              />
-            </li>
-          </Fragment>
+                    <button
+                      type="button"
+                      className={['strip-card', s.type === 'interactive' ? 'tl-interactive' : 'tl-classic'].join(' ')}
+                      aria-label={`Scène ${i + 1} : ${s.titre}`}
+                      aria-pressed={s.id === scene.id}
+                      onClick={() => onSelect(s.id)}
+                    >
+                      <span className="strip-card-kind">{s.type === 'interactive' ? 'Interaction' : 'Scène'}</span>
+                      <span className="strip-card-title">{s.titre}</span>
+                      <span className="strip-card-meta">Durée : {s.duree} sec</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </li>
         ))}
         {finished && (
           <li
@@ -285,6 +270,9 @@ function SceneEditor({
           Position {index + 1} sur {scenes.length}
         </span>
         <span className="spacer" />
+        <button type="button" className="secondary" onClick={onTimeline}>
+          <i className="fa-solid fa-diagram-project" aria-hidden="true" /> Éditer la timeline
+        </button>
         <button
           type="button"
           className="secondary"
@@ -659,6 +647,11 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
           onReorder={reorder}
           onDuplicate={duplicate}
           onDelete={remove}
+          onTimeline={() => {
+            if (!confirmSceneSwitch(sceneDirty, () => window.confirm('Des modifications ne sont pas enregistrées. Quitter cette scène ?'))) return;
+            setSceneDirty(false);
+            setTimeline(true);
+          }}
         />
       )}
       {editable && storyboard && (

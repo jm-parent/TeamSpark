@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "concurrently -k -n api,web \"node --env-file-if-exists=.env --watch server/index.mjs\" \"vite\"",
     "build": "tsc --noEmit && vite build",
+    "dev:mock": "concurrently -k -n mock,web \"node dev/mock-server.mjs\" \"vite\"",
     "start": "node --env-file-if-exists=.env server/index.mjs",
     "test": "node --test server/*.test.mjs web/src/*.test.ts",
     "test:e2e": "playwright test",

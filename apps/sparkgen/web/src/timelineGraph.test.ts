@@ -7,6 +7,7 @@ import {
   linkSceneChanges,
   linkSortie,
   removeOutputChanges,
+  stripColumns,
   switchTypeChanges,
 } from './timelineGraph.ts';
 import type { Scene } from './api.ts';
@@ -21,7 +22,15 @@ const interactive = (id: string, cibles: string[]): Scene =>
 test('les scènes sans position sont rangées en grille de 4 colonnes', () => {
   assert.deepEqual(defaultPosition(0), { x: 40, y: 40 });
   assert.deepEqual(defaultPosition(3), { x: 820, y: 40 });
-  assert.deepEqual(defaultPosition(4), { x: 40, y: 240 });
+  assert.deepEqual(defaultPosition(4), { x: 40, y: 360 });
+});
+
+test('la bande range chaque scène dans sa colonne de profondeur, les branches partagent une colonne', () => {
+  const scenes = [
+    scene('a'), scene('b'), interactive('c', ['d', 'e']), scene('d'), scene('e'), scene('f', { suivant: null }),
+  ];
+  assert.deepEqual(stripColumns(scenes), [0, 1, 2, 3, 3, 4]);
+  assert.deepEqual(stripColumns([]), []);
 });
 
 test('une position enregistrée remplace la position par défaut', () => {

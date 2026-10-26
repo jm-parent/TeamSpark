@@ -59,14 +59,33 @@ body {
   margin-bottom: 12px;
 }
 
-/* Vignette de maquette dans un nœud : hauteur fixe, le rendu est mis à l'échelle par ScenePreview. */
+/* Vignette de maquette dans un nœud : hauteur fixe, le rendu est mis à l'échelle par ScenePreview. Les hauteurs sont calculées dans StoryboardTimelineScreen.tsx (THUMB_H, THUMB_PAD_B). */
 .tl-thumb {
+  position: relative;
   height: 124px;
   overflow: hidden;
   border-radius: 6px;
-  margin: 8px 10px 10px;
+  margin: 0 10px 10px;
   background: #0b0d12;
 }
+
+.tl-thumb-toggle {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 28px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tl-thumb-toggle:hover { color: var(--aura, var(--text)); }
 
 .tl-thumb-empty {
   display: flex;
@@ -186,7 +205,19 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  align-items: flex-start;
+  text-align: left;
   overflow: hidden;
+}
+
+.tl-node-meta {
+  height: 24px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  font-size: 0.8rem;
+  color: var(--muted, #8a8f98);
 }
 
 .tl-node-kind {
@@ -213,12 +244,6 @@ body {
   align-items: center;
   font-size: 0.8rem;
   color: var(--text);
-}
-
-.tl-row-label {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 /* Ports : un point un peu plus gros que le trait, centré sur le bord du nœud. */
@@ -1370,59 +1395,50 @@ button.secondary.danger {
 
 .strip {
   display: flex;
-  gap: 10px;
+  align-items: flex-start;
+  gap: 28px;
   margin: 0;
   padding: 0 0 12px;
   list-style: none;
-  overflow-x: auto;
+  max-height: 210px;
+  overflow: auto;
 }
 
 .strip > li {
   flex: none;
   position: relative;
-  width: 200px;
+  width: 150px;
 }
 
-/* Ajout : « + » entre deux scènes (visible au survol) et tuile en fin de bande.
-   L'emplacement entre deux scènes ne prend aucune place : le « + » et le trait sont posés par-dessus l'écart, les scènes ne bougent pas. */
-.strip > .strip-gap {
+/* Une colonne par profondeur dans l'histoire. Un trait relie chaque colonne à la précédente. */
+.strip-col {
   position: relative;
-  width: 0;
-  min-width: 0;
+}
+
+.strip-col:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  top: 30px;
+  left: -19px;
+  width: 16px;
+  height: 2px;
+  background: var(--hairline);
+}
+
+.strip-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-/* Zone de survol élargie pour atteindre l'écart sans le viser au pixel près. */
-.strip > .strip-gap::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 12px;
-  left: -6px;
-  right: -6px;
+.strip-stack > li {
+  position: relative;
 }
 
-/* Trait ambre dans l'écart, affiché au survol. */
-.strip > .strip-gap::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 2px;
-  margin-left: -1px;
-  border-radius: 1px;
-  background: linear-gradient(to bottom, transparent, #f59e0b 50%, transparent);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 120ms;
-}
-
-.strip > .strip-gap:hover::after,
-.strip > .strip-gap:focus-within::after {
-  opacity: 1;
-}
-
+/* Ajout : tuile « + » en fin de bande. */
 .strip-add {
   width: 28px;
   height: 28px;
@@ -1436,24 +1452,7 @@ button.secondary.danger {
   cursor: pointer;
 }
 
-.strip-gap .strip-add {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  z-index: 1;
-  transform: translate(-50%, -50%);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 120ms;
-}
-
-.strip-gap:hover .strip-add,
-.strip-gap:focus-within .strip-add {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.strip-end {
+.strip-add {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1477,11 +1476,12 @@ button.secondary.danger {
   font-size: 0.9rem;
 }
 
-/* Glisser-déposer : scène source estompée, trait d'insertion à gauche de la scène ou de la tuile visée. */
-.strip > li.dragging {
+/* Glisser-déposer : scène source estompée, trait d'insertion à gauche de la carte ou de la tuile visée. */
+.strip-stack > li.dragging {
   opacity: 0.4;
 }
 
+.strip-stack > li.drop-before::before,
 .strip > li.drop-before::before {
   content: '';
   position: absolute;
@@ -1493,8 +1493,52 @@ button.secondary.danger {
   background: var(--accent);
 }
 
-.strip > li[draggable='true'] .preview-hit {
+.strip-stack > li[draggable='true'] .strip-card {
   cursor: grab;
+}
+
+/* Carte fine de la bande : même code couleur que la timeline (type, titre, durée). Cliquable pour changer de scène. */
+.strip-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 2px solid var(--aura, var(--hairline));
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease;
+}
+
+.strip-card[aria-pressed='true'] {
+  border-color: var(--aura, var(--accent));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--aura, var(--accent)) 35%, transparent), 0 0 24px 6px color-mix(in srgb, var(--aura, var(--accent)) 60%, transparent);
+}
+
+.strip-card-kind {
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--aura, var(--text));
+}
+
+.strip-card-title {
+  max-width: 100%;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.strip-card-meta {
+  font-size: 0.75rem;
+  color: var(--muted, #8a8f98);
 }
 
 .editor-bar {

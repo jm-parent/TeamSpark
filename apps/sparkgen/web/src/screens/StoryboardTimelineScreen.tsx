@@ -28,9 +28,13 @@ import {
 // Géométrie des nœuds : les ports et les liens se calculent à partir de ces valeurs (voir styles.css, .tl-*).
 const NODE_W = 220;
 const HEADER_H = 44;
+// Ligne « Durée », scènes seulement.
+const META_H = 24;
 const ROW_H = 28;
-// Vignette de maquette, sous les sorties : elle ne décale pas les ports.
+// Bandeau repliable de la miniature, puis la vignette et son espace sous elle.
+const THUMB_TOGGLE_H = 28;
 const THUMB_H = 124;
+const THUMB_PAD_B = 10;
 const DRAG_THRESHOLD = 4;
 const MENU_OFFSET = 12;
 
@@ -45,12 +49,19 @@ type LinkMenu = { fromId: string; outputKey: string; x: number; y: number };
 
 type MenuItem = { key: string; label: string; disabled?: boolean; danger?: boolean; onSelect: () => void };
 
-const nodeHeight = (n: TimelineNode, previews: boolean) =>
-  HEADER_H + n.outputs.length * ROW_H + (n.kind === 'scene' && previews ? THUMB_H : 0);
+const thumbHeight = (collapsed: boolean) =>
+  THUMB_TOGGLE_H + (collapsed ? 0 : THUMB_H + THUMB_PAD_B);
 
-const outputPoint = (n: TimelineNode, index: number): Position => ({
+// Les sorties viennent après la miniature : « Durée » et « Miniature » restent collés.
+const outputsTop = (n: TimelineNode, previews: boolean, collapsed: boolean) =>
+  HEADER_H + (n.kind === 'scene' ? META_H + (previews ? thumbHeight(collapsed) : 0) : 0);
+
+const nodeHeight = (n: TimelineNode, previews: boolean, collapsed: boolean) =>
+  outputsTop(n, previews, collapsed) + n.outputs.length * ROW_H;
+
+const outputPoint = (n: TimelineNode, index: number, previews: boolean, collapsed: boolean): Position => ({
   x: n.position.x + NODE_W,
-  y: n.position.y + HEADER_H + ROW_H * (index + 0.5),
+  y: n.position.y + outputsTop(n, previews, collapsed) + ROW_H * (index + 0.5),
 });
 
 const inputPoint = (n: TimelineNode): Position => ({ x: n.position.x, y: n.position.y + HEADER_H / 2 });
@@ -60,7 +71,7 @@ const curve = (a: Position, b: Position) => {
   return `M ${a.x} ${a.y} C ${a.x + dx} ${a.y}, ${b.x - dx} ${b.y}, ${b.x} ${b.y}`;
 };
 
-const KIND_LABEL = { classic: 'Scène', interactive: 'Interactive', sortie: 'Fin' } as const;
+const KIND_LABEL = { classic: 'Scène', interactive: 'Interaction', sortie: 'Fin' } as const;
 
 export function StoryboardTimelineScreen({
   jobId,
@@ -99,6 +110,8 @@ export function StoryboardTimelineScreen({
   const [linkMenu, setLinkMenu] = useState<LinkMenu | null>(null);
   // Bouton à deux positions : maquettes affichées dans les nœuds, ou masquées (nœuds plus compacts).
   const [previews, setPreviews] = useState(true);
+  // Miniatures repliées, par nœud (le bandeau reste visible).
+  const [collapsedThumbs, setCollapsedThumbs] = useState<ReadonlySet<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
 
@@ -235,7 +248,7 @@ export function StoryboardTimelineScreen({
     if (!linkable || e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
-    const from = outputPoint(n, index);
+    const from = outputPoint(n, index, previews, collapsedThumbs.has(n.id));
     const to = toCanvas(e.clientX, e.clientY);
     setGesture({
       type: 'link',
@@ -368,7 +381,7 @@ export function StoryboardTimelineScreen({
   const addEmptyScene = () => run(() => insertScene(jobId, scenes.length));
 
   const width = Math.max(900, ...nodes.map((n) => n.position.x + NODE_W + 240));
-  const height = Math.max(600, ...nodes.map((n) => n.position.y + nodeHeight(n, previews) + 200));
+  const height = Math.max(600, ...nodes.map((n) => n.position.y + nodeHeight(n, previews, collapsedThumbs.has(n.id)) + 200));
 
   const links = nodes.flatMap((n) =>
     n.outputs.flatMap((o, i) => {
@@ -376,7 +389,7 @@ export function StoryboardTimelineScreen({
       const to = nodes.find((t) => t.id === o.target);
       if (!to) return [];
       const kind = n.kind === 'scene' && n.interactive ? 'tl-link-interactive' : 'tl-link-classic';
-      return [{ key: `${n.id}-${o.key}`, d: curve(outputPoint(n, i), inputPoint(to)), cls: kind, fromId: n.id, outputKey: o.key }];
+      return [{ key: `${n.id}-${o.key}`, d: curve(outputPoint(n, i, previews, collapsedThumbs.has(n.id)), inputPoint(to)), cls: kind, fromId: n.id, outputKey: o.key }];
     }),
   );
 
@@ -403,7 +416,7 @@ export function StoryboardTimelineScreen({
         <h2 className="tl-title">Timeline</h2>
         <div className="tl-legend" aria-label="Légende">
           <span><i className="tl-swatch tl-swatch-classic" /> Scène</span>
-          <span><i className="tl-swatch tl-swatch-interactive" /> Interactive</span>
+          <span><i className="tl-swatch tl-swatch-interactive" /> Interaction</span>
           <span><i className="tl-swatch tl-swatch-sortie" /> Fin</span>
         </div>
         <button
@@ -460,7 +473,7 @@ export function StoryboardTimelineScreen({
                 <div
                   key={n.id}
                   className={cls}
-                  style={{ left: n.position.x, top: n.position.y, width: NODE_W, height: nodeHeight(n, previews) }}
+                  style={{ left: n.position.x, top: n.position.y, width: NODE_W, height: nodeHeight(n, previews, collapsedThumbs.has(n.id)) }}
                   onPointerDown={(e) => pressNode(e, n)}
                   onDoubleClick={() => n.kind === 'scene' && onEditScene(n.id)}
                   onContextMenu={(e) => openMenu(e, n)}
@@ -471,9 +484,39 @@ export function StoryboardTimelineScreen({
                     <span className="tl-node-kind">{kind}</span>
                     <span className="tl-node-title">{title}</span>
                   </div>
+                  {n.kind === 'scene' && <div className="tl-node-meta">Durée : {n.scene.duree} sec</div>}
+                  {n.kind === 'scene' && previews && (
+                    <div className="tl-thumb-section">
+                      <button
+                        type="button"
+                        className="tl-thumb-toggle"
+                        aria-expanded={!collapsedThumbs.has(n.id)}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onDoubleClick={(e) => e.stopPropagation()}
+                        onClick={() =>
+                          setCollapsedThumbs((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(n.id)) next.delete(n.id);
+                            else next.add(n.id);
+                            return next;
+                          })
+                        }
+                      >
+                        {collapsedThumbs.has(n.id) ? '▸' : '▾'} Miniature
+                      </button>
+                      {!collapsedThumbs.has(n.id) && (
+                        <div className="tl-thumb">
+                          {n.scene.html ? (
+                            <ScenePreview html={n.scene.html} title={n.scene.titre} />
+                          ) : (
+                            <span className="tl-thumb-empty small">{thumbStatus(n.scene.id)}</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
                   {n.outputs.map((o, i) => (
                     <div key={o.key} className="tl-row">
-                      <span className="tl-row-label">{o.label}</span>
                       <span
                         className="tl-port tl-port-out"
                         data-output-node={n.id}
@@ -483,15 +526,6 @@ export function StoryboardTimelineScreen({
                       />
                     </div>
                   ))}
-                  {n.kind === 'scene' && previews && (
-                    <div className="tl-thumb">
-                      {n.scene.html ? (
-                        <ScenePreview html={n.scene.html} title={n.scene.titre} />
-                      ) : (
-                        <span className="tl-thumb-empty small">{thumbStatus(n.scene.id)}</span>
-                      )}
-                    </div>
-                  )}
                 </div>
               );
             })}

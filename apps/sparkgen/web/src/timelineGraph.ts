@@ -9,7 +9,7 @@ export type TimelineNode =
 export type TimelineOutput = { key: string; label: string; target: string | null };
 
 const COL_WIDTH = 260;
-const ROW_HEIGHT = 200;
+const ROW_HEIGHT = 320;
 const ORIGIN = { x: 40, y: 40 };
 const COLUMNS = 4;
 
@@ -46,6 +46,29 @@ export const buildTimelineNodes = (storyboard: Pick<Storyboard, 'scenes' | 'sort
     outputs: [{ key: 'suivant', label: 'Suivant', target: sortie.suivant ?? null }],
   }));
   return [...sceneNodes, ...sortieNodes];
+};
+
+// Colonne de chaque scène dans la bande : distance minimale depuis la première scène.
+// Les scènes injoignables partagent une colonne après les autres.
+export const stripColumns = (scenes: Scene[]): number[] => {
+  if (scenes.length === 0) return [];
+  const indexOf = new Map(scenes.map((s, i) => [s.id, i]));
+  const nodes = buildTimelineNodes({ scenes, sorties: [] });
+  const depth: (number | undefined)[] = scenes.map(() => undefined);
+  depth[0] = 0;
+  const queue = [0];
+  for (let q = 0; q < queue.length; q++) {
+    const i = queue[q];
+    for (const output of nodes[i].outputs) {
+      const j = output.target === null ? undefined : indexOf.get(output.target);
+      if (j !== undefined && depth[j] === undefined) {
+        depth[j] = depth[i]! + 1;
+        queue.push(j);
+      }
+    }
+  }
+  const fallback = Math.max(...depth.filter((d): d is number => d !== undefined)) + 1;
+  return depth.map((d) => d ?? fallback);
 };
 
 export const canAddOutput = (scene: Scene): boolean =>
