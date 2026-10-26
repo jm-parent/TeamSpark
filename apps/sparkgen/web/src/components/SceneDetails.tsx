@@ -1,6 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import Card from '@sparks/ui/Card';
-import { errorMessage, refineScene, regenerateScene, updateScene, type Scene, type SceneChanges, type Sortie, type Theme } from '../api.ts';
+import {
+  CHOIX_MAX,
+  CHOIX_MIN,
+  errorMessage,
+  refineScene,
+  regenerateScene,
+  updateScene,
+  type Scene,
+  type SceneChanges,
+  type Sortie,
+  type Theme,
+} from '../api.ts';
 import { isSceneDirty, regenerateBlockReason, saveStatusLabel } from '../sceneEdit.ts';
 
 // Miroir de STORYBOARD_LIMITS et de validateScene (server/storyboard.mjs) : le serveur reste la référence.
@@ -344,12 +355,26 @@ export function SceneDetails({
 
         {type === 'interactive' ? (
           <>
-            <p className="muted small">Le lecteur affiche ces deux choix, puis enchaîne sur la suite choisie.</p>
+            <p className="muted small">
+              Le lecteur affiche ces {choix.length} choix, puis enchaîne sur la suite choisie ({CHOIX_MIN} à {CHOIX_MAX} choix).
+            </p>
             {choix.map((c, i) => (
               <div className="flex flex-col gap-1" key={i}>
-                <label className="muted small" htmlFor={`choix-libelle-${i}`}>
-                  Choix {i === 0 ? 'A' : 'B'}
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="muted small" htmlFor={`choix-libelle-${i}`}>
+                    Choix {i + 1}
+                  </label>
+                  {choix.length > CHOIX_MIN && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={busy !== null}
+                      onClick={() => setChoix(choix.filter((_, j) => j !== i))}
+                    >
+                      Retirer
+                    </button>
+                  )}
+                </div>
                 <input
                   id={`choix-libelle-${i}`}
                   type="text"
@@ -358,7 +383,7 @@ export function SceneDetails({
                   onChange={(e) => setChoix(choix.map((x, j) => (j === i ? { ...x, libelle: e.target.value } : x)))}
                 />
                 <select
-                  aria-label={`Suite du choix ${i === 0 ? 'A' : 'B'}`}
+                  aria-label={`Suite du choix ${i + 1}`}
                   value={c.cible}
                   disabled={busy !== null}
                   onChange={(e) => setChoix(choix.map((x, j) => (j === i ? { ...x, cible: e.target.value } : x)))}
@@ -372,6 +397,16 @@ export function SceneDetails({
                 </select>
               </div>
             ))}
+            {choix.length < CHOIX_MAX && (
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy !== null}
+                onClick={() => setChoix([...choix, { libelle: '', cible: '' }])}
+              >
+                <i className="fa-solid fa-plus" aria-hidden="true" /> Ajouter un choix
+              </button>
+            )}
           </>
         ) : (
           <div className="flex flex-col gap-1">

@@ -14,7 +14,11 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const nonEmpty = (v) => typeof v === 'string' && v.trim() !== '';
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const SCENE_TYPES = ['scene', 'interactive'];
-export const CHOIX_COUNT = 2;
+// Une scène interactive propose de 2 à 4 choix, chacun menant à une sortie du graphe.
+export const CHOIX_MIN = 2;
+export const CHOIX_MAX = 4;
+// Position d'un nœud sur le canevas de timeline (coordonnées en pixels, sans effet sur le rendu).
+const isPosition = (v) => isObject(v) && Number.isFinite(v.x) && Number.isFinite(v.y);
 // Palette propre à une scène : 0 (couleurs du thème) à 2 couleurs #rrggbb.
 export const isPalette = (v) =>
   Array.isArray(v) && v.length <= STORYBOARD_LIMITS.paletteMax && v.every((c) => typeof c === 'string' && HEX_COLOR.test(c));
@@ -54,9 +58,11 @@ function validateScene(scene, i, ids, errors) {
     errors.push(`${label} : suivant doit être un identifiant, ou null pour finir.`);
   if (scene.type !== undefined && !SCENE_TYPES.includes(scene.type)) errors.push(`${label} : type inconnu.`);
   if (scene.type === 'interactive') {
-    const valid = Array.isArray(scene.choix) && scene.choix.length === CHOIX_COUNT && scene.choix.every((c) => isObject(c) && nonEmpty(c.libelle) && nonEmpty(c.cible));
-    if (!valid) errors.push(`${label} : une scène interactive a exactement ${CHOIX_COUNT} choix (libellé et cible).`);
+    const count = Array.isArray(scene.choix) ? scene.choix.length : 0;
+    const valid = count >= CHOIX_MIN && count <= CHOIX_MAX && scene.choix.every((c) => isObject(c) && nonEmpty(c.libelle) && nonEmpty(c.cible));
+    if (!valid) errors.push(`${label} : une scène interactive a de ${CHOIX_MIN} à ${CHOIX_MAX} choix (libellé et cible).`);
   } else if (scene.choix !== undefined) errors.push(`${label} : les choix ne concernent que les scènes interactives.`);
+  if (scene.position !== undefined && !isPosition(scene.position)) errors.push(`${label} : position invalide.`);
 
   return Number.isFinite(scene.duree) ? scene.duree : 0;
 }
@@ -72,6 +78,7 @@ function validateSorties(sorties, ids, errors) {
     if (!nonEmpty(sortie.titre)) errors.push(`${label} : titre obligatoire.`);
     if (sortie.suivant !== undefined && sortie.suivant !== null && !nonEmpty(sortie.suivant))
       errors.push(`${label} : suivant doit être un identifiant de scène, ou null pour finir.`);
+    if (sortie.position !== undefined && !isPosition(sortie.position)) errors.push(`${label} : position invalide.`);
   });
 }
 

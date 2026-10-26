@@ -6,6 +6,12 @@ export const SCRIPT_MAX = 8000;
 
 export type Theme = { nom: string; couleurs: string[]; ambiance: string };
 
+export type Position = { x: number; y: number };
+
+// Bornes du nombre de choix d'une scène interactive (miroir de server/storyboard.mjs).
+export const CHOIX_MIN = 2;
+export const CHOIX_MAX = 4;
+
 export type Scene = {
   id: string;
   titre: string;
@@ -16,15 +22,18 @@ export type Scene = {
   palette?: string[];
   // Absent tant que la maquette n'est pas générée (ou si sa génération a échoué).
   html?: string;
-  // Storyboard interactif : une scène `interactive` pose une question et envoie vers `choix` (exactement 2).
+  // Storyboard interactif : une scène `interactive` pose une question et envoie vers `choix` (de 2 à 4).
   // `suivant` : absent = scène suivante de la liste, null = fin, sinon id d'une scène ou d'une fin.
   type?: 'scene' | 'interactive';
   choix?: { libelle: string; cible: string }[];
   suivant?: string | null;
+  // Place sur le canevas de timeline.
+  position?: Position;
 };
 
 // Fin de l'histoire. Sans `suivant`, la fin est une carte finale ; avec `suivant`, elle rejoint une scène.
-export type Sortie = { id: string; titre: string; suivant?: string | null };
+export type Sortie = { id: string; titre: string; suivant?: string | null; position?: Position };
+
 
 export type Storyboard = { version: 2; script: string; theme: Theme; scenes: Scene[]; sorties?: Sortie[] };
 
@@ -153,6 +162,7 @@ export type SceneChanges = {
   choix?: { libelle: string; cible: string }[];
   // '' rétablit la scène suivante par défaut ; null termine l'histoire.
   suivant?: string | null;
+  position?: Position;
 };
 
 const scenePath = (jobId: string, sceneId: string) =>

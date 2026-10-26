@@ -44,6 +44,234 @@ body {
   margin-top: 0;
 }
 
+/* Timeline : nœuds, ports et liens. Géométrie partagée avec StoryboardTimelineScreen.tsx (NODE_W, HEADER_H, ROW_H). */
+.tl-screen {
+  --tl-classic: #3b82f6;
+  --tl-interactive: #f59e0b;
+  --tl-sortie: #10b981;
+}
+
+.tl-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.tl-title {
+  margin: 0 auto 0 0;
+  font-size: 1.05rem;
+}
+
+.tl-legend {
+  display: flex;
+  gap: 12px;
+  font-size: 0.85rem;
+}
+
+.tl-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.tl-swatch-classic { background: var(--tl-classic); }
+.tl-swatch-interactive { background: var(--tl-interactive); }
+.tl-swatch-sortie { background: var(--tl-sortie); }
+
+.tl-body {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.tl-viewport {
+  flex: 1;
+  min-width: 0;
+  height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background-color: var(--panel);
+  background-image: radial-gradient(var(--hairline) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.tl-canvas {
+  position: relative;
+}
+
+.tl-links {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.tl-links path {
+  fill: none;
+  stroke-width: 2;
+}
+
+.tl-link-classic { stroke: var(--tl-classic); }
+.tl-link-interactive { stroke: var(--tl-interactive); }
+
+.tl-link-ghost {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.tl-node {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 2px solid var(--aura, var(--hairline));
+  box-shadow: 0 0 14px 2px color-mix(in srgb, var(--aura, transparent) 45%, transparent);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  transition: box-shadow 0.15s ease;
+}
+
+.tl-node:active { cursor: grabbing; }
+
+.tl-classic { --aura: var(--tl-classic); }
+.tl-interactive { --aura: var(--tl-interactive); }
+.tl-sortie { --aura: var(--tl-sortie); }
+
+/* Sélection : halo plus large et plus vif, sans changer la couleur de l'aura. */
+.tl-node.tl-selected {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--aura) 35%, transparent), 0 0 24px 6px color-mix(in srgb, var(--aura) 60%, transparent);
+}
+
+.tl-node-head {
+  height: 44px;
+  box-sizing: border-box;
+  padding: 6px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.tl-node-kind {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--aura, var(--text));
+}
+
+.tl-node-title {
+  font-size: 0.9rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl-row {
+  position: relative;
+  height: 28px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  font-size: 0.8rem;
+  color: var(--text);
+}
+
+.tl-row-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Ports : un point un peu plus gros que le trait, centré sur le bord du nœud. */
+.tl-port {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--aura, var(--text));
+  border: 2px solid var(--panel);
+  box-sizing: border-box;
+  cursor: crosshair;
+}
+
+.tl-port-in {
+  left: -6px;
+  top: 16px;
+  cursor: default;
+}
+
+.tl-port-out {
+  right: -6px;
+  top: 8px;
+}
+
+.tl-menu {
+  position: absolute;
+  z-index: 10;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+}
+
+.tl-menu-item {
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.tl-menu-item:hover:not(:disabled) { background: var(--hairline); }
+.tl-menu-item:disabled { opacity: 0.45; cursor: not-allowed; }
+.tl-menu-item.danger { color: #dc2626; }
+
+.tl-panel {
+  width: 260px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tl-panel-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.tl-panel-sub {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+}
+
+.tl-panel-outputs {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.85rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-node { transition: none; }
+}
+
+
 .storyboard-waiting-head {
   display: flex;
   align-items: baseline;

@@ -457,6 +457,7 @@ export function createApp({
         if (body.type !== 'interactive') delete scene.choix;
       }
       if (body.choix !== undefined) scene.choix = body.choix;
+      if (body.position !== undefined) scene.position = body.position;
       // '' rétablit le comportement par défaut (scène suivante dans la liste).
       if (body.suivant === '') delete scene.suivant;
       else if (body.suivant !== undefined) scene.suivant = body.suivant;

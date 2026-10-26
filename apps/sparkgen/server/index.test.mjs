@@ -355,9 +355,27 @@ test('une scène devient interactive avec deux choix ; repasser en scène retire
 
   const back = await send(app, 'PATCH', path, { type: 'scene' });
   assert.equal(back.status, 200);
-  const { scene } = await back.json();
+  const scene = (await back.json()).scene;
   assert.equal(scene.type, undefined);
   assert.equal(scene.choix, undefined);
+});
+
+test('une scène interactive accepte de 2 à 4 choix', async () => {
+  const app = makeApp({}, 24);
+  const id = await doneJob(app);
+  const path = `/jobs/${id}/scenes/s1`;
+  const choix = (n) => Array.from({ length: n }, (_, i) => ({ libelle: `C${i}`, cible: 's2' }));
+  assert.equal((await send(app, 'PATCH', path, { type: 'interactive', choix: choix(4) })).status, 200);
+  assert.equal((await send(app, 'PATCH', path, { type: 'interactive', choix: choix(5) })).status, 400);
+});
+
+test('la position d’une scène est enregistrée et validée', async () => {
+  const app = makeApp({}, 24);
+  const id = await doneJob(app);
+  const path = `/jobs/${id}/scenes/s1`;
+  assert.equal((await send(app, 'PATCH', path, { position: { x: 120, y: 40 } })).status, 200);
+  assert.deepEqual((await jobOf(app, id)).storyboard.scenes[0].position, { x: 120, y: 40 });
+  assert.equal((await send(app, 'PATCH', path, { position: { x: 'a', y: 1 } })).status, 400);
 });
 
 test('suivant pointe vers une scène existante ; la chaîne vide rétablit la scène suivante par défaut', async () => {

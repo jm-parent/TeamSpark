@@ -1,0 +1,100 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  addOutputChanges,
+  buildTimelineNodes,
+  defaultPosition,
+  linkSceneChanges,
+  linkSortie,
+  removeOutputChanges,
+  switchTypeChanges,
+} from './timelineGraph.ts';
+import type { Scene } from './api.ts';
+
+const scene = (id: string, extra: Partial<Scene> = {}): Scene => ({
+  id, titre: id, duree: 5, description: '', animation: 'fade', ...extra,
+});
+
+const interactive = (id: string, cibles: string[]): Scene =>
+  scene(id, { type: 'interactive', choix: cibles.map((cible, i) => ({ libelle: `C${i}`, cible })) });
+
+test('les scènes sans position sont rangées en grille de 4 colonnes', () => {
+  assert.deepEqual(defaultPosition(0), { x: 40, y: 40 });
+  assert.deepEqual(defaultPosition(3), { x: 820, y: 40 });
+  assert.deepEqual(defaultPosition(4), { x: 40, y: 240 });
+});
+
+test('une position enregistrée remplace la position par défaut', () => {
+  const [node] = buildTimelineNodes({ scenes: [scene('a', { position: { x: 5, y: 9 } })] });
+  assert.deepEqual(node.position, { x: 5, y: 9 });
+});
+
+test('une scène classique a une sortie, vers la scène suivante par défaut', () => {
+  const nodes = buildTimelineNodes({ scenes: [scene('a'), scene('b')] });
+  assert.equal(nodes[0].kind, 'scene');
+  assert.equal(nodes[0].kind === 'scene' && nodes[0].interactive, false);
+  assert.deepEqual(nodes[0].outputs, [{ key: 'suivant', label: 'Suivant', target: 'b' }]);
+  assert.deepEqual(nodes[1].outputs, [{ key: 'suivant', label: 'Suivant', target: null }]);
+});
+
+test('suivant null termine l’histoire, une cible explicite est suivie', () => {
+  const nodes = buildTimelineNodes({
+    scenes: [scene('a', { suivant: null }), scene('b', { suivant: 'c' }), scene('c')],
+  });
+  assert.equal(nodes[0].outputs[0].target, null);
+  assert.equal(nodes[1].outputs[0].target, 'c');
+});
+
+test('une scène interactive a une sortie par choix, et les fins sont des nœuds', () => {
+  const nodes = buildTimelineNodes({
+    scenes: [interactive('a', ['b', 'c', 'c'])],
+    sorties: [{ id: 'f1', titre: 'Fin', suivant: 'a' }],
+  });
+  assert.equal(nodes[0].kind === 'scene' && nodes[0].interactive, true);
+  assert.deepEqual(nodes[0].outputs.map((o) => o.target), ['b', 'c', 'c']);
+  assert.equal(nodes[1].kind, 'sortie');
+  assert.deepEqual(nodes[1].outputs.map((o) => o.target), ['a']);
+});
+
+test('ajouter une sortie est borné à 4 choix', () => {
+  const three = interactive('a', ['b', 'b', 'b']);
+  const four = addOutputChanges(three, 'b');
+  assert.equal(four?.choix?.length, 4);
+  assert.equal(addOutputChanges(interactive('a', ['b', 'b', 'b', 'b']), 'b'), null);
+});
+
+test('retirer une sortie est borné à 2 choix', () => {
+  assert.equal(removeOutputChanges(interactive('a', ['b', 'c']), 0), null);
+  assert.deepEqual(removeOutputChanges(interactive('a', ['b', 'c', 'd']), 1)?.choix?.map((c) => c.cible), ['b', 'd']);
+});
+
+test('une scène classique ne gagne pas de sortie', () => {
+  assert.equal(addOutputChanges(scene('a'), 'b'), null);
+  assert.equal(removeOutputChanges(scene('a'), 0), null);
+});
+
+test('passer en interactive crée deux choix ; repasser en scène retire le type', () => {
+  assert.deepEqual(switchTypeChanges(scene('a'), true, 'b'), {
+    type: 'interactive',
+    choix: [{ libelle: 'Choix 1', cible: 'b' }, { libelle: 'Choix 2', cible: 'b' }],
+  });
+  assert.deepEqual(switchTypeChanges(interactive('a', ['b', 'b']), false, 'b'), { type: 'scene' });
+  assert.equal(switchTypeChanges(scene('a'), false, 'b'), null);
+});
+
+test('relier une sortie de scène interactive change seulement la cible voulue', () => {
+  const changes = linkSceneChanges(interactive('a', ['b', 'c']), 'choix-1', 'd');
+  assert.deepEqual(changes?.choix?.map((c) => c.cible), ['b', 'd']);
+  assert.equal(linkSceneChanges(interactive('a', ['b', 'c']), 'choix-5', 'd'), null);
+});
+
+test('relier la sortie d’une scène classique la règle en explicite', () => {
+  assert.deepEqual(linkSceneChanges(scene('a'), 'suivant', 'c'), { suivant: 'c' });
+  assert.deepEqual(linkSceneChanges(scene('a'), 'suivant', null), { suivant: null });
+});
+
+test('relier une fin change seulement cette fin', () => {
+  const sorties = [{ id: 'f1', titre: 'A' }, { id: 'f2', titre: 'B', suivant: 'a' }];
+  assert.deepEqual(linkSortie(sorties, 'f1', 'b'), [{ id: 'f1', titre: 'A', suivant: 'b' }, sorties[1]]);
+  assert.equal(linkSortie(sorties, 'zz', 'b'), null);
+});

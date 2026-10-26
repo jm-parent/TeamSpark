@@ -7,6 +7,7 @@ import { ScenePreview } from '../components/ScenePreview.tsx';
 import { Mascot } from '../mascot/Mascot.tsx';
 import type { MascotSignal } from '../mascot/mood.ts';
 import { StoryboardWaiting } from './StoryboardWaiting.tsx';
+import { StoryboardTimelineScreen } from './StoryboardTimelineScreen.tsx';
 import { useJob } from '../useJob.ts';
 
 
@@ -458,6 +459,8 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
   const selectedId = selected?.id ?? null;
   // Modifications non enregistrées de la scène ouverte (remontées par SceneDetails).
   const [sceneDirty, setSceneDirty] = useState(false);
+  // Éditeur de timeline (canevas) : remplace la vue storyboard tant qu'il est ouvert.
+  const [timeline, setTimeline] = useState(false);
 
   // Toute sélection d'une autre scène passe ici : les modifications non enregistrées sont perdues, on demande d'abord.
   const switchScene = useCallback(
@@ -568,6 +571,22 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
     );
   }
 
+  if (timeline) {
+    return (
+      <StoryboardTimelineScreen
+        jobId={jobId}
+        storyboard={storyboard}
+        editable={editable}
+        onBack={() => setTimeline(false)}
+        onEditScene={(id) => {
+          setChoice(id);
+          setTimeline(false);
+        }}
+        onChanged={() => setRefreshKey((k) => k + 1)}
+      />
+    );
+  }
+
   const ready = storyboard.scenes.filter((s) => s.html).length;
   const progress = (
     <div className="generation-status">
@@ -583,6 +602,9 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
   const allReady = ready === storyboard.scenes.length;
   const videoAction = finished && job?.status === 'done' && (
     <div className="actions">
+      <button type="button" className="secondary" onClick={() => setTimeline(true)}>
+        <i className="fa-solid fa-diagram-project" aria-hidden="true" /> Éditer la timeline
+      </button>
       <button type="button" onClick={onVideo} disabled={!frozen && !allReady}>
         {frozen ? 'Voir la vidéo' : 'Générer la vidéo'}
       </button>
