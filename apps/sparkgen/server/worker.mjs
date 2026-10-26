@@ -179,9 +179,12 @@ async function runBrag({ jobDir, ask, emit }) {
   const startedAt = new Date(started).toISOString();
   emit({ type: 'log', text: 'Brag : montage de la vidéo à partir des scènes' });
   try {
-    await ask(bragPrompt({ jobDir, scenes: storyboard.scenes }), 'brag');
+    const reply = await ask(bragPrompt({ jobDir, scenes: storyboard.scenes }), 'brag');
     const produced = join(jobDir, BRAG_OUTPUT, 'brag.mp4');
-    if (!existsSync(produced) || statSync(produced).size === 0) throw new Error('Brag n’a pas produit de vidéo.');
+    if (!existsSync(produced) || statSync(produced).size === 0) {
+      const why = String(reply ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+      throw new Error(`Brag n’a pas produit de vidéo.${why ? ` Réponse de l’agent : ${why}` : ''}`);
+    }
     copyFileSync(produced, join(jobDir, BRAG_MP4));
     writeBrag(jobDir, { status: 'done', startedAt, endedAt: new Date().toISOString(), durationMs: Date.now() - started });
     emit({ type: 'done' });
@@ -216,7 +219,7 @@ function defaultEmit(ev) {
 // `agent: true` (Brag) ouvre les outils du SDK, mais chaque permission passe par decideBragPermission.
 // `onUsage` reçoit un événement par appel facturé, étiqueté par l'étape passée à `ask(prompt, étape)`.
 // `onTiming` reçoit la durée d'un appel réussi (un appel en échec n'a pas de durée retenue).
-export function createSdkAsk({ token, jobDir, agent = false, timeoutMs = Number(process.env.SPARKGEN_TIMEOUT_MS) || 5 * 60_000, onUsage = () => {}, onTiming = () => {}, onActivity = () => {} }) {
+export function createSdkAsk({ token, jobDir, agent = false, timeoutMs = Number(process.env.SPARKGEN_TIMEOUT_MS) || 5 * 60_000, onUsage = () => {}, onTiming = () => {}, onActivity = () => {}, onDenied = () => {} }) {
   let client;
   let session;
   let step = 'ask';
@@ -235,7 +238,11 @@ export function createSdkAsk({ token, jobDir, agent = false, timeoutMs = Number(
       ...(agent
         ? {
             skillDirectories: skillsDirs,
-            onPermissionRequest: (request) => decideBragPermission(request, { jobDir, skillsDirs }),
+            onPermissionRequest: (request) => {
+              const decision = decideBragPermission(request, { jobDir, skillsDirs });
+              if (decision.kind === 'reject') onDenied(request);
+              return decision;
+            },
           }
         : {
             availableTools: [],
@@ -283,6 +290,10 @@ async function main() {
     onActivity: (data) => {
       const a = describeBragActivity(data);
       defaultEmit(a.type === 'phase' ? { type: 'phase', id: a.id } : { type: 'log', text: a.text });
+    },
+    onDenied: (request) => {
+      const target = request.commands?.map((c) => c.identifier).join(' ') || request.fileName || request.path || request.url || '';
+      defaultEmit({ type: 'log', text: `Permission refusée (${request.kind}) : ${target}`.slice(0, 160) });
     },
   });
 
