@@ -51,6 +51,15 @@ export function describeHyperframesActivity(data) {
   return { type: 'log', text: text.length > 160 ? `${text.slice(0, 159)}…` : text };
 }
 
+// Échec d'un outil de l'agent : une ligne de journal pour que la cause apparaisse à l'écran. Rien si l'outil a réussi.
+export function describeToolFailure(data) {
+  if (data?.success !== false) return null;
+  const code = data.error?.code ? ` (${data.error.code})` : '';
+  const message = String(data.error?.message ?? '').replace(/\s+/g, ' ').trim();
+  const text = `Échec d’un outil${code}${message ? ` : ${message}` : ''}`;
+  return text.length > 160 ? `${text.slice(0, 159)}…` : text;
+}
+
 // Consigne envoyée à la session. Les durées et l'ordre des scènes sont imposés.
 export function hyperframesPrompt({ jobDir, scenes, skillPath }) {
   const outputDir = join(jobDir, HF_OUTPUT);

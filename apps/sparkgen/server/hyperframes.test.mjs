@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { decideHyperframesPermission, describeHyperframesActivity, hyperframesPrompt } from './hyperframes.mjs';
+import { decideHyperframesPermission, describeHyperframesActivity, describeToolFailure, hyperframesPrompt } from './hyperframes.mjs';
 
 const jobDir = join('data', 'job-1');
 const skillPath = join('skills', 'hyperframes');
@@ -48,6 +48,14 @@ test('HyperFrames : les commandes init, check et render sont des étapes, le res
   assert.deepEqual(describeHyperframesActivity({ toolName: 'view', arguments: { path: join(jobDir, 'storyboard.json') } }), { type: 'log', text: `Outil view : ${join(jobDir, 'storyboard.json')}` });
   assert.deepEqual(describeHyperframesActivity({ toolName: 'bash', arguments: { command: 'ls' } }), { type: 'log', text: 'Outil bash : ls' });
   assert.equal(describeHyperframesActivity({ toolName: 'bash', arguments: { command: 'x'.repeat(400) } }).text.length, 160);
+});
+
+test('HyperFrames : un outil en échec laisse une ligne de journal, un succès rien', () => {
+  assert.equal(describeToolFailure({ success: true }), null);
+  assert.equal(describeToolFailure({ toolCallId: 'a' }), null);
+  assert.equal(describeToolFailure({ success: false, error: { code: 'denied', message: 'shell\n  refusé' } }), 'Échec d’un outil (denied) : shell refusé');
+  assert.equal(describeToolFailure({ success: false }), 'Échec d’un outil');
+  assert.equal(describeToolFailure({ success: false, error: { message: 'x'.repeat(400) } }).length, 160);
 });
 
 test('HyperFrames : le prompt impose les durées, l\'ordre et le dossier de sortie', () => {

@@ -13,7 +13,7 @@ import { buildPlanPrompt, buildRepairPrompt, buildSceneHtmlPrompt } from './prom
 import { sanitizeHtml } from './sanitize.mjs';
 import { validateStoryboard } from './storyboard.mjs';
 import { readVideo, renderVideo, writeHyperframes, writeVideo } from './video.mjs';
-import { HF_MP4, HF_OUTPUT, decideHyperframesPermission, describeHyperframesActivity, hyperframesPrompt } from './hyperframes.mjs';
+import { HF_MP4, HF_OUTPUT, decideHyperframesPermission, describeHyperframesActivity, describeToolFailure, hyperframesPrompt } from './hyperframes.mjs';
 
 
 const FILE = 'storyboard.json';
@@ -221,7 +221,7 @@ function defaultEmit(ev) {
 // `agent: true` (HyperFrames) ouvre les outils du SDK, mais chaque permission passe par decideHyperframesPermission.
 // `onUsage` reçoit un événement par appel facturé, étiqueté par l'étape passée à `ask(prompt, étape)`.
 // `onTiming` reçoit la durée d'un appel réussi (un appel en échec n'a pas de durée retenue).
-export function createSdkAsk({ token, jobDir, agent = false, timeoutMs = Number(process.env.SPARKGEN_TIMEOUT_MS) || 5 * 60_000, onUsage = () => {}, onTiming = () => {}, onActivity = () => {}, onDenied = () => {} }) {
+export function createSdkAsk({ token, jobDir, agent = false, timeoutMs = Number(process.env.SPARKGEN_TIMEOUT_MS) || 5 * 60_000, onUsage = () => {}, onTiming = () => {}, onActivity = () => {}, onDenied = () => {}, onToolFailure = () => {} }) {
   let client;
   let session;
   let step = 'ask';
@@ -252,6 +252,7 @@ export function createSdkAsk({ token, jobDir, agent = false, timeoutMs = Number(
           }),
     });
     session.on('tool.execution_start', (e) => onActivity(e.data ?? {}));
+    session.on('tool.execution_complete', (e) => onToolFailure(e.data ?? {}));
     session.on('assistant.usage', (e) => {
       const d = e.data ?? {};
       onUsage({
@@ -292,6 +293,10 @@ async function main() {
     onActivity: (data) => {
       const a = describeHyperframesActivity(data);
       defaultEmit(a.type === 'phase' ? { type: 'phase', id: a.id } : { type: 'log', text: a.text });
+    },
+    onToolFailure: (data) => {
+      const text = describeToolFailure(data);
+      if (text) defaultEmit({ type: 'log', text });
     },
     onDenied: (request) => {
       const target = request.commands?.map((c) => c.identifier).join(' ') || request.fileName || request.path || request.url || '';
