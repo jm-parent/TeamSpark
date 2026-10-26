@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { BRAG_SKILLS_DIR, bragPrompt, decideBragPermission } from './brag.mjs';
+import { BRAG_SKILLS_DIR, bragPrompt, decideBragPermission, describeBragActivity } from './brag.mjs';
 
 const jobDir = join('data', 'job-1');
 const opts = { jobDir, skillsDirs: [BRAG_SKILLS_DIR] };
@@ -34,6 +34,13 @@ test('Brag : lecture dans le job et les skills, rien d\'autre', () => {
 test('Brag : url, mcp et autres demandes refusées', () => {
   assert.equal(decideBragPermission({ kind: 'url' }, opts).kind, 'reject');
   assert.equal(decideBragPermission({ kind: 'mcp' }, opts).kind, 'reject');
+});
+
+test('Brag : lire une référence step-N est une étape, un autre outil une ligne de journal', () => {
+  assert.deepEqual(describeBragActivity({ toolName: 'view', arguments: { path: join(BRAG_SKILLS_DIR, 'brag', 'references', 'step-3-compose.md') } }), { type: 'phase', id: 3 });
+  assert.deepEqual(describeBragActivity({ toolName: 'view', arguments: { path: join(jobDir, 'storyboard.json') } }), { type: 'log', text: `Outil view : ${join(jobDir, 'storyboard.json')}` });
+  assert.deepEqual(describeBragActivity({ toolName: 'bash', arguments: { command: 'npx hyperframes check' } }), { type: 'log', text: 'Outil bash : npx hyperframes check' });
+  assert.equal(describeBragActivity({ toolName: 'bash', arguments: { command: 'x'.repeat(400) } }).text.length, 160);
 });
 
 test('Brag : le prompt impose les durées, l\'ordre et le dossier de sortie', () => {

@@ -13,7 +13,7 @@ import { buildPlanPrompt, buildRepairPrompt, buildSceneHtmlPrompt } from './prom
 import { sanitizeHtml } from './sanitize.mjs';
 import { validateStoryboard } from './storyboard.mjs';
 import { readVideo, renderVideo, writeBrag, writeVideo } from './video.mjs';
-import { BRAG_MP4, BRAG_OUTPUT, BRAG_SKILLS_DIR, bragPrompt, decideBragPermission } from './brag.mjs';
+import { BRAG_MP4, BRAG_OUTPUT, BRAG_SKILLS_DIR, bragPrompt, decideBragPermission, describeBragActivity } from './brag.mjs';
 
 
 const FILE = 'storyboard.json';
@@ -216,7 +216,7 @@ function defaultEmit(ev) {
 // `agent: true` (Brag) ouvre les outils du SDK, mais chaque permission passe par decideBragPermission.
 // `onUsage` reçoit un événement par appel facturé, étiqueté par l'étape passée à `ask(prompt, étape)`.
 // `onTiming` reçoit la durée d'un appel réussi (un appel en échec n'a pas de durée retenue).
-export function createSdkAsk({ token, jobDir, agent = false, timeoutMs = Number(process.env.SPARKGEN_TIMEOUT_MS) || 5 * 60_000, onUsage = () => {}, onTiming = () => {} }) {
+export function createSdkAsk({ token, jobDir, agent = false, timeoutMs = Number(process.env.SPARKGEN_TIMEOUT_MS) || 5 * 60_000, onUsage = () => {}, onTiming = () => {}, onActivity = () => {} }) {
   let client;
   let session;
   let step = 'ask';
@@ -242,6 +242,7 @@ export function createSdkAsk({ token, jobDir, agent = false, timeoutMs = Number(
             onPermissionRequest: () => ({ kind: 'reject', feedback: 'Aucun outil n’est nécessaire : réponds uniquement par du texte.' }),
           }),
     });
+    session.on('tool.execution_start', (e) => onActivity(e.data ?? {}));
     session.on('assistant.usage', (e) => {
       const d = e.data ?? {};
       onUsage({
@@ -279,6 +280,10 @@ async function main() {
     agent: mode === 'brag',
     onUsage: (usage) => defaultEmit({ type: 'usage', ...usage }),
     onTiming: (timing) => defaultEmit({ type: 'timing', ...timing }),
+    onActivity: (data) => {
+      const a = describeBragActivity(data);
+      defaultEmit(a.type === 'phase' ? { type: 'phase', id: a.id } : { type: 'log', text: a.text });
+    },
   });
 
   // Le runner nous termine au timeout : on arrête proprement le CLI Copilot avant de partir.

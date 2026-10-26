@@ -8,6 +8,8 @@ import {
   startBrag,
   startVideo,
   videoFileUrl,
+  type BragEvent,
+  type BragState,
   type BragStatus,
   type Job,
   type VideoStatus,
@@ -18,6 +20,45 @@ const POLL_MS = 1500;
 const aiu = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 const count = (n: number) => Math.round(n).toLocaleString('fr-FR');
 const seconds = (s: number) => `${s} s`;
+
+// Étapes du skill Brag, dans l'ordre (libellés côté serveur : brag.mjs, BRAG_PHASE_LABELS).
+const BRAG_PHASES = ['Inspection', 'Plan', 'Composition', 'Livraison'];
+
+// Progression et journal de Brag, repliés comme dans Studio. Ouvert seulement en cas d'erreur.
+function BragDetails({ brag, events }: { brag: BragState | null; events: BragEvent[] }) {
+  const phase = events.reduce((n, e) => (e.type === 'phase' ? Math.max(n, e.id) : n), 0);
+  const lines = events.flatMap((e) => (e.type === 'phase' ? [] : [e.type === 'error' ? `Erreur : ${e.message ?? ''}` : (e.text ?? '')]));
+  const label =
+    brag?.status === 'error'
+      ? 'Erreur'
+      : brag?.status === 'done'
+        ? 'Terminé'
+        : phase > 0
+          ? `Étape ${phase}/${BRAG_PHASES.length} : ${BRAG_PHASES[phase - 1]}`
+          : 'Démarrage…';
+  return (
+    <details className="brag-details" open={brag?.status === 'error'}>
+      <summary>
+        <span>Détails Brag</span> <span className="muted small">{label}</span>
+      </summary>
+      <ol className="brag-steps">
+        {BRAG_PHASES.map((name, i) => {
+          const id = i + 1;
+          const state = brag?.status === 'done' || id < phase ? 'done' : id === phase ? 'current' : 'todo';
+          return (
+            <li key={name} className={state}>
+              {state === 'done' ? '✓ ' : ''}
+              {name}
+            </li>
+          );
+        })}
+      </ol>
+      <pre className="brag-log" aria-label="Journal de Brag">
+        {lines.length > 0 ? lines.join('\n') : 'Aucune ligne pour l’instant.'}
+      </pre>
+    </details>
+  );
+}
 
 function formatDuration(ms: number): string {
   const total = Math.round(ms / 1000);
@@ -124,6 +165,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
         <p className="muted small" role="status">
           Brag compose la vidéo à partir des scènes. Cela peut prendre plusieurs minutes. Vous pouvez quitter cet écran : il continue.
         </p>
+        <BragDetails brag={brag} events={bragStatus.events} />
       </section>
     );
   }
@@ -217,6 +259,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
           Brag : {brag.error ?? 'la génération a échoué.'}
         </p>
       )}
+      {brag && <BragDetails brag={brag} events={bragStatus.events} />}
       <div className="actions">
         <button type="button" onClick={launch} disabled={busy || bragBusy}>
           {video?.status === 'error' ? 'Relancer la génération de la vidéo' : 'Lancer la génération de la vidéo'}

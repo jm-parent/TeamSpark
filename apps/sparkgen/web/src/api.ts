@@ -244,7 +244,8 @@ export type BragState = {
   durationMs?: number;
   error?: string;
 };
-export type BragStatus = { brag: BragState | null; usage: VideoUsage };
+export type BragEvent = { type: 'log' | 'warning'; text?: string } | { type: 'error'; message?: string } | { type: 'phase'; id: number };
+export type BragStatus = { brag: BragState | null; events: BragEvent[]; usage: VideoUsage };
 export const startBrag = (jobId: string) =>
   request<{ status: 'rendering' }>(`/jobs/${encodeURIComponent(jobId)}/brag`, { method: 'POST' }, 'Lancement de Brag impossible.');
 export const getBrag = (jobId: string) =>

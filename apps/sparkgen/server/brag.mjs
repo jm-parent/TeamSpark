@@ -37,6 +37,20 @@ export function decideBragPermission(request, { jobDir, skillsDirs = [BRAG_SKILL
   }
 }
 
+// Étapes du SKILL (references/step-N-*.md) et libellés affichés à l'écran.
+export const BRAG_PHASE_LABELS = ['Inspection', 'Plan', 'Composition', 'Livraison'];
+
+// Traduit un appel d'outil de l'agent : une étape quand il lit une référence step-N, sinon une ligne de journal.
+export function describeBragActivity(data) {
+  const args = data?.arguments ?? {};
+  const path = String(args.path ?? '');
+  const phase = /references[\\/]step-([1-4])-/.exec(path);
+  if (phase) return { type: 'phase', id: Number(phase[1]) };
+  const detail = String(args.path ?? args.fileName ?? args.command ?? '');
+  const text = `Outil ${data?.toolName ?? '?'}${detail ? ` : ${detail}` : ''}`;
+  return { type: 'log', text: text.length > 160 ? `${text.slice(0, 159)}…` : text };
+}
+
 // Consigne envoyée à la session. Les durées et l'ordre des scènes sont imposés (pas de cadrage 15–25 s).
 export function bragPrompt({ jobDir, scenes }) {
   const outputDir = join(jobDir, BRAG_OUTPUT);

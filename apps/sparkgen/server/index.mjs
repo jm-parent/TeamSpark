@@ -31,6 +31,8 @@ const RENDER_TIMEOUT_MS = 60 * 60_000;
 const BRAG_TIMEOUT_MS = 30 * 60_000;
 const FROZEN_ERROR = 'Storyboard figé : la vidéo a été lancée.';
 const EVENT_LIMIT = 20;
+// Brag produit un journal d'appels d'outils : on garde davantage de lignes que pour la génération.
+const BRAG_EVENT_LIMIT = 200;
 // Messages d'erreur des modules existants qui signalent un conflit d'état (409).
 const CONFLICT = /déjà en cours/;
 const JOB_ERRORS = { 'Identifiant de job invalide.': 400, 'Job introuvable.': 404, 'Scène introuvable.': 404 };
@@ -44,6 +46,7 @@ function sanitizeEvent(event) {
   if (event?.type === 'error') return { type: 'error', message: clip(event.message) };
   if (event?.type === 'log' || event?.type === 'warning') return { type: event.type, text: clip(event.text) };
   if (event?.type === 'step') return { type: 'step', id: clip(event.id) };
+  if (event?.type === 'phase') return { type: 'phase', id: Number(event.id) || 0 };
   if (event?.type === 'done') return { type: 'done' };
   return null;
 }
@@ -142,11 +145,11 @@ export function createApp({
     workers.delete(jobId);
   };
 
-  const record = (jobId, event) => {
+  const record = (jobId, event, limit = EVENT_LIMIT) => {
     const entry = sanitizeEvent(event);
     if (!entry) return;
     const state = states.get(jobId) ?? { events: [], error: null };
-    state.events = [...state.events, entry].slice(-EVENT_LIMIT);
+    state.events = [...state.events, entry].slice(-limit);
     if (entry.type === 'error') state.error = entry.message ?? null;
     states.set(jobId, state);
   };
@@ -275,6 +278,8 @@ export function createApp({
   // Le coût Brag est archivé à part (kind 'brag') et n'entre pas dans le coût de génération.
   function launchBrag({ job, account, login, token }) {
     const startedAt = Date.now();
+    // Journal propre à cette exécution : les lignes de la génération précédente ne se mêlent pas.
+    states.set(job.id, { events: [], error: null });
     const worker = startWorker({
       mode: 'brag',
       jobId: job.id,
@@ -286,7 +291,7 @@ export function createApp({
         if (e?.type === 'usage') {
           addUsage(job.id, e);
           appendUsage(job.dir, e);
-        } else record(job.id, e);
+        } else record(job.id, e, BRAG_EVENT_LIMIT);
       },
       onEnd: (ok) => {
         workers.delete(job.id);
@@ -592,12 +597,13 @@ export function createApp({
     }
   });
 
-  // État de Brag et coût des appels Brag.
+  // État de Brag, journal et coût des appels Brag.
   api.get('/jobs/:id/brag', (c) => {
     try {
       const job = ownJob(c);
       return c.json({
         brag: readBrag(job.dir),
+        events: states.get(job.id)?.events ?? [],
         usage: summarizeUsage(readUsageEvents(job.dir).filter((e) => e.step === 'brag')),
       });
     } catch (err) {

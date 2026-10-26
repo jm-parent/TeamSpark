@@ -161,6 +161,38 @@ a.button {
   font-size: 0.85rem;
 }
 
+.brag-details {
+  margin-top: 1rem;
+}
+
+.brag-details summary {
+  cursor: pointer;
+}
+
+.brag-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+
+.brag-steps li.current {
+  font-weight: 600;
+}
+
+.brag-steps li.todo {
+  color: var(--muted);
+}
+
+.brag-log {
+  max-height: 16rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 0.8rem;
+  background: var(--panel-soft, #f4f4f4);
+  padding: 0.5rem;
+  border-radius: 4px;
+}
+
 .history-list {
   list-style: none;
   margin: 0;
