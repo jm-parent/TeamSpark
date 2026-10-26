@@ -1351,6 +1351,52 @@ button.secondary.danger {
   }
 }
 
+/* Zoom puis fondu entre la timeline et l'édition de scène. `backwards` ne laisse aucun transform après l'animation. */
+@keyframes view-zoom-to-timeline {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes view-zoom-to-editor {
+  0% {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.view-to-timeline {
+  animation: view-zoom-to-timeline 480ms ease-out backwards;
+}
+
+.view-to-editor {
+  animation: view-zoom-to-editor 480ms ease-out backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-to-timeline,
+  .view-to-editor {
+    animation: none;
+  }
+}
+
 .duration-badge {
   position: absolute;
   right: 10px;

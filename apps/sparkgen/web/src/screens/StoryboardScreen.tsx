@@ -449,6 +449,11 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
   const [sceneDirty, setSceneDirty] = useState(false);
   // Éditeur de timeline (canevas) : vue par défaut dès que le storyboard existe, même pendant la génération.
   const [timeline, setTimeline] = useState(true);
+  const [viewMotion, setViewMotion] = useState<'none' | 'to-timeline' | 'to-editor'>('none');
+  const showTimeline = (value: boolean) => {
+    setViewMotion(value ? 'to-timeline' : 'to-editor');
+    setTimeline(value);
+  };
 
   // Toute sélection d'une autre scène passe ici : les modifications non enregistrées sont perdues, on demande d'abord.
   const switchScene = useCallback(
@@ -593,7 +598,7 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
   );
   const videoAction = videoButton && (
     <div className="actions">
-      <button type="button" className="secondary" onClick={() => setTimeline(true)}>
+      <button type="button" className="secondary" onClick={() => showTimeline(true)}>
         <i className="fa-solid fa-diagram-project" aria-hidden="true" /> Voir la timeline
       </button>
       {videoButton}
@@ -602,27 +607,29 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
 
   if (timeline) {
     return (
-      <StoryboardTimelineScreen
-        jobId={jobId}
-        storyboard={storyboard}
-        editable={editable}
-        linkable={!frozen}
-        generating={!finished}
-        statusSlot={!finished ? progress : undefined}
-        videoSlot={videoButton || undefined}
-        onBack={() => setTimeline(false)}
-        onEditScene={(id) => {
-          setChoice(id);
-          setTimeline(false);
-        }}
-        onGenerate={(id) => void generateMockup(id)}
-        onChanged={() => setRefreshKey((k) => k + 1)}
-      />
+      <div key="timeline" className={`view-${viewMotion}`}>
+        <StoryboardTimelineScreen
+          jobId={jobId}
+          storyboard={storyboard}
+          editable={editable}
+          linkable={!frozen}
+          generating={!finished}
+          statusSlot={!finished ? progress : undefined}
+          videoSlot={videoButton || undefined}
+          onBack={() => showTimeline(false)}
+          onEditScene={(id) => {
+            setChoice(id);
+            showTimeline(false);
+          }}
+          onGenerate={(id) => void generateMockup(id)}
+          onChanged={() => setRefreshKey((k) => k + 1)}
+        />
+      </div>
     );
   }
 
   return (
-    <>
+    <div key="editor" className={`view-${viewMotion}`}>
       <Mascot signal={mascotSignal} />
       {!selected && hasStatus && progress}
       {job?.status === 'error' && <p className="alert" role="alert">{job.error ?? 'La génération a échoué.'}</p>}
@@ -650,7 +657,7 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
           onTimeline={() => {
             if (!confirmSceneSwitch(sceneDirty, () => window.confirm('Des modifications ne sont pas enregistrées. Quitter cette scène ?'))) return;
             setSceneDirty(false);
-            setTimeline(true);
+            showTimeline(true);
           }}
         />
       )}
@@ -663,6 +670,6 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
           onChanged={() => setRefreshKey((k) => k + 1)}
         />
       )}
-    </>
+    </div>
   );
 }
