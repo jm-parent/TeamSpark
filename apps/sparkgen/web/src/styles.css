@@ -161,6 +161,36 @@ a.button {
   font-size: 0.85rem;
 }
 
+/* Mascotte en bas de l'écran : elle ne bloque jamais les clics. */
+.mascot-walker {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 50;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.mascot-walker.mascot-still {
+  left: auto;
+  right: 12px;
+  will-change: auto;
+}
+
+.mascot-bubble {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: max-content;
+  max-width: min(220px, calc(100vw - 24px));
+  margin: 0;
+  background: var(--panel, #fff);
+  border: 1px solid var(--border, #ddd);
+  border-radius: 12px;
+  padding: 6px 12px;
+  font-size: 0.9rem;
+}
+
 .hf-details {
   margin-top: 1rem;
 }

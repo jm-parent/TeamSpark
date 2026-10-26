@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Mascot } from '../mascot/Mascot.tsx';
+import type { MascotSignal } from '../mascot/mood.ts';
 import {
   errorMessage,
   getHyperframes,
@@ -136,6 +138,14 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   const hfDone = hf?.status === 'done';
   const hfBusy = hf?.status === 'rendering';
   const videoDone = video?.status === 'done';
+  const videoSignal: MascotSignal =
+    hfBusy || video?.status === 'rendering'
+      ? 'working'
+      : videoDone || hfDone
+        ? 'done'
+        : video?.status === 'error' || hf?.status === 'error'
+          ? 'error'
+          : 'idle';
 
   // Résultat HyperFrames (seul, ou en complément de la vidéo directe si elle est prête).
   const hfSection = hfDone && (
@@ -161,6 +171,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   if (hfBusy && !rendering) {
     return (
       <section className="panel">
+        <Mascot signal={videoSignal} />
         <h2>Génération avec HyperFrames</h2>
         <p className="muted small" role="status">
           HyperFrames compose la vidéo à partir des scènes. Cela peut prendre plusieurs minutes. Vous pouvez quitter cet écran : il continue.
@@ -173,6 +184,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   if (hfDone && !videoDone && !rendering) {
     return (
       <section className="panel">
+        <Mascot signal={videoSignal} />
         <h2>Vidéo HyperFrames prête</h2>
         {hfSection}
         <div className="actions">
@@ -187,6 +199,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   if (video?.status === 'done') {
     return (
       <section className="panel">
+        <Mascot signal={videoSignal} />
         <h2>Vidéo prête</h2>
         <dl className="video-stats">
           <dt>Durée de la vidéo</dt>
@@ -221,6 +234,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
     const frame = Math.min(video.frame ?? 0, frames);
     return (
       <section className="panel">
+        <Mascot signal={videoSignal} />
         <h2>Génération de la vidéo</h2>
         <progress max={frames || 1} value={frame} aria-label="Avancement du rendu" />
         <p className="muted small" role="status">
@@ -233,6 +247,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
 
   return (
     <section className="panel">
+      <Mascot signal={videoSignal} />
       <h2>{video?.status === 'error' ? 'Échec du rendu' : 'Récapitulatif'}</h2>
       {video?.status === 'error' && (
         <p className="alert" role="alert">

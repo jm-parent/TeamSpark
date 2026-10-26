@@ -3,6 +3,8 @@ import { deleteScene, duplicateScene, insertScene, reorderScenes, type Scene, ty
 import { moveSceneId, neighbourSceneId } from '../sceneNavigation.ts';
 import { SceneDetails } from '../components/SceneDetails.tsx';
 import { ScenePreview } from '../components/ScenePreview.tsx';
+import { Mascot } from '../mascot/Mascot.tsx';
+import type { MascotSignal } from '../mascot/mood.ts';
 import { useJob } from '../useJob.ts';
 
 
@@ -342,6 +344,14 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
   const frozen = !!job?.frozen;
   const editable = finished && !frozen;
   const lastLog = [...(job?.events ?? [])].reverse().find((e) => e.type === 'log' || e.type === 'warning');
+  // Le storyboard terminé reste silencieux : la mascotte ne réagit qu'à la génération en cours, à une erreur ou à une annulation.
+  const mascotSignal: MascotSignal = !job
+    ? 'idle'
+    : job.status === 'queued' || job.status === 'running'
+      ? 'working'
+      : job.status === 'done'
+        ? 'idle'
+        : job.status;
 
   // Pas encore choisi : la première scène s'ouvre dès que le storyboard existe.
   const [choice, setChoice] = useState<string>();
@@ -421,6 +431,7 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
   if (finished && job.status !== 'done' && !storyboard) {
     return (
       <section className="panel">
+        <Mascot signal={mascotSignal} />
         <p className="alert" role="alert">
           {job.status === 'cancelled' ? 'Génération annulée.' : (job.error ?? 'La génération a échoué.')}
         </p>
@@ -431,6 +442,7 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
   if (!storyboard) {
     return (
       <section className="panel">
+        <Mascot signal={mascotSignal} />
         <p>Rédaction du storyboard…</p>
         {lastLog && 'text' in lastLog && <p className="muted small">{lastLog.text}</p>}
         {error && <p className="alert" role="alert">{error}</p>}
@@ -462,6 +474,7 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
   );
   return (
     <>
+      <Mascot signal={mascotSignal} />
       {!selected && hasStatus && progress}
       {job?.status === 'error' && <p className="alert" role="alert">{job.error ?? 'La génération a échoué.'}</p>}
       {job?.status === 'cancelled' && <p className="alert" role="alert">Génération annulée : les maquettes restantes ne seront pas créées.</p>}

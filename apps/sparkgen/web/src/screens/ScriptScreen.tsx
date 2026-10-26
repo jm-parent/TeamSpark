@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { createStoryboard, errorMessage, improveScript, SCRIPT_MAX, saveDraft } from '../api.ts';
+import { Mascot } from '../mascot/Mascot.tsx';
 import { TEMPLATES } from '../templates.ts';
 
 // Délai entre la dernière frappe et l'enregistrement du brouillon.
@@ -73,6 +74,7 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated }: Props) 
   return (
     <section className="panel script">
       <h2>Votre script</h2>
+      <Mascot signal={busy ? 'ai' : error ? 'error' : 'idle'} />
       <p className="muted">
         Décrivez la vidéo scène par scène : ce qui se passe, la durée de chaque scène, les animations et le thème visuel.
         Exemple : <em>Scène 1 (8 s) : Le constat — … Animation : le titre glisse depuis la gauche.</em>
