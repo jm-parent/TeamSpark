@@ -11,26 +11,33 @@ export const FPS = 25;
 const SCREENSHOT_TIMEOUT_MS = 30_000;
 export const VIEWPORT = { width: 1280, height: 720 };
 const STATE = 'video.json';
+const BRAG_STATE = 'brag.json';
 const MP4 = 'video.mp4';
 const USAGE = 'usage.jsonl';
 
 export const frameCount = (dureeSeconds) => Math.round(dureeSeconds * FPS);
 
-export const isFrozen = (jobDir) => existsSync(join(jobDir, STATE));
+// Le storyboard est figé dès qu'un rendu (moteur B ou Brag) est lancé.
+export const isFrozen = (jobDir) => existsSync(join(jobDir, STATE)) || existsSync(join(jobDir, BRAG_STATE));
 export const videoFile = (jobDir) => join(jobDir, MP4);
 
-export function readVideo(jobDir) {
-  const path = join(jobDir, STATE);
+const readState = (jobDir, name) => {
+  const path = join(jobDir, name);
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
-}
+};
 
 // Écriture atomique : l'API ne lit jamais un état à moitié écrit.
-export function writeVideo(jobDir, state) {
-  const path = join(jobDir, STATE);
+const writeState = (jobDir, name, state) => {
+  const path = join(jobDir, name);
   const tmp = `${path}.tmp`;
   writeFileSync(tmp, JSON.stringify(state));
   renameSync(tmp, path);
-}
+};
+
+export const readVideo = (jobDir) => readState(jobDir, STATE);
+export const writeVideo = (jobDir, state) => writeState(jobDir, STATE, state);
+export const readBrag = (jobDir) => readState(jobDir, BRAG_STATE);
+export const writeBrag = (jobDir, state) => writeState(jobDir, BRAG_STATE, state);
 
 // Un événement d'usage par appel facturé, pour le coût affiché à la fin.
 export const appendUsage = (jobDir, event) => appendFileSync(join(jobDir, USAGE), JSON.stringify(event) + '\n');

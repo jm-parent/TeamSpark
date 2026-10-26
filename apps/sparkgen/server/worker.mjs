@@ -4,7 +4,7 @@
 // SPARKGEN_MODE=render assemble les maquettes en vidéo (video.mjs), sans appel de modèle.
 // Protocole : 1re ligne de stdin = token GitHub ; stdout = événements JSON, un par ligne (log, step, warning, error, done).
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +12,9 @@ import { CopilotClient } from '@github/copilot-sdk';
 import { buildPlanPrompt, buildRepairPrompt, buildSceneHtmlPrompt } from './prompts.mjs';
 import { sanitizeHtml } from './sanitize.mjs';
 import { validateStoryboard } from './storyboard.mjs';
-import { readVideo, renderVideo, writeVideo } from './video.mjs';
+import { readVideo, renderVideo, writeBrag, writeVideo } from './video.mjs';
+import { BRAG_MP4, BRAG_OUTPUT, BRAG_SKILLS_DIR, bragPrompt, decideBragPermission } from './brag.mjs';
+
 
 const FILE = 'storyboard.json';
 const REQUEST = 'request.json';
@@ -167,6 +169,28 @@ async function runRender({ jobDir, emit }) {
   }
 }
 
+// Brag : une session avec outils (permissions filtrées, voir brag.mjs) monte la vidéo depuis les scènes,
+// puis son fichier est copié à la racine du job : la route de téléchargement n'a pas à connaître son dossier de travail.
+async function runBrag({ jobDir, ask, emit }) {
+  const storyboard = readJson(join(jobDir, FILE));
+  if (!Array.isArray(storyboard?.scenes) || storyboard.scenes.length === 0) throw new Error('Storyboard introuvable.');
+  if (storyboard.scenes.some((s) => !s.html)) throw new Error('Maquettes incomplètes : générez toutes les scènes avant Brag.');
+  const started = Date.now();
+  const startedAt = new Date(started).toISOString();
+  emit({ type: 'log', text: 'Brag : montage de la vidéo à partir des scènes' });
+  try {
+    await ask(bragPrompt({ jobDir, scenes: storyboard.scenes }), 'brag');
+    const produced = join(jobDir, BRAG_OUTPUT, 'brag.mp4');
+    if (!existsSync(produced) || statSync(produced).size === 0) throw new Error('Brag n’a pas produit de vidéo.');
+    copyFileSync(produced, join(jobDir, BRAG_MP4));
+    writeBrag(jobDir, { status: 'done', startedAt, endedAt: new Date().toISOString(), durationMs: Date.now() - started });
+    emit({ type: 'done' });
+  } catch (e) {
+    writeBrag(jobDir, { status: 'error', startedAt, error: e.message });
+    throw e;
+  }
+}
+
 // Lance le mode demandé. Émet { type: 'error' } puis relance l'erreur en cas d'échec (le process sortira en code non nul).
 export async function runWorker({ mode, jobDir, token = '', ask, emit = defaultEmit }) {
   const redact = (s) => (token ? String(s).replaceAll(token, '***') : String(s));
@@ -175,6 +199,7 @@ export async function runWorker({ mode, jobDir, token = '', ask, emit = defaultE
     if (mode === 'storyboard') await runStoryboard({ jobDir: dir, ask, emit });
     else if (mode === 'scene') await runScene({ jobDir: dir, ask, emit });
     else if (mode === 'render') await runRender({ jobDir: dir, emit });
+    else if (mode === 'brag') await runBrag({ jobDir: dir, ask, emit });
     else throw new Error(`Mode inconnu : ${mode}.`);
   } catch (e) {
     emit({ type: 'error', message: redact(e.message) });
@@ -187,13 +212,15 @@ function defaultEmit(ev) {
 }
 
 // Client Copilot SDK, démarré au premier appel seulement.
-// Aucun outil n'est autorisé : le modèle doit seulement répondre par du texte (JSON, HTML ou script).
+// Par défaut aucun outil n'est autorisé : le modèle répond seulement par du texte (JSON, HTML ou script).
+// `agent: true` (Brag) ouvre les outils du SDK, mais chaque permission passe par decideBragPermission.
 // `onUsage` reçoit un événement par appel facturé, étiqueté par l'étape passée à `ask(prompt, étape)`.
 // `onTiming` reçoit la durée d'un appel réussi (un appel en échec n'a pas de durée retenue).
-export function createSdkAsk({ token, jobDir, timeoutMs = Number(process.env.SPARKGEN_TIMEOUT_MS) || 5 * 60_000, onUsage = () => {}, onTiming = () => {} }) {
+export function createSdkAsk({ token, jobDir, agent = false, timeoutMs = Number(process.env.SPARKGEN_TIMEOUT_MS) || 5 * 60_000, onUsage = () => {}, onTiming = () => {} }) {
   let client;
   let session;
   let step = 'ask';
+  const skillsDirs = [BRAG_SKILLS_DIR, process.env.SPARKGEN_SKILLS_DIR].filter(Boolean);
   const start = async () => {
     client = new CopilotClient({
       useLoggedInUser: false,
@@ -205,8 +232,15 @@ export function createSdkAsk({ token, jobDir, timeoutMs = Number(process.env.SPA
       ...(process.env.SPARKGEN_MODEL && { model: process.env.SPARKGEN_MODEL }),
       gitHubToken: token,
       workingDirectory: jobDir,
-      availableTools: [],
-      onPermissionRequest: () => ({ kind: 'reject', feedback: 'Aucun outil n’est nécessaire : réponds uniquement par du texte.' }),
+      ...(agent
+        ? {
+            skillDirectories: skillsDirs,
+            onPermissionRequest: (request) => decideBragPermission(request, { jobDir, skillsDirs }),
+          }
+        : {
+            availableTools: [],
+            onPermissionRequest: () => ({ kind: 'reject', feedback: 'Aucun outil n’est nécessaire : réponds uniquement par du texte.' }),
+          }),
     });
     session.on('assistant.usage', (e) => {
       const d = e.data ?? {};
@@ -242,6 +276,7 @@ async function main() {
   const sdk = createSdkAsk({
     token,
     jobDir,
+    agent: mode === 'brag',
     onUsage: (usage) => defaultEmit({ type: 'usage', ...usage }),
     onTiming: (timing) => defaultEmit({ type: 'timing', ...timing }),
   });

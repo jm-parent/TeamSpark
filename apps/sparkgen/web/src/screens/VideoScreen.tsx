@@ -1,5 +1,17 @@
 import { useEffect, useState } from 'react';
-import { errorMessage, getJob, getVideo, startVideo, videoFileUrl, type Job, type VideoStatus } from '../api.ts';
+import {
+  bragFileUrl,
+  errorMessage,
+  getBrag,
+  getJob,
+  getVideo,
+  startBrag,
+  startVideo,
+  videoFileUrl,
+  type BragStatus,
+  type Job,
+  type VideoStatus,
+} from '../api.ts';
 
 const POLL_MS = 1500;
 
@@ -14,26 +26,30 @@ function formatDuration(ms: number): string {
   return m > 0 ? `${m} min ${s} s` : `${s} s`;
 }
 
-// Récapitulatif, rendu puis résultat : la phase vient de l'état serveur (video.json), relu pendant le rendu.
+// Récapitulatif, rendu puis résultat : la phase vient de l'état serveur (video.json et brag.json), relu pendant le rendu.
 export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => void }) {
   const [job, setJob] = useState<Job | null>(null);
   const [status, setStatus] = useState<VideoStatus | null>(null);
+  const [bragStatus, setBragStatus] = useState<BragStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     getJob(jobId).then(setJob).catch((e) => setError(errorMessage(e)));
     getVideo(jobId).then(setStatus).catch((e) => setError(errorMessage(e)));
+    getBrag(jobId).then(setBragStatus).catch((e) => setError(errorMessage(e)));
   }, [jobId]);
 
   const rendering = status?.video?.status === 'rendering';
+  const bragRendering = bragStatus?.brag?.status === 'rendering';
   useEffect(() => {
-    if (!rendering) return;
+    if (!rendering && !bragRendering) return;
     const id = setInterval(() => {
-      getVideo(jobId).then(setStatus).catch(() => {});
+      if (rendering) getVideo(jobId).then(setStatus).catch(() => {});
+      if (bragRendering) getBrag(jobId).then(setBragStatus).catch(() => {});
     }, POLL_MS);
     return () => clearInterval(id);
-  }, [jobId, rendering]);
+  }, [jobId, rendering, bragRendering]);
 
   const launch = async () => {
     setBusy(true);
@@ -48,7 +64,20 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
     }
   };
 
-  if (!job?.storyboard || !status) {
+  const launchBrag = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await startBrag(jobId);
+      setBragStatus(await getBrag(jobId));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!job?.storyboard || !status || !bragStatus) {
     return (
       <section className="panel">
         {error ? <p className="alert" role="alert">{error}</p> : <p>Chargement…</p>}
@@ -62,6 +91,56 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   const { storyboard } = job;
   const totalSeconds = storyboard.scenes.reduce((n, s) => n + s.duree, 0);
   const video = status.video;
+  const brag = bragStatus.brag;
+  const bragDone = brag?.status === 'done';
+  const bragBusy = brag?.status === 'rendering';
+  const videoDone = video?.status === 'done';
+
+  // Résultat Brag (seul, ou en complément de la vidéo directe si elle est prête).
+  const bragSection = bragDone && (
+    <>
+      <h3>Vidéo Brag</h3>
+      <dl className="video-stats">
+        <dt>Temps de génération</dt>
+        <dd>{brag.durationMs !== undefined ? formatDuration(brag.durationMs) : '–'}</dd>
+        <dt>Coût Brag</dt>
+        <dd>{aiu(bragStatus.usage.aiu)} AIU</dd>
+        <dt>Appels au modèle</dt>
+        <dd>{count(bragStatus.usage.calls)}</dd>
+      </dl>
+      <p className="muted small">Vidéo composée par Brag à partir des scènes, sans voix ni musique.</p>
+      <div className="actions">
+        <a className="button" href={bragFileUrl(jobId)} download>
+          Télécharger la vidéo Brag
+        </a>
+      </div>
+    </>
+  );
+
+  if (bragBusy && !rendering) {
+    return (
+      <section className="panel">
+        <h2>Génération avec Brag</h2>
+        <p className="muted small" role="status">
+          Brag compose la vidéo à partir des scènes. Cela peut prendre plusieurs minutes. Vous pouvez quitter cet écran : il continue.
+        </p>
+      </section>
+    );
+  }
+
+  if (bragDone && !videoDone && !rendering) {
+    return (
+      <section className="panel">
+        <h2>Vidéo Brag prête</h2>
+        {bragSection}
+        <div className="actions">
+          <button type="button" className="secondary" onClick={onBack}>
+            Retour au storyboard
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   if (video?.status === 'done') {
     return (
@@ -82,8 +161,10 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
           </dd>
         </dl>
         <p className="muted small">Le rendu de la vidéo n'utilise pas d'IA : le coût correspond au storyboard et aux maquettes.</p>
+        {bragSection}
         <div className="actions">
           <a className="button" href={videoFileUrl(jobId)} download>
+
             Télécharger la vidéo
           </a>
           <button type="button" className="secondary" onClick={onBack}>
@@ -131,9 +212,17 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
         ))}
       </ol>
       {error && <p className="alert" role="alert">{error}</p>}
+      {brag?.status === 'error' && (
+        <p className="alert" role="alert">
+          Brag : {brag.error ?? 'la génération a échoué.'}
+        </p>
+      )}
       <div className="actions">
-        <button type="button" onClick={launch} disabled={busy}>
+        <button type="button" onClick={launch} disabled={busy || bragBusy}>
           {video?.status === 'error' ? 'Relancer la génération de la vidéo' : 'Lancer la génération de la vidéo'}
+        </button>
+        <button type="button" className="secondary" onClick={launchBrag} disabled={busy}>
+          {brag?.status === 'error' ? 'Relancer avec Brag' : 'Générer avec Brag'}
         </button>
         <button type="button" className="secondary" onClick={onBack}>
           Retour au storyboard

@@ -236,6 +236,21 @@ export const getVideo = (jobId: string) =>
 
 export const videoFileUrl = (jobId: string) => `${BASE}/jobs/${encodeURIComponent(jobId)}/video/file`;
 
+// Vidéo Brag : état écrit par le serveur (brag.json). Son coût est séparé de celui de la génération.
+export type BragState = {
+  status: 'rendering' | 'done' | 'error';
+  startedAt: string;
+  endedAt?: string;
+  durationMs?: number;
+  error?: string;
+};
+export type BragStatus = { brag: BragState | null; usage: VideoUsage };
+export const startBrag = (jobId: string) =>
+  request<{ status: 'rendering' }>(`/jobs/${encodeURIComponent(jobId)}/brag`, { method: 'POST' }, 'Lancement de Brag impossible.');
+export const getBrag = (jobId: string) =>
+  request<BragStatus>(`/jobs/${encodeURIComponent(jobId)}/brag`, {}, 'Lecture de Brag impossible.');
+export const bragFileUrl = (jobId: string) => `${BASE}/jobs/${encodeURIComponent(jobId)}/brag/file`;
+
 // Miroir de server/usage.mjs : totalsOf, byLogin et summaryOf (server/index.mjs).
 export type Totals = { generations: number; calls: number; inputTokens: number; outputTokens: number; aiu: number };
 
