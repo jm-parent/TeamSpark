@@ -123,7 +123,7 @@ function SceneEditor({
   theme,
   generating,
   finished,
-  addable,
+  editable,
   onSelect,
   onChanged,
   onInsert,
@@ -142,7 +142,7 @@ function SceneEditor({
   theme: Theme;
   generating: boolean;
   finished: boolean;
-  addable: boolean;
+  editable: boolean;
   onSelect: (id: string) => void;
   onChanged: () => void;
   onInsert: (index: number) => void;
@@ -156,7 +156,7 @@ function SceneEditor({
 }) {
   const index = scenes.findIndex((s) => s.id === scene.id);
   const stripRef = useRef<HTMLOListElement>(null);
-  // Ajout et glisser-déposer seulement une fois la génération terminée. `dropAt` : position d'insertion visée (0 à n).
+  // Ajout, glisser-déposer et suppression tant que le storyboard n'est pas figé (pendant la génération aussi). `dropAt` : position d'insertion visée (0 à n).
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
   const full = scenes.length >= SCENES_MAX;
@@ -214,7 +214,7 @@ function SceneEditor({
                   <li
                     key={s.id}
                     className={[dragId === s.id && 'dragging', dropAt === i && 'drop-before'].filter(Boolean).join(' ') || undefined}
-                    draggable={finished}
+                    draggable={editable}
                     onDragStart={(e) => startDrag(e, s.id)}
                     onDragEnd={endDrag}
                     onDragOver={(e) => cardDragOver(e, i)}
@@ -237,7 +237,7 @@ function SceneEditor({
             </ol>
           </li>
         ))}
-        {addable && (
+        {editable && (
           <li
             className={dropAt === scenes.length ? 'strip-end drop-before' : 'strip-end'}
             onDragOver={(e) => dragOver(e, scenes.length)}
@@ -296,7 +296,7 @@ function SceneEditor({
         <button
           type="button"
           className="secondary"
-          disabled={!finished || full}
+          disabled={!editable || full}
           title={full ? `${SCENES_MAX} scènes maximum` : undefined}
           onClick={() => onDuplicate(scene.id)}
         >
@@ -305,7 +305,7 @@ function SceneEditor({
         <button
           type="button"
           className="secondary danger"
-          disabled={!finished || scenes.length <= 1}
+          disabled={!editable || scenes.length <= 1}
           onClick={() => onDelete(scene.id)}
         >
           Supprimer
@@ -325,6 +325,7 @@ function SceneEditor({
             sorties={sorties}
             theme={theme}
             finished={finished}
+            editable={editable}
             onChanged={onChanged}
             onDirtyChange={onDirtyChange}
           />
@@ -648,8 +649,8 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
           scene={selected}
           theme={storyboard.theme}
           generating={!finished}
-          finished={editable}
-          addable={!frozen}
+          finished={finished}
+          editable={!frozen}
           onSelect={switchScene}
           onDirtyChange={setSceneDirty}
           onChanged={() => setRefreshKey((k) => k + 1)}

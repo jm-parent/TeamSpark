@@ -39,9 +39,6 @@ const HYPERFRAMES_EVENT_LIMIT = 200;
 // Messages d'erreur des modules existants qui signalent un conflit d'état (409).
 const CONFLICT = /déjà en cours/;
 const JOB_ERRORS = { 'Identifiant de job invalide.': 400, 'Job introuvable.': 404, 'Scène introuvable.': 404 };
-const ACTIVE_STATUSES = ['queued', 'running'];
-// Champs modifiables pendant une génération : ce sont des liens et des positions, pas du contenu de scène.
-const LINK_FIELDS = ['position', 'type', 'choix', 'suivant'];
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clip = (v) => (typeof v === 'string' ? v.slice(0, 500) : undefined);
@@ -436,16 +433,13 @@ export function createApp({
     }
   });
 
-  // Édition d'une scène (description, durée, palette, liens). Pendant une génération, seuls les liens et la position sont modifiables :
-  // le worker n'écrit que `html`, et le texte d'une scène non encore générée ne doit pas changer en cours de route.
+  // Édition d'une scène (description, durée, palette, liens). Autorisée pendant une génération : le worker n'écrit que `html`
+  // et relit le storyboard sur disque avant chaque écriture, donc les modifications sont conservées.
   api.patch('/jobs/:id/scenes/:sceneId', async (c) => {
     try {
       const { job, index } = ownScene(c);
       if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
       const body = await readBody(c);
-      const generating = ACTIVE_STATUSES.includes(getJob(job.id).status);
-      if (generating && Object.keys(body).some((k) => !LINK_FIELDS.includes(k)))
-        return c.json({ error: 'Génération en cours : seuls les liens et la position sont modifiables.' }, 409);
       // Relecture après le await : le worker peut avoir écrit des maquettes entre-temps.
       const storyboard = readStoryboard(job.id);
       if (!storyboard?.scenes?.[index]) return c.json({ error: 'Scène introuvable.' }, 404);
@@ -528,13 +522,11 @@ export function createApp({
     }
   });
 
-  // Supprime une scène. Refusée pendant une génération, et pour la dernière scène (une maquette garde au moins une scène).
+  // Supprime une scène, même pendant une génération (le worker ignore les scènes disparues). Refusée pour la dernière scène.
   api.delete('/jobs/:id/scenes/:sceneId', (c) => {
     try {
       const { job, storyboard, index } = ownScene(c);
       if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
-      if (ACTIVE_STATUSES.includes(getJob(job.id).status))
-        return c.json({ error: 'Génération en cours : supprimez la scène une fois la génération terminée.' }, 409);
       if (storyboard.scenes.length <= 1) return c.json({ error: 'Une maquette doit garder au moins une scène.' }, 400);
       const referrers = referencesTo(storyboard, storyboard.scenes[index].id);
       if (referrers.length) return c.json({ error: `Scène ciblée par : ${referrers.join(', ')}. Modifiez-les avant de la supprimer.` }, 409);
@@ -546,13 +538,11 @@ export function createApp({
     }
   });
 
-  // Duplique une scène (maquette comprise) juste après elle. Refusée pendant une génération.
+  // Duplique une scène (maquette comprise) juste après elle. Pendant une génération, la copie est traitée comme une scène ajoutée.
   api.post('/jobs/:id/scenes/:sceneId/duplicate', (c) => {
     try {
       const { job, storyboard, index } = ownScene(c);
       if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
-      if (ACTIVE_STATUSES.includes(getJob(job.id).status))
-        return c.json({ error: 'Génération en cours : dupliquez la scène une fois la génération terminée.' }, 409);
       const copy = { ...storyboard.scenes[index], id: `s${randomUUID().slice(0, 8)}` };
       const scenes = [...storyboard.scenes];
       scenes.splice(index + 1, 0, copy);
@@ -571,8 +561,6 @@ export function createApp({
     try {
       const job = ownJob(c);
       if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
-      if (ACTIVE_STATUSES.includes(getJob(job.id).status))
-        return c.json({ error: 'Génération en cours : réordonnez les scènes une fois la génération terminée.' }, 409);
       const storyboard = readStoryboard(job.id);
       if (!Array.isArray(storyboard?.scenes)) throw new Error('Storyboard introuvable.');
       const body = await readBody(c);

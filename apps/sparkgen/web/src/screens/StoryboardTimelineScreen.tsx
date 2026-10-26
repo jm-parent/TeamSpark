@@ -320,7 +320,7 @@ export function StoryboardTimelineScreen({
 
   // Flèches haut / bas : déplacement d'une scène sélectionnée sans glisser (alternative au pointeur).
   useEffect(() => {
-    if (!selectedId || !editable || !scenes.some((s) => s.id === selectedId)) return;
+    if (!selectedId || !linkable || !scenes.some((s) => s.id === selectedId)) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -331,11 +331,11 @@ export function StoryboardTimelineScreen({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // moveScene dépend du storyboard courant, relu à chaque changement.
-  }, [selectedId, editable, scenes]);
+  }, [selectedId, linkable, scenes]);
 
   const menuItems = (n: TimelineNode): MenuItem[] => {
     if (n.kind === 'sortie') {
-      return [{ key: 'delete', label: 'Supprimer la fin', danger: true, disabled: !editable, onSelect: () => removeNode(n) }];
+      return [{ key: 'delete', label: 'Supprimer la fin', danger: true, disabled: !linkable, onSelect: () => removeNode(n) }];
     }
     const scene = n.scene;
     const index = scenes.findIndex((s) => s.id === scene.id);
@@ -371,9 +371,9 @@ export function StoryboardTimelineScreen({
       );
     }
     items.push(
-      { key: 'up', label: 'Monter dans l’ordre', disabled: !editable || index <= 0, onSelect: () => moveScene(scene.id, -1) },
-      { key: 'down', label: 'Descendre dans l’ordre', disabled: !editable || index >= scenes.length - 1, onSelect: () => moveScene(scene.id, 1) },
-      { key: 'delete', label: 'Supprimer la scène', danger: true, disabled: !editable, onSelect: () => removeNode(n) },
+      { key: 'up', label: 'Monter dans l’ordre', disabled: !linkable || index <= 0, onSelect: () => moveScene(scene.id, -1) },
+      { key: 'down', label: 'Descendre dans l’ordre', disabled: !linkable || index >= scenes.length - 1, onSelect: () => moveScene(scene.id, 1) },
+      { key: 'delete', label: 'Supprimer la scène', danger: true, disabled: !linkable, onSelect: () => removeNode(n) },
     );
     return items;
   };
@@ -436,7 +436,7 @@ export function StoryboardTimelineScreen({
         {statusSlot}
         {videoSlot}
       </div>
-      {generating && <p className="muted small">Génération des maquettes en cours : vous pouvez déjà relier et déplacer les scènes.</p>}
+      {generating && <p className="muted small">Génération des maquettes en cours : vous pouvez modifier, ajouter et supprimer les scènes dès maintenant.</p>}
       {!linkable && <p className="muted small">Lecture seule : le storyboard est figé.</p>}
       {error && <p className="alert" role="alert">{error}</p>}
 

@@ -81,6 +81,7 @@ export function SceneDetails({
   sorties,
   theme,
   finished,
+  editable,
   onChanged,
   onDirtyChange,
 }: {
@@ -90,6 +91,7 @@ export function SceneDetails({
   sorties: Sortie[];
   theme: Theme;
   finished: boolean;
+  editable: boolean;
   onChanged: () => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
@@ -131,7 +133,7 @@ export function SceneDetails({
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
-  const canApply = finished && busy === null && dirty && description.trim().length > 0 && parcoursValid;
+  const canApply = editable && busy === null && dirty && description.trim().length > 0 && parcoursValid;
 
   // Cibles possibles : les autres scènes et les fins.
   const cibles = [
@@ -440,7 +442,7 @@ export function SceneDetails({
         <button type="button" disabled={!canApply} onClick={apply}>
           {busy === 'save' ? 'Enregistrement…' : 'Appliquer'}
         </button>
-        <span role="status" className="muted small">{saveStatusLabel(dirty, finished)}</span>
+        <span role="status" className="muted small">{saveStatusLabel(dirty, editable)}</span>
       </div>
 
       {error && (

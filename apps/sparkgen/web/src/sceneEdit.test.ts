@@ -30,6 +30,6 @@ test('la raison de blocage de la régénération suit l’état de la scène', (
 
 test('le libellé d’état explique ce qui reste à faire', () => {
   assert.match(saveStatusLabel(true, true) ?? '', /appliquer/i);
-  assert.match(saveStatusLabel(false, false) ?? '', /génération/);
+  assert.match(saveStatusLabel(false, false) ?? '', /figé/);
   assert.equal(saveStatusLabel(false, true), null);
 });

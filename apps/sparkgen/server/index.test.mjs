@@ -331,15 +331,17 @@ test('modifier une scène refuse les valeurs invalides, une scène absente ou un
   assert.equal((await jobOf(app, id)).storyboard.scenes[0].description, 'Description s1');
 });
 
-test('pendant une génération, seuls liens et position sont modifiables', async () => {
+test('pendant une génération, les modifications de scène sont acceptées', async () => {
   let hold = false;
   const app = makeApp({ startWorker: (args) => { if (!hold) fakeWorker(args); } }, 23);
   const id = await doneJob(app);
   hold = true;
   assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s1/regenerate`)).status, 202);
-  assert.equal((await send(app, 'PATCH', `/jobs/${id}/scenes/s1`, { duree: 6 })).status, 409);
+  assert.equal((await send(app, 'PATCH', `/jobs/${id}/scenes/s1`, { duree: 6 })).status, 200);
   assert.equal((await send(app, 'PATCH', `/jobs/${id}/scenes/s1`, { position: { x: 5, y: 6 } })).status, 200);
-  assert.deepEqual((await jobOf(app, id)).storyboard.scenes[0].position, { x: 5, y: 6 });
+  const saved = (await jobOf(app, id)).storyboard.scenes[0];
+  assert.equal(saved.duree, 6);
+  assert.deepEqual(saved.position, { x: 5, y: 6 });
 });
 
 test('une scène devient interactive avec deux choix ; repasser en scène retire les choix', async () => {
@@ -513,13 +515,14 @@ test('réordonner les scènes enregistre le nouvel ordre ; un ordre incomplet ou
   assert.equal(saved.scenes[0].description, 'Description s2');
 });
 
-test('réordonner les scènes est refusé pendant une génération', async () => {
+test('réordonner les scènes est accepté pendant une génération', async () => {
   let hold = false;
   const app = makeApp({ startWorker: (args) => { if (!hold) fakeWorker(args); } }, 33);
   const id = await doneJob(app);
   hold = true;
   assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s1/regenerate`)).status, 202);
-  assert.equal((await send(app, 'PUT', `/jobs/${id}/scenes/order`, { ids: ['s2', 's1'] })).status, 409);
+  assert.equal((await send(app, 'PUT', `/jobs/${id}/scenes/order`, { ids: ['s2', 's1'] })).status, 200);
+  assert.deepEqual((await jobOf(app, id)).storyboard.scenes.map((s) => s.id), ['s2', 's1']);
 });
 
 test('supprimer une scène la retire de la maquette ; la dernière scène ne peut pas être supprimée', async () => {
@@ -556,22 +559,24 @@ test('dupliquer une scène insère sa copie juste après elle, maquette comprise
   assert.equal(saved.scenes[1].html, saved.scenes[0].html);
 });
 
-test('dupliquer une scène est refusé pendant une génération', async () => {
+test('dupliquer une scène est accepté pendant une génération', async () => {
   let hold = false;
   const app = makeApp({ startWorker: (args) => { if (!hold) fakeWorker(args); } }, 44);
   const id = await doneJob(app);
   hold = true;
   assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s1/regenerate`)).status, 202);
-  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s1/duplicate`)).status, 409);
+  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s1/duplicate`)).status, 201);
+  assert.equal((await jobOf(app, id)).storyboard.scenes.length, 3);
 });
 
-test('supprimer une scène est refusé pendant une génération', async () => {
+test('supprimer une scène est accepté pendant une génération', async () => {
   let hold = false;
   const app = makeApp({ startWorker: (args) => { if (!hold) fakeWorker(args); } }, 42);
   const id = await doneJob(app);
   hold = true;
   assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s1/regenerate`)).status, 202);
-  assert.equal((await send(app, 'DELETE', `/jobs/${id}/scenes/s2`)).status, 409);
+  assert.equal((await send(app, 'DELETE', `/jobs/${id}/scenes/s2`)).status, 200);
+  assert.deepEqual((await jobOf(app, id)).storyboard.scenes.map((s) => s.id), ['s1']);
 });
 
 test('régénérer une maquette remet le job en file en mode scène ; une seconde demande est refusée', async () => {
