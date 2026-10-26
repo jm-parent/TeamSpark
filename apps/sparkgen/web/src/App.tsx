@@ -4,6 +4,7 @@ import AppHeader from '@sparks/ui/AppHeader';
 import { cancelJob, getAccess, getJob, type Access, type HistoryItem, openHistory } from './api.ts';
 import { ScriptScreen } from './screens/ScriptScreen.tsx';
 import { StoryboardScreen } from './screens/StoryboardScreen.tsx';
+import { VideoScreen } from './screens/VideoScreen.tsx';
 import { HistoryScreen } from './screens/HistoryScreen.tsx';
 import { AdminStatsScreen } from './screens/AdminStatsScreen.tsx';
 import { AccessRequestsScreen } from './screens/AccessRequestsScreen.tsx';
@@ -33,6 +34,8 @@ export function App() {
   const [script, setScript] = useState('');
   const [sessionId, setSessionId] = useState(newSessionId);
   const [jobId, setJobId] = useState<string | null>(null);
+  // Écran vidéo (récapitulatif, rendu, résultat) affiché à la place du storyboard pour le même job.
+  const [video, setVideo] = useState(false);
   const [view, setView] = useState<View>('script');
   const me = useMe();
   // Accès (administrateur, liste blanche, demande en cours) : sans accès autorisé, la popup bêta bloque l'écran.
@@ -45,6 +48,7 @@ export function App() {
 
   const show = (next: View) => {
     setJobId(null);
+    setVideo(false);
     setView(next);
   };
 
@@ -52,6 +56,7 @@ export function App() {
   const leaveStoryboard = () => {
     if (jobId) cancelJob(jobId).catch(() => {});
     setJobId(null);
+    setVideo(false);
   };
 
   // Brouillon : reprise du script et de sa session. Génération en cours : on la rejoint.
@@ -84,7 +89,17 @@ export function App() {
                 Script
               </button>
               <span aria-hidden="true">/</span>
-              <span aria-current="page">Storyboard</span>
+              {video ? (
+                <>
+                  <button type="button" onClick={() => setVideo(false)}>
+                    Storyboard
+                  </button>
+                  <span aria-hidden="true">/</span>
+                  <span aria-current="page">Vidéo</span>
+                </>
+              ) : (
+                <span aria-current="page">Storyboard</span>
+              )}
             </>
           )
         }
@@ -133,8 +148,10 @@ export function App() {
         }
       />
       <main className={jobId ? 'app wide' : 'app'}>
-        {jobId ? (
-          <StoryboardScreen key={jobId} jobId={jobId} onLeave={leaveStoryboard} />
+        {jobId && video ? (
+          <VideoScreen key={`video-${jobId}`} jobId={jobId} onBack={() => setVideo(false)} />
+        ) : jobId ? (
+          <StoryboardScreen key={jobId} jobId={jobId} onLeave={leaveStoryboard} onVideo={() => setVideo(true)} />
         ) : view === 'history' ? (
           <HistoryScreen onBack={() => setView('script')} onOpen={openItem} />
         ) : view === 'stats' ? (

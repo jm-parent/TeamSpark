@@ -32,8 +32,8 @@ export function killTree(child) {
 }
 
 // Démarre un worker pour un job. endJob est appelé à la fin : 'done' seulement si le worker a émis
-// « done » et quitté avec le code 0.
-export function startWorker({ mode, jobId, jobDir, token, timeoutMs = DEFAULT_TIMEOUT_MS, onEvent = () => {}, onEnd = () => {} }) {
+// « done » et quitté avec le code 0. `settleJob: false` (rendu vidéo) laisse le statut du job tel quel.
+export function startWorker({ mode, jobId, jobDir, token, timeoutMs = DEFAULT_TIMEOUT_MS, settleJob = true, onEvent = () => {}, onEnd = () => {} }) {
   if (!token) throw new Error('Jeton Copilot absent.');
   const child = spawn(process.execPath, [WORKER], {
     env: workerEnv({ mode, jobDir, timeoutMs }),
@@ -68,7 +68,7 @@ export function startWorker({ mode, jobId, jobDir, token, timeoutMs = DEFAULT_TI
     settled = true;
     clearTimeout(timer);
     const ok = code === 0 && sawDone;
-    endJob(jobId, ok ? 'done' : 'error');
+    if (settleJob) endJob(jobId, ok ? 'done' : 'error');
     onEnd(ok);
   };
   child.on('error', () => finish(1));

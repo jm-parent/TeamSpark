@@ -39,6 +39,8 @@ export type Job = {
   events: JobEvent[];
   error: string | null;
   storyboard: Storyboard | null;
+  // Vrai dès que la vidéo a été lancée : le storyboard n'est plus modifiable.
+  frozen?: boolean;
 };
 
 // Le serveur répond toujours { error } en cas d'échec ; le message de repli couvre les réponses non JSON.
@@ -204,6 +206,35 @@ export const refineScene = (jobId: string, sceneId: string, description: string)
     },
     'Affinage impossible.',
   );
+
+// Rendu vidéo : `video` est l'état écrit par le serveur (video.json), absent avant le lancement.
+export type VideoState = {
+  status: 'rendering' | 'done' | 'error';
+  startedAt: string;
+  endedAt?: string;
+  durationMs?: number;
+  frame?: number;
+  frames?: number;
+  error?: string;
+};
+
+export type VideoUsage = {
+  calls: number;
+  aiuCalls: number;
+  inputTokens: number;
+  outputTokens: number;
+  aiu: number;
+};
+
+export type VideoStatus = { video: VideoState | null; usage: VideoUsage };
+
+export const startVideo = (jobId: string) =>
+  request<{ status: 'rendering' }>(`/jobs/${encodeURIComponent(jobId)}/video`, { method: 'POST' }, 'Lancement de la vidéo impossible.');
+
+export const getVideo = (jobId: string) =>
+  request<VideoStatus>(`/jobs/${encodeURIComponent(jobId)}/video`, {}, 'Lecture de la vidéo impossible.');
+
+export const videoFileUrl = (jobId: string) => `${BASE}/jobs/${encodeURIComponent(jobId)}/video/file`;
 
 // Miroir de server/usage.mjs : totalsOf, byLogin et summaryOf (server/index.mjs).
 export type Totals = { generations: number; calls: number; inputTokens: number; outputTokens: number; aiu: number };

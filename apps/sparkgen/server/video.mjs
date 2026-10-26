@@ -1,0 +1,111 @@
+// Rendu vidéo (moteur B) : assemble les maquettes HTML existantes, sans appel de modèle.
+// Chaque scène est capturée image par image (animations CSS posées à l'instant voulu) ; les images
+// passent dans un seul ffmpeg qui écrit video.mp4 dans le dossier du job.
+// video.json est l'état du rendu et marque aussi le storyboard comme figé (lancement de la vidéo).
+import { existsSync, appendFileSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawn } from 'node:child_process';
+
+export const FPS = 25;
+export const VIEWPORT = { width: 1280, height: 720 };
+const STATE = 'video.json';
+const MP4 = 'video.mp4';
+const USAGE = 'usage.jsonl';
+
+export const frameCount = (dureeSeconds) => Math.round(dureeSeconds * FPS);
+
+export const isFrozen = (jobDir) => existsSync(join(jobDir, STATE));
+export const videoFile = (jobDir) => join(jobDir, MP4);
+
+export function readVideo(jobDir) {
+  const path = join(jobDir, STATE);
+  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
+}
+
+// Écriture atomique : l'API ne lit jamais un état à moitié écrit.
+export function writeVideo(jobDir, state) {
+  const path = join(jobDir, STATE);
+  const tmp = `${path}.tmp`;
+  writeFileSync(tmp, JSON.stringify(state));
+  renameSync(tmp, path);
+}
+
+// Un événement d'usage par appel facturé, pour le coût affiché à la fin.
+export const appendUsage = (jobDir, event) => appendFileSync(join(jobDir, USAGE), JSON.stringify(event) + '\n');
+
+export function readUsageEvents(jobDir) {
+  const path = join(jobDir, USAGE);
+  if (!existsSync(path)) return [];
+  return readFileSync(path, 'utf8')
+    .split('\n')
+    .filter((line) => line !== '')
+    .map((line) => JSON.parse(line));
+}
+
+// Document complet autour du fragment HTML de la maquette (le fragment ne contient que le conteneur racine).
+export function documentFor(html) {
+  return `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:${VIEWPORT.width}px;height:${VIEWPORT.height}px;overflow:hidden;background:#000}</style></head><body>${html}</body></html>`;
+}
+
+// Exécuté dans la page : pose toutes les animations CSS à l'instant `ms`, sans les laisser avancer.
+function seekAnimations(ms) {
+  for (const animation of document.getAnimations()) {
+    animation.pause();
+    animation.currentTime = ms;
+  }
+}
+
+export async function launchChromium() {
+  const { chromium } = await import('@playwright/test');
+  // Le conteneur tourne sans utilisateur privilégié : le sandbox de Chrome n'est pas disponible.
+  return chromium.launch({ executablePath: process.env.SPARKGEN_CHROME_PATH || undefined, args: ['--no-sandbox'] });
+}
+
+// Capture chaque scène image par image et les envoie à ffmpeg. `onProgress` reçoit le nombre d'images faites.
+export async function renderVideo({ jobDir, scenes, launchBrowser = launchChromium, emit = () => {}, onProgress = () => {} }) {
+  const total = scenes.reduce((n, s) => n + frameCount(s.duree), 0);
+  const partial = join(jobDir, `${MP4}.partial.mp4`);
+  const ffmpeg = spawn(
+    'ffmpeg',
+    ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', 'pipe:0',
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', partial],
+    { stdio: ['pipe', 'ignore', 'pipe'] },
+  );
+  let stderr = '';
+  ffmpeg.stderr.on('data', (chunk) => (stderr += chunk));
+  const encoded = new Promise((resolve, reject) => {
+    ffmpeg.on('error', reject);
+    ffmpeg.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg a échoué (${code}) : ${stderr.trim().slice(-300)}`))));
+  });
+  // Un ffmpeg mort ferme stdin : l'erreur d'écriture est remontée par `encoded`.
+  ffmpeg.stdin.on('error', () => {});
+  const write = (buffer) => (ffmpeg.stdin.write(buffer) ? Promise.resolve() : new Promise((res) => ffmpeg.stdin.once('drain', res)));
+
+  let frame = 0;
+  let browser;
+  try {
+    browser = await launchBrowser();
+    const page = await browser.newPage({ viewport: VIEWPORT });
+    for (const [index, scene] of scenes.entries()) {
+      emit({ type: 'log', text: `Capture de la scène ${index + 1}/${scenes.length}` });
+      await page.setContent(documentFor(scene.html), { waitUntil: 'load' });
+      for (let f = 0; f < frameCount(scene.duree); f++) {
+        await page.evaluate(seekAnimations, (f * 1000) / FPS);
+        await write(await page.screenshot({ type: 'jpeg', quality: 92 }));
+        frame++;
+        if (frame % FPS === 0 || frame === total) onProgress({ frame, frames: total });
+      }
+    }
+    ffmpeg.stdin.end();
+  } catch (e) {
+    // ffmpeg attendrait des images indéfiniment : on le tue avant de remonter l'erreur.
+    ffmpeg.kill();
+    await encoded.catch(() => {});
+    throw e;
+  } finally {
+    await browser?.close();
+  }
+  await encoded;
+  renameSync(partial, videoFile(jobDir));
+  return { frames: total };
+}

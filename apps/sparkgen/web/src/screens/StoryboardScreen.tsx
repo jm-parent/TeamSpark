@@ -329,12 +329,15 @@ function SceneEditor({
   );
 }
 
-export function StoryboardScreen({ jobId, onLeave }: { jobId: string; onLeave: () => void }) {  // Incrémenté après chaque modification : relance la lecture du job (une régénération le repasse en cours).
+export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; onLeave: () => void; onVideo: () => void }) {  // Incrémenté après chaque modification : relance la lecture du job (une régénération le repasse en cours).
   const [refreshKey, setRefreshKey] = useState(0);
   const { job, error, reload } = useJob(jobId, refreshKey);
   const [actionError, setActionError] = useState<string | null>(null);
   const storyboard = job?.storyboard;
   const finished = !!job && job.status !== 'queued' && job.status !== 'running';
+  // Une fois la vidéo lancée, le storyboard est figé : l'édition est désactivée.
+  const frozen = !!job?.frozen;
+  const editable = finished && !frozen;
   const lastLog = [...(job?.events ?? [])].reverse().find((e) => e.type === 'log' || e.type === 'warning');
 
   // Pas encore choisi : la première scène s'ouvre dès que le storyboard existe.
@@ -445,12 +448,22 @@ export function StoryboardScreen({ jobId, onLeave }: { jobId: string; onLeave: (
     </div>
   );
   const hasStatus = !finished;
+  const allReady = ready === storyboard.scenes.length;
+  const videoAction = finished && job?.status === 'done' && (
+    <div className="actions">
+      <button type="button" onClick={onVideo} disabled={!frozen && !allReady}>
+        {frozen ? 'Voir la vidéo' : 'Générer la vidéo'}
+      </button>
+      {frozen && <p className="muted small">Storyboard figé : la vidéo a été lancée.</p>}
+    </div>
+  );
   return (
     <>
       {!selected && hasStatus && progress}
       {job?.status === 'error' && <p className="alert" role="alert">{job.error ?? 'La génération a échoué.'}</p>}
       {job?.status === 'cancelled' && <p className="alert" role="alert">Génération annulée : les maquettes restantes ne seront pas créées.</p>}
       {actionError && <p className="alert" role="alert">{actionError}</p>}
+      {videoAction}
       {selected && (
         <SceneEditor
           statusSlot={hasStatus ? progress : undefined}
@@ -459,7 +472,7 @@ export function StoryboardScreen({ jobId, onLeave }: { jobId: string; onLeave: (
           scene={selected}
           theme={storyboard.theme}
           generating={!finished}
-          finished={finished}
+          finished={editable}
           onSelect={setChoice}
           onChanged={() => setRefreshKey((k) => k + 1)}
           onInsert={insert}

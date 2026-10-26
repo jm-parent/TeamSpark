@@ -1,6 +1,7 @@
 // Processus enfant StoryBoard (SPARKGEN_MODE=storyboard) : lit request.json ({ script }), demande le plan
 // au modèle, écrit storyboard.json, puis génère la maquette HTML de chaque scène une à une (réécriture atomique).
 // SPARKGEN_MODE=scene régénère seulement la maquette de scene.json ({ sceneId }) dans le storyboard existant.
+// SPARKGEN_MODE=render assemble les maquettes en vidéo (video.mjs), sans appel de modèle.
 // Protocole : 1re ligne de stdin = token GitHub ; stdout = événements JSON, un par ligne (log, step, warning, error, done).
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,6 +12,7 @@ import { CopilotClient } from '@github/copilot-sdk';
 import { buildPlanPrompt, buildRepairPrompt, buildSceneHtmlPrompt } from './prompts.mjs';
 import { sanitizeHtml } from './sanitize.mjs';
 import { validateStoryboard } from './storyboard.mjs';
+import { readVideo, renderVideo, writeVideo } from './video.mjs';
 
 const FILE = 'storyboard.json';
 const REQUEST = 'request.json';
@@ -142,6 +144,29 @@ async function runScene({ jobDir, ask, emit }) {
   emit({ type: 'done' });
 }
 
+// Le storyboard est figé au lancement (video.json existe déjà) : le rendu ne fait que lire les maquettes.
+async function runRender({ jobDir, emit }) {
+  const storyboard = readJson(join(jobDir, FILE));
+  if (!Array.isArray(storyboard?.scenes) || storyboard.scenes.length === 0) throw new Error('Storyboard introuvable.');
+  if (storyboard.scenes.some((s) => !s.html)) throw new Error('Maquettes incomplètes : générez toutes les scènes avant la vidéo.');
+  const state = readVideo(jobDir) ?? {};
+  const startedAt = state.startedAt ?? new Date().toISOString();
+  const started = Date.now();
+  try {
+    const { frames } = await renderVideo({
+      jobDir,
+      scenes: storyboard.scenes,
+      emit,
+      onProgress: (p) => writeVideo(jobDir, { status: 'rendering', startedAt, ...p }),
+    });
+    writeVideo(jobDir, { status: 'done', startedAt, endedAt: new Date().toISOString(), durationMs: Date.now() - started, frames });
+    emit({ type: 'done' });
+  } catch (e) {
+    writeVideo(jobDir, { status: 'error', startedAt, error: e.message });
+    throw e;
+  }
+}
+
 // Lance le mode demandé. Émet { type: 'error' } puis relance l'erreur en cas d'échec (le process sortira en code non nul).
 export async function runWorker({ mode, jobDir, token = '', ask, emit = defaultEmit }) {
   const redact = (s) => (token ? String(s).replaceAll(token, '***') : String(s));
@@ -149,6 +174,7 @@ export async function runWorker({ mode, jobDir, token = '', ask, emit = defaultE
     const dir = resolve(jobDir);
     if (mode === 'storyboard') await runStoryboard({ jobDir: dir, ask, emit });
     else if (mode === 'scene') await runScene({ jobDir: dir, ask, emit });
+    else if (mode === 'render') await runRender({ jobDir: dir, emit });
     else throw new Error(`Mode inconnu : ${mode}.`);
   } catch (e) {
     emit({ type: 'error', message: redact(e.message) });

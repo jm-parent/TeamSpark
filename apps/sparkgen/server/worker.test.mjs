@@ -101,7 +101,7 @@ describe('runWorker', () => {
     );
     assert.equal(events.at(-1).type, 'error');
     assert.ok(!JSON.stringify(events).includes('sekret'));
-    await assert.rejects(runWorker({ mode: 'render', jobDir: root, ask: async () => '', emit: () => {} }), /Mode inconnu/);
+    await assert.rejects(runWorker({ mode: 'bogus', jobDir: root, ask: async () => '', emit: () => {} }), /Mode inconnu/);
   });
 });
 

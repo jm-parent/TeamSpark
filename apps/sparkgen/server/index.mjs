@@ -13,7 +13,8 @@ import { STORYBOARD_LIMITS, validateStoryboard } from './storyboard.mjs';
 import { buildImproveScriptPrompt, buildRefineScenePrompt } from './prompts.mjs';
 import { createSdkAsk, writeAtomic } from './worker.mjs';
 import { killTree, startWorker as defaultStartWorker } from './runner.mjs';
-import { averagesOf, buildRecord, byLogin, createUsageStore, toCsv, totalsOf } from './usage.mjs';
+import { averagesOf, buildRecord, byLogin, createUsageStore, summarizeUsage, toCsv, totalsOf } from './usage.mjs';
+import { appendUsage, frameCount, isFrozen, readUsageEvents, readVideo, videoFile, writeVideo } from './video.mjs';
 import { SessionError, TITLE_MAX, createSessions, defaultTitle } from './sessions.mjs';
 import { MESSAGE_MAX, createAccessStore } from './access.mjs';
 
@@ -23,6 +24,9 @@ const WEB_DIST = fileURLToPath(new URL('../web/dist', import.meta.url));
 const MAX_BODY_BYTES = 100_000;
 // Une maquette par scène, l'une après l'autre : le délai couvre le plan puis jusqu'à 12 maquettes.
 const WORKER_TIMEOUT_MS = 20 * 60_000;
+// Capture image par image : une vidéo de 6 minutes compte près de 9 000 images.
+const RENDER_TIMEOUT_MS = 60 * 60_000;
+const FROZEN_ERROR = 'Storyboard figé : la vidéo a été lancée.';
 const EVENT_LIMIT = 20;
 // Messages d'erreur des modules existants qui signalent un conflit d'état (409).
 const CONFLICT = /déjà en cours/;
@@ -204,8 +208,10 @@ export function createApp({
       token,
       timeoutMs: WORKER_TIMEOUT_MS,
       onEvent: (e) => {
-        if (e?.type === 'usage') addUsage(job.id, e);
-        else if (e?.type === 'timing') addTiming(job.id, e);
+        if (e?.type === 'usage') {
+          addUsage(job.id, e);
+          appendUsage(job.dir, e);
+        } else if (e?.type === 'timing') addTiming(job.id, e);
         else record(job.id, e);
       },
       onEnd: () => {
@@ -234,7 +240,28 @@ export function createApp({
     if (worker?.child) workers.set(job.id, worker.child);
   }
 
-  // Job du compte courant : un autre compte obtient « introuvable ».
+  // Rendu vidéo : le job de génération reste « done » (settleJob: false) ; l'état du rendu vit dans video.json.
+  function launchRender({ job, account, login, token }) {
+    const startedAt = Date.now();
+    const worker = startWorker({
+      mode: 'render',
+      jobId: job.id,
+      jobDir: job.dir,
+      token,
+      timeoutMs: RENDER_TIMEOUT_MS,
+      settleJob: false,
+      onEvent: (e) => record(job.id, e),
+      onEnd: (ok) => {
+        workers.delete(job.id);
+        // Un worker tué (délai, arrêt du serveur) ne laisse pas le rendu bloqué en « rendering ».
+        const video = readVideo(job.dir);
+        if (video?.status === 'rendering') writeVideo(job.dir, { ...video, status: 'error', error: 'Rendu interrompu.' });
+        const scenes = readStoryboard(job.id)?.scenes?.length ?? 0;
+        archive(buildRecord({ id: randomUUID(), account, login, kind: 'video', status: ok ? 'done' : 'error', scenes, events: [], durationMs: ok ? Date.now() - startedAt : null }));
+      },
+    });
+    if (worker?.child) workers.set(job.id, worker.child);
+  }
   function ownJob(c) {
     const job = getJob(c.req.param('id'));
     if (job.account !== c.get('user').account) throw new Error('Job introuvable.');
@@ -330,6 +357,7 @@ export function createApp({
   api.patch('/jobs/:id/scenes/:sceneId', async (c) => {
     try {
       const { job, storyboard, index } = ownScene(c);
+      if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
       if (ACTIVE_STATUSES.includes(getJob(job.id).status))
         return c.json({ error: 'Génération en cours : modifiez la scène une fois la génération terminée.' }, 409);
       const body = await readBody(c);
@@ -357,6 +385,7 @@ export function createApp({
   api.post('/jobs/:id/scenes', async (c) => {
     try {
       const job = ownJob(c);
+      if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
       if (ACTIVE_STATUSES.includes(getJob(job.id).status))
         return c.json({ error: 'Génération en cours : ajoutez la scène une fois la génération terminée.' }, 409);
       const storyboard = readStoryboard(job.id);
@@ -387,6 +416,7 @@ export function createApp({
   api.delete('/jobs/:id/scenes/:sceneId', (c) => {
     try {
       const { job, storyboard, index } = ownScene(c);
+      if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
       if (ACTIVE_STATUSES.includes(getJob(job.id).status))
         return c.json({ error: 'Génération en cours : supprimez la scène une fois la génération terminée.' }, 409);
       if (storyboard.scenes.length <= 1) return c.json({ error: 'Une maquette doit garder au moins une scène.' }, 400);
@@ -402,6 +432,7 @@ export function createApp({
   api.post('/jobs/:id/scenes/:sceneId/duplicate', (c) => {
     try {
       const { job, storyboard, index } = ownScene(c);
+      if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
       if (ACTIVE_STATUSES.includes(getJob(job.id).status))
         return c.json({ error: 'Génération en cours : dupliquez la scène une fois la génération terminée.' }, 409);
       const copy = { ...storyboard.scenes[index], id: `s${randomUUID().slice(0, 8)}` };
@@ -421,6 +452,7 @@ export function createApp({
   api.put('/jobs/:id/scenes/order', async (c) => {
     try {
       const job = ownJob(c);
+      if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
       if (ACTIVE_STATUSES.includes(getJob(job.id).status))
         return c.json({ error: 'Génération en cours : réordonnez les scènes une fois la génération terminée.' }, 409);
       const storyboard = readStoryboard(job.id);
@@ -444,6 +476,7 @@ export function createApp({
     const { account, login, token } = c.get('user');
     try {
       const { job, storyboard, index } = ownScene(c);
+      if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
       const reopened = reopenJob(job.id);
       try {
         writeFileSync(join(job.dir, 'scene.json'), JSON.stringify({ sceneId: storyboard.scenes[index].id }));
@@ -456,6 +489,53 @@ export function createApp({
       return c.json({ status: reopened.status }, 202);
     } catch (err) {
       return fail(c, err);
+    }
+  });
+
+  // Lance le rendu vidéo. Le lancement fige le storyboard : video.json en marque la présence.
+  api.post('/jobs/:id/video', (c) => {
+    const { account, login, token } = c.get('user');
+    try {
+      const job = ownJob(c);
+      if (getJob(job.id).status !== 'done') return c.json({ error: 'La génération du storyboard doit être terminée.' }, 409);
+      const storyboard = readStoryboard(job.id);
+      if (!Array.isArray(storyboard?.scenes) || storyboard.scenes.length === 0) throw new Error('Storyboard introuvable.');
+      if (storyboard.scenes.some((s) => !s.html)) return c.json({ error: 'Toutes les maquettes doivent être prêtes avant la vidéo.' }, 409);
+      const current = readVideo(job.dir);
+      if (current?.status === 'done') return c.json({ error: 'Vidéo déjà générée.' }, 409);
+      if (current?.status === 'rendering' && workers.has(job.id)) return c.json({ error: 'Rendu déjà en cours.' }, 409);
+      const frames = storyboard.scenes.reduce((n, s) => n + frameCount(s.duree), 0);
+      writeVideo(job.dir, { status: 'rendering', startedAt: new Date().toISOString(), frame: 0, frames });
+      launchRender({ job, account, login, token });
+      return c.json({ status: 'rendering' }, 202);
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+
+  // État du rendu et coût de la génération (appels de modèle du job : storyboard et maquettes).
+  api.get('/jobs/:id/video', (c) => {
+    try {
+      const job = ownJob(c);
+      return c.json({
+        video: readVideo(job.dir),
+        usage: summarizeUsage(readUsageEvents(job.dir)),
+      });
+    } catch (err) {
+      return fail(c, err, 400);
+    }
+  });
+
+  api.get('/jobs/:id/video/file', (c) => {
+    try {
+      const job = ownJob(c);
+      if (readVideo(job.dir)?.status !== 'done') return c.json({ error: 'Vidéo indisponible.' }, 404);
+      return c.body(readFileSync(videoFile(job.dir)), 200, {
+        'Content-Type': 'video/mp4',
+        'Content-Disposition': `attachment; filename="storyboard-${job.id.slice(0, 8)}.mp4"`,
+      });
+    } catch (err) {
+      return fail(c, err, 400);
     }
   });
 
@@ -501,6 +581,7 @@ export function createApp({
         events: state.events,
         error: state.error,
         storyboard: readStoryboard(job.id),
+        frozen: isFrozen(job.dir),
       });
     } catch (err) {
       return fail(c, err, 400);
