@@ -56,11 +56,12 @@ test('une scène interactive a une sortie par choix, et les fins sont des nœuds
   assert.deepEqual(nodes[1].outputs.map((o) => o.target), ['a']);
 });
 
-test('ajouter une sortie est borné à 4 choix', () => {
+test('ajouter une sortie est borné à 4 choix, sans cible', () => {
   const three = interactive('a', ['b', 'b', 'b']);
-  const four = addOutputChanges(three, 'b');
+  const four = addOutputChanges(three);
   assert.equal(four?.choix?.length, 4);
-  assert.equal(addOutputChanges(interactive('a', ['b', 'b', 'b', 'b']), 'b'), null);
+  assert.equal(four?.choix?.[3].cible, null);
+  assert.equal(addOutputChanges(interactive('a', ['b', 'b', 'b', 'b'])), null);
 });
 
 test('retirer une sortie est borné à 2 choix', () => {
@@ -69,23 +70,28 @@ test('retirer une sortie est borné à 2 choix', () => {
 });
 
 test('une scène classique ne gagne pas de sortie', () => {
-  assert.equal(addOutputChanges(scene('a'), 'b'), null);
+  assert.equal(addOutputChanges(scene('a')), null);
   assert.equal(removeOutputChanges(scene('a'), 0), null);
 });
 
-test('passer en interactive crée deux choix ; repasser en scène retire le type', () => {
-  assert.deepEqual(switchTypeChanges(scene('a'), true, 'b'), {
+test('passer en interactive crée deux choix non reliés ; repasser en scène retire le type', () => {
+  assert.deepEqual(switchTypeChanges(scene('a'), true), {
     type: 'interactive',
-    choix: [{ libelle: 'Choix 1', cible: 'b' }, { libelle: 'Choix 2', cible: 'b' }],
+    choix: [{ libelle: 'Choix 1', cible: null }, { libelle: 'Choix 2', cible: null }],
   });
-  assert.deepEqual(switchTypeChanges(interactive('a', ['b', 'b']), false, 'b'), { type: 'scene' });
-  assert.equal(switchTypeChanges(scene('a'), false, 'b'), null);
+  assert.deepEqual(switchTypeChanges(interactive('a', ['b', 'b']), false), { type: 'scene' });
+  assert.equal(switchTypeChanges(scene('a'), false), null);
 });
 
 test('relier une sortie de scène interactive change seulement la cible voulue', () => {
   const changes = linkSceneChanges(interactive('a', ['b', 'c']), 'choix-1', 'd');
   assert.deepEqual(changes?.choix?.map((c) => c.cible), ['b', 'd']);
   assert.equal(linkSceneChanges(interactive('a', ['b', 'c']), 'choix-5', 'd'), null);
+});
+
+test('retirer le lien d’une sortie interactive la laisse non reliée', () => {
+  const changes = linkSceneChanges(interactive('a', ['b', 'c']), 'choix-0', null);
+  assert.deepEqual(changes?.choix?.map((c) => c.cible), [null, 'c']);
 });
 
 test('relier la sortie d’une scène classique la règle en explicite', () => {

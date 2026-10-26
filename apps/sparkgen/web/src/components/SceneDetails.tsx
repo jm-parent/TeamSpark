@@ -98,7 +98,7 @@ export function SceneDetails({
   const [palette, setPalette] = useState<string[]>(scene.palette ?? []);
   const [type, setType] = useState<'scene' | 'interactive'>(scene.type ?? 'scene');
   const [choix, setChoix] = useState<{ libelle: string; cible: string }[]>(
-    scene.choix ?? [
+    scene.choix?.map((c) => ({ libelle: c.libelle, cible: c.cible ?? '' })) ?? [
       { libelle: '', cible: '' },
       { libelle: '', cible: '' },
     ],
@@ -126,7 +126,7 @@ export function SceneDetails({
   );
   const parcoursDirty =
     type !== (scene.type ?? 'scene') || (type === 'interactive' ? choixDirty : suivant !== suivantValue(scene.suivant));
-  const parcoursValid = type !== 'interactive' || choix.every((c) => c.libelle.trim().length > 0 && c.cible !== '');
+  const parcoursValid = type !== 'interactive' || choix.every((c) => c.libelle.trim().length > 0);
   const dirty = isSceneDirty(scene, { description: description.trim(), duree, palette }) || parcoursDirty;
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -159,7 +159,7 @@ export function SceneDetails({
     run('save', async () => {
       const changes: SceneChanges = { description: description.trim(), duree, palette, type };
       if (type === 'interactive') {
-        changes.choix = choix.map((c) => ({ libelle: c.libelle.trim(), cible: c.cible }));
+        changes.choix = choix.map((c) => ({ libelle: c.libelle.trim(), cible: c.cible || null }));
       } else {
         changes.suivant = suivant === FIN ? null : suivant;
       }

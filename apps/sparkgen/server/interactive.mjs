@@ -80,7 +80,10 @@ export function planStory({ scenes, sorties = [] }) {
     const interactive = last.type === 'interactive';
     return {
       scenes: members,
-      choix: interactive ? last.choix.map((c) => ({ libelle: c.libelle, cible: resolve(c.cible) })) : [],
+      choix: interactive ? last.choix.map((c) => {
+        if (c.cible === null) throw new Error(`Choix « ${c.libelle} » non relié : reliez-le avant de générer la vidéo.`);
+        return { libelle: c.libelle, cible: resolve(c.cible) };
+      }) : [],
       suite: interactive ? null : resolve(nextIdOf(scenes, index)),
     };
   });

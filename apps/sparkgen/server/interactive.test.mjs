@@ -48,6 +48,17 @@ test('zip stocké : en-têtes et entrées valides', () => {
   assert.equal(zip.subarray(zip.length - 22, zip.length - 18).readUInt32LE(0), 0x06054b50);
 });
 
+test('une sortie de choix non reliée bloque la génération de la vidéo', () => {
+  assert.throws(
+    () =>
+      planStory({
+        scenes: [s('q', { type: 'interactive', choix: [{ libelle: 'A', cible: null }, { libelle: 'B', cible: null }] })],
+        sorties: [],
+      }),
+    /non relié/,
+  );
+});
+
 test('le lecteur intègre un manifeste JSON valide, sans balise ouvrante dans les libellés', () => {
   const plan = planStory({
     scenes: [

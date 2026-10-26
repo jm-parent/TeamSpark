@@ -94,6 +94,23 @@ export async function produceMockup({ ask, storyboard, index, save, emit = () =>
   emit({ type: 'step', id: scene.id });
 }
 
+// Les maquettes sont écrites dans le storyboard **actuel** du disque : seul `html` est repris de la copie
+// en mémoire. Ainsi les liens et positions modifiés pendant la génération ne sont pas écrasés.
+// ponytail: relit et réécrit le fichier entier à chaque maquette ; suffisant pour quelques dizaines de scènes.
+export function saveMockups(path) {
+  return (storyboard) => {
+    const current = readJson(path) ?? storyboard;
+    const fresh = new Map(storyboard.scenes.map((s) => [s.id, s]));
+    for (const scene of current.scenes) {
+      const source = fresh.get(scene.id);
+      if (!source) continue;
+      if (source.html === undefined) delete scene.html;
+      else scene.html = source.html;
+    }
+    writeAtomic(path, JSON.stringify(current, null, 2));
+  };
+}
+
 // Écriture atomique (tmp + rename) : un lecteur ne voit jamais un JSON à moitié écrit. Même principe que jobs.mjs.
 export function writeAtomic(path, text) {
   const tmp = `${path}.${randomUUID()}.tmp`;
@@ -114,17 +131,16 @@ async function runStoryboard({ jobDir, ask, emit }) {
   const request = readJson(join(jobDir, REQUEST));
   if (typeof request?.script !== 'string' || request.script.trim() === '') throw new Error('Script introuvable.');
   const path = join(jobDir, FILE);
-  const save = (storyboard) => writeAtomic(path, JSON.stringify(storyboard, null, 2));
 
   const result = await producePlan({ ask, script: request.script, emit });
   if (!result.ok) {
     const details = result.errors.slice(0, 5).join(' ');
     throw new Error(`Le modèle n'a pas produit un storyboard valide après ${MAX_ATTEMPTS} essais : ${details}`);
   }
-  save(result.value);
+  writeAtomic(path, JSON.stringify(result.value, null, 2));
   emit({ type: 'step', id: 'plan' });
 
-  await produceMockups({ ask, storyboard: result.value, save, emit });
+  await produceMockups({ ask, storyboard: result.value, save: saveMockups(path), emit });
   emit({ type: 'done' });
 }
 
@@ -140,7 +156,7 @@ async function runScene({ jobDir, ask, emit }) {
 
   emit({ type: 'log', text: `Régénération de la maquette de la scène ${index + 1}` });
   try {
-    await produceMockup({ ask, storyboard, index, save: (sb) => writeAtomic(path, JSON.stringify(sb, null, 2)), emit });
+    await produceMockup({ ask, storyboard, index, save: saveMockups(path), emit });
   } catch (e) {
     throw new Error(`Maquette indisponible (${e.message})`);
   }

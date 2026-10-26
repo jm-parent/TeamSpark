@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildImproveScriptPrompt, buildPlanPrompt, buildSceneHtmlPrompt } from './prompts.mjs';
-import { extractJson, parsePlanReply, producePlan, runWorker } from './worker.mjs';
+import { extractJson, parsePlanReply, producePlan, runWorker, saveMockups } from './worker.mjs';
 import { scene, storyboard } from './storyboard.fixture.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -32,6 +32,23 @@ describe('extractJson', () => {
     assert.deepEqual(extractJson('```json\n{"a":1}\n```'), { a: 1 });
     assert.deepEqual(extractJson('Voici : {"a":1} fin'), { a: 1 });
     assert.throws(() => extractJson('rien'), /JSON valide/);
+  });
+});
+
+describe('saveMockups', () => {
+  test('ne reprend que html : un lien modifié sur disque pendant la génération est conservé', () => {
+    const dir = jobWithScript();
+    const path = join(dir, 'storyboard.json');
+    writeFileSync(path, JSON.stringify({ scenes: [{ id: 's1', description: 'a' }, { id: 's2', description: 'b' }] }));
+    const save = saveMockups(path);
+    // Copie en mémoire ancienne : elle ne connaît pas la position écrite par l'utilisateur.
+    const inMemory = { scenes: [{ id: 's1', description: 'a', html: '<p>1</p>' }, { id: 's2', description: 'b' }] };
+    writeFileSync(path, JSON.stringify({ scenes: [{ id: 's1', description: 'a', position: { x: 9, y: 9 } }, { id: 's2', description: 'b' }] }));
+    save(inMemory);
+    const saved = read(dir);
+    assert.equal(saved.scenes[0].html, '<p>1</p>');
+    assert.deepEqual(saved.scenes[0].position, { x: 9, y: 9 });
+    assert.equal(saved.scenes[1].html, undefined);
   });
 });
 

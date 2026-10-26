@@ -40,6 +40,8 @@ const HYPERFRAMES_EVENT_LIMIT = 200;
 const CONFLICT = /déjà en cours/;
 const JOB_ERRORS = { 'Identifiant de job invalide.': 400, 'Job introuvable.': 404, 'Scène introuvable.': 404 };
 const ACTIVE_STATUSES = ['queued', 'running'];
+// Champs modifiables pendant une génération : ce sont des liens et des positions, pas du contenu de scène.
+const LINK_FIELDS = ['position', 'type', 'choix', 'suivant'];
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const clip = (v) => (typeof v === 'string' ? v.slice(0, 500) : undefined);
@@ -434,14 +436,19 @@ export function createApp({
     }
   });
 
-  // Édition d'une scène (description, durée, palette). Refusée pendant une génération : le worker réécrit tout le storyboard.
+  // Édition d'une scène (description, durée, palette, liens). Pendant une génération, seuls les liens et la position sont modifiables :
+  // le worker n'écrit que `html`, et le texte d'une scène non encore générée ne doit pas changer en cours de route.
   api.patch('/jobs/:id/scenes/:sceneId', async (c) => {
     try {
-      const { job, storyboard, index } = ownScene(c);
+      const { job, index } = ownScene(c);
       if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
-      if (ACTIVE_STATUSES.includes(getJob(job.id).status))
-        return c.json({ error: 'Génération en cours : modifiez la scène une fois la génération terminée.' }, 409);
       const body = await readBody(c);
+      const generating = ACTIVE_STATUSES.includes(getJob(job.id).status);
+      if (generating && Object.keys(body).some((k) => !LINK_FIELDS.includes(k)))
+        return c.json({ error: 'Génération en cours : seuls les liens et la position sont modifiables.' }, 409);
+      // Relecture après le await : le worker peut avoir écrit des maquettes entre-temps.
+      const storyboard = readStoryboard(job.id);
+      if (!storyboard?.scenes?.[index]) return c.json({ error: 'Scène introuvable.' }, 404);
       const scene = { ...storyboard.scenes[index] };
       if (body.description !== undefined) {
         const description = typeof body.description === 'string' ? body.description.trim() : '';
@@ -472,17 +479,16 @@ export function createApp({
     }
   });
 
-  // Remplace la liste des fins (sorties). Une sortie sans `suivant` termine l'histoire.
+  // Remplace la liste des fins (sorties). Une sortie sans `suivant` termine l'histoire. Autorisé pendant une génération (structure seulement).
   api.put('/jobs/:id/sorties', async (c) => {
     try {
       const job = ownJob(c);
       if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
-      if (ACTIVE_STATUSES.includes(getJob(job.id).status))
-        return c.json({ error: 'Génération en cours : modifiez les fins une fois la génération terminée.' }, 409);
-      const storyboard = readStoryboard(job.id);
-      if (!Array.isArray(storyboard?.scenes)) throw new Error('Storyboard introuvable.');
       const body = await readBody(c);
       if (!Array.isArray(body.sorties)) return c.json({ error: 'Liste des fins invalide.' }, 400);
+      // Relecture après le await (le worker peut avoir écrit des maquettes entre-temps).
+      const storyboard = readStoryboard(job.id);
+      if (!Array.isArray(storyboard?.scenes)) throw new Error('Storyboard introuvable.');
       const next = { ...storyboard, sorties: body.sorties };
       const checked = validateStoryboard(next);
       if (!checked.ok) return c.json({ error: checked.errors.slice(0, 5).join(' ') }, 400);

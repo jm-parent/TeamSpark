@@ -331,13 +331,15 @@ test('modifier une scène refuse les valeurs invalides, une scène absente ou un
   assert.equal((await jobOf(app, id)).storyboard.scenes[0].description, 'Description s1');
 });
 
-test('modifier une scène est refusé pendant une génération', async () => {
+test('pendant une génération, seuls liens et position sont modifiables', async () => {
   let hold = false;
   const app = makeApp({ startWorker: (args) => { if (!hold) fakeWorker(args); } }, 23);
   const id = await doneJob(app);
   hold = true;
   assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s1/regenerate`)).status, 202);
   assert.equal((await send(app, 'PATCH', `/jobs/${id}/scenes/s1`, { duree: 6 })).status, 409);
+  assert.equal((await send(app, 'PATCH', `/jobs/${id}/scenes/s1`, { position: { x: 5, y: 6 } })).status, 200);
+  assert.deepEqual((await jobOf(app, id)).storyboard.scenes[0].position, { x: 5, y: 6 });
 });
 
 test('une scène devient interactive avec deux choix ; repasser en scène retire les choix', async () => {
@@ -411,13 +413,16 @@ test('PUT sorties enregistre les fins ; une fin mal formée est refusée ; un au
   assert.deepEqual((await jobOf(app, id)).storyboard.sorties.map((o) => o.id), ['f1', 'f2']);
 });
 
-test('PUT sorties est refusé pendant une génération', async () => {
+test('PUT sorties est accepté pendant une génération (structure seulement)', async () => {
   let hold = false;
   const app = makeApp({ startWorker: (args) => { if (!hold) fakeWorker(args); } }, 29);
   const id = await doneJob(app);
+  const sorties = [{ id: 'f1', titre: 'Fin A' }];
+  assert.equal((await send(app, 'PUT', `/jobs/${id}/sorties`, { sorties })).status, 200);
   hold = true;
   assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s1/regenerate`)).status, 202);
-  assert.equal((await send(app, 'PUT', `/jobs/${id}/sorties`, { sorties: [] })).status, 409);
+  assert.equal((await send(app, 'PUT', `/jobs/${id}/sorties`, { sorties: [...sorties, { id: 'f2', titre: 'Fin B', suivant: 's1' }] })).status, 200);
+  assert.deepEqual((await jobOf(app, id)).storyboard.sorties.map((o) => o.id), ['f1', 'f2']);
 });
 
 test('supprimer une scène visée par une fin ou un choix est refusé (409)', async () => {

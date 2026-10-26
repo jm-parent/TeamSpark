@@ -38,3 +38,9 @@ test('bornes : 1 à 12 scènes, 360 s au total, html plafonné', () => {
   assert.match(validateStoryboard(storyboard(long)).errors.join(), /Durée totale de 420 s/);
   assert.equal(validateStoryboard(storyboard([scene('s1', { html: 'x'.repeat(30_001) })])).ok, false);
 });
+
+test('un choix interactif peut rester non relié (cible null)', () => {
+  const choix = [{ libelle: 'A', cible: null }, { libelle: 'B', cible: null }];
+  assert.equal(validateStoryboard(storyboard([scene('s1', { type: 'interactive', choix })])).ok, true);
+  assert.equal(validateStoryboard(storyboard([scene('s1', { type: 'interactive', choix: [{ libelle: 'A', cible: '' }, { libelle: 'B', cible: null }] })])).ok, false);
+});

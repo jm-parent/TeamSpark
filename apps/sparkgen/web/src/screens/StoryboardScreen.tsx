@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import Card from '@sparks/ui/Card';
-import { deleteScene, duplicateScene, errorMessage, insertScene, reorderScenes, updateSorties, type Scene, type Sortie, type Storyboard, type Theme } from '../api.ts';
+import { deleteScene, duplicateScene, errorMessage, insertScene, regenerateScene, reorderScenes, updateSorties, type Scene, type Sortie, type Storyboard, type Theme } from '../api.ts';
 import { confirmSceneSwitch, moveSceneId, neighbourSceneId } from '../sceneNavigation.ts';
 import { SceneDetails } from '../components/SceneDetails.tsx';
 import { ScenePreview } from '../components/ScenePreview.tsx';
@@ -459,8 +459,8 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
   const selectedId = selected?.id ?? null;
   // Modifications non enregistrées de la scène ouverte (remontées par SceneDetails).
   const [sceneDirty, setSceneDirty] = useState(false);
-  // Éditeur de timeline (canevas) : remplace la vue storyboard tant qu'il est ouvert.
-  const [timeline, setTimeline] = useState(false);
+  // Éditeur de timeline (canevas) : vue par défaut dès que le storyboard existe, même pendant la génération.
+  const [timeline, setTimeline] = useState(true);
 
   // Toute sélection d'une autre scène passe ici : les modifications non enregistrées sont perdues, on demande d'abord.
   const switchScene = useCallback(
@@ -512,6 +512,17 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
       await reload();
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'Réordonnancement impossible.');
+    }
+  };
+
+  // Génère (ou régénère) la maquette d'une scène ; le suivi du job reprend via refreshKey.
+  const generateMockup = async (sceneId: string) => {
+    setActionError(null);
+    try {
+      await regenerateScene(jobId, sceneId);
+      setRefreshKey((k) => k + 1);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Génération de la maquette impossible.');
     }
   };
 
@@ -571,22 +582,6 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
     );
   }
 
-  if (timeline) {
-    return (
-      <StoryboardTimelineScreen
-        jobId={jobId}
-        storyboard={storyboard}
-        editable={editable}
-        onBack={() => setTimeline(false)}
-        onEditScene={(id) => {
-          setChoice(id);
-          setTimeline(false);
-        }}
-        onChanged={() => setRefreshKey((k) => k + 1)}
-      />
-    );
-  }
-
   const ready = storyboard.scenes.filter((s) => s.html).length;
   const progress = (
     <div className="generation-status">
@@ -600,17 +595,44 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
   );
   const hasStatus = !finished;
   const allReady = ready === storyboard.scenes.length;
-  const videoAction = finished && job?.status === 'done' && (
-    <div className="actions">
-      <button type="button" className="secondary" onClick={() => setTimeline(true)}>
-        <i className="fa-solid fa-diagram-project" aria-hidden="true" /> Éditer la timeline
-      </button>
+  const videoButton = finished && job?.status === 'done' && (
+    <>
       <button type="button" onClick={onVideo} disabled={!frozen && !allReady}>
         {frozen ? 'Voir la vidéo' : 'Générer la vidéo'}
       </button>
       {frozen && <p className="muted small">Storyboard figé : la vidéo a été lancée.</p>}
+    </>
+  );
+  const videoAction = videoButton && (
+    <div className="actions">
+      <button type="button" className="secondary" onClick={() => setTimeline(true)}>
+        <i className="fa-solid fa-diagram-project" aria-hidden="true" /> Voir la timeline
+      </button>
+      {videoButton}
     </div>
   );
+
+  if (timeline) {
+    return (
+      <StoryboardTimelineScreen
+        jobId={jobId}
+        storyboard={storyboard}
+        editable={editable}
+        linkable={!frozen}
+        generating={!finished}
+        statusSlot={!finished ? progress : undefined}
+        videoSlot={videoButton || undefined}
+        onBack={() => setTimeline(false)}
+        onEditScene={(id) => {
+          setChoice(id);
+          setTimeline(false);
+        }}
+        onGenerate={(id) => void generateMockup(id)}
+        onChanged={() => setRefreshKey((k) => k + 1)}
+      />
+    );
+  }
+
   return (
     <>
       <Mascot signal={mascotSignal} />

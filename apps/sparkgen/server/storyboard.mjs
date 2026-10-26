@@ -59,8 +59,8 @@ function validateScene(scene, i, ids, errors) {
   if (scene.type !== undefined && !SCENE_TYPES.includes(scene.type)) errors.push(`${label} : type inconnu.`);
   if (scene.type === 'interactive') {
     const count = Array.isArray(scene.choix) ? scene.choix.length : 0;
-    const valid = count >= CHOIX_MIN && count <= CHOIX_MAX && scene.choix.every((c) => isObject(c) && nonEmpty(c.libelle) && nonEmpty(c.cible));
-    if (!valid) errors.push(`${label} : une scène interactive a de ${CHOIX_MIN} à ${CHOIX_MAX} choix (libellé et cible).`);
+    const valid = count >= CHOIX_MIN && count <= CHOIX_MAX && scene.choix.every((c) => isObject(c) && nonEmpty(c.libelle) && (c.cible === null || nonEmpty(c.cible)));
+    if (!valid) errors.push(`${label} : une scène interactive a de ${CHOIX_MIN} à ${CHOIX_MAX} choix (libellé, et cible ou null si non reliée).`);
   } else if (scene.choix !== undefined) errors.push(`${label} : les choix ne concernent que les scènes interactives.`);
   if (scene.position !== undefined && !isPosition(scene.position)) errors.push(`${label} : position invalide.`);
 

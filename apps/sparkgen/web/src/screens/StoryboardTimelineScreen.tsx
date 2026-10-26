@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { ScenePreview } from '../components/ScenePreview.tsx';
 import {
   deleteScene,
   errorMessage,
   insertScene,
+  reorderScenes,
   updateScene,
   updateSorties,
   type Position,
@@ -16,7 +18,6 @@ import {
   buildTimelineNodes,
   canAddOutput,
   canRemoveOutput,
-  defaultTargetId,
   linkSceneChanges,
   linkSortie,
   removeOutputChanges,
@@ -28,6 +29,8 @@ import {
 const NODE_W = 220;
 const HEADER_H = 44;
 const ROW_H = 28;
+// Vignette de maquette, sous les sorties : elle ne décale pas les ports.
+const THUMB_H = 124;
 const DRAG_THRESHOLD = 4;
 const MENU_OFFSET = 12;
 
@@ -37,9 +40,13 @@ type Gesture =
 
 type Menu = { id: string; x: number; y: number };
 
+// Clic droit sur un lien : retrait du lien (sortie d'un nœud vers sa cible).
+type LinkMenu = { fromId: string; outputKey: string; x: number; y: number };
+
 type MenuItem = { key: string; label: string; disabled?: boolean; danger?: boolean; onSelect: () => void };
 
-const nodeHeight = (n: TimelineNode) => HEADER_H + n.outputs.length * ROW_H;
+const nodeHeight = (n: TimelineNode, previews: boolean) =>
+  HEADER_H + n.outputs.length * ROW_H + (n.kind === 'scene' && previews ? THUMB_H : 0);
 
 const outputPoint = (n: TimelineNode, index: number): Position => ({
   x: n.position.x + NODE_W,
@@ -59,15 +66,27 @@ export function StoryboardTimelineScreen({
   jobId,
   storyboard,
   editable,
+  linkable,
+  generating,
+  statusSlot,
+  videoSlot,
   onBack,
   onEditScene,
+  onGenerate,
   onChanged,
 }: {
   jobId: string;
   storyboard: Storyboard;
+  // Ajout, suppression, génération et ordre : seulement hors génération.
   editable: boolean;
+  // Liens, types et position : déjà autorisés pendant la génération (le serveur ne bloque que le texte).
+  linkable: boolean;
+  generating: boolean;
+  statusSlot?: ReactNode;
+  videoSlot?: ReactNode;
   onBack: () => void;
   onEditScene: (sceneId: string) => void;
+  onGenerate: (sceneId: string) => void;
   onChanged: () => void;
 }) {
   const scenes = storyboard.scenes;
@@ -77,12 +96,16 @@ export function StoryboardTimelineScreen({
   const [gesture, setGesture] = useState<Gesture | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
+  const [linkMenu, setLinkMenu] = useState<LinkMenu | null>(null);
+  // Bouton à deux positions : maquettes affichées dans les nœuds, ou masquées (nœuds plus compacts).
+  const [previews, setPreviews] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setOverrides({});
     setMenu(null);
+    setLinkMenu(null);
   }, [storyboard]);
 
   const nodes = useMemo(
@@ -181,19 +204,22 @@ export function StoryboardTimelineScreen({
   }, [gesture]);
 
   useEffect(() => {
-    if (!menu) return;
+    if (!menu && !linkMenu) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenu(null);
+      if (e.key !== 'Escape') return;
+      setMenu(null);
+      setLinkMenu(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [menu]);
+  }, [menu, linkMenu]);
 
   const pressNode = (e: ReactPointerEvent, n: TimelineNode) => {
     if (e.button !== 0) return;
     setSelectedId(n.id);
     setMenu(null);
-    if (!editable) return;
+    setLinkMenu(null);
+    if (!linkable) return;
     setGesture({
       type: 'move',
       id: n.id,
@@ -206,7 +232,7 @@ export function StoryboardTimelineScreen({
   };
 
   const startLink = (e: ReactPointerEvent, n: TimelineNode, index: number) => {
-    if (!editable || e.button !== 0) return;
+    if (!linkable || e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
     const from = outputPoint(n, index);
@@ -225,8 +251,28 @@ export function StoryboardTimelineScreen({
   const openMenu = (e: ReactMouseEvent, n: TimelineNode) => {
     e.preventDefault();
     setSelectedId(n.id);
-    if (!editable) return;
+    setLinkMenu(null);
     setMenu({ id: n.id, x: n.position.x + NODE_W + MENU_OFFSET, y: n.position.y });
+  };
+
+  const openLinkMenu = (e: ReactMouseEvent, fromId: string, outputKey: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setMenu(null);
+    const p = toCanvas(e.clientX, e.clientY);
+    setLinkMenu({ fromId, outputKey, x: p.x, y: p.y });
+  };
+
+  const removeLink = (link: LinkMenu) => {
+    setLinkMenu(null);
+    const scene = scenes.find((s) => s.id === link.fromId);
+    if (!scene) return;
+    const changes = linkSceneChanges(scene, link.outputKey, null);
+    if (!changes) {
+      setError('Lien impossible à retirer sur cette sortie.');
+      return;
+    }
+    void run(() => updateScene(jobId, scene.id, changes));
   };
 
   const applySceneChanges = (scene: Scene, changes: SceneChanges | null) => {
@@ -249,44 +295,80 @@ export function StoryboardTimelineScreen({
     void run(() => updateSorties(jobId, sorties.filter((s) => s.id !== n.id)));
   };
 
+  const moveScene = (sceneId: string, delta: number) => {
+    setMenu(null);
+    const ids = scenes.map((s) => s.id);
+    const i = ids.indexOf(sceneId);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    void run(() => reorderScenes(jobId, ids));
+  };
+
+  // Flèches haut / bas : déplacement d'une scène sélectionnée sans glisser (alternative au pointeur).
+  useEffect(() => {
+    if (!selectedId || !editable || !scenes.some((s) => s.id === selectedId)) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      e.preventDefault();
+      moveScene(selectedId, e.key === 'ArrowUp' ? -1 : 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // moveScene dépend du storyboard courant, relu à chaque changement.
+  }, [selectedId, editable, scenes]);
+
   const menuItems = (n: TimelineNode): MenuItem[] => {
     if (n.kind === 'sortie') {
-      return [{ key: 'delete', label: 'Supprimer la fin', danger: true, onSelect: () => removeNode(n) }];
+      return [{ key: 'delete', label: 'Supprimer la fin', danger: true, disabled: !editable, onSelect: () => removeNode(n) }];
     }
     const scene = n.scene;
-    const target = defaultTargetId(scenes, scene.id);
+    const index = scenes.findIndex((s) => s.id === scene.id);
     const items: MenuItem[] = [
       { key: 'edit', label: 'Éditer la scène', onSelect: () => { setMenu(null); onEditScene(scene.id); } },
       {
+        key: 'generate',
+        label: scene.html ? 'Régénérer la maquette' : 'Générer la maquette',
+        disabled: !editable,
+        onSelect: () => { setMenu(null); onGenerate(scene.id); },
+      },
+      {
         key: 'type',
         label: n.interactive ? 'Passer en scène classique' : 'Passer en scène interactive',
-        onSelect: () => applySceneChanges(scene, switchTypeChanges(scene, !n.interactive, target)),
+        disabled: !linkable,
+        onSelect: () => applySceneChanges(scene, switchTypeChanges(scene, !n.interactive)),
       },
     ];
     if (n.interactive) {
       items.push({
         key: 'add',
         label: 'Ajouter une sortie',
-        disabled: !canAddOutput(scene),
-        onSelect: () => applySceneChanges(scene, addOutputChanges(scene, target)),
+        disabled: !linkable || !canAddOutput(scene),
+        onSelect: () => applySceneChanges(scene, addOutputChanges(scene)),
       });
       n.outputs.forEach((o, i) =>
         items.push({
           key: `remove-${i}`,
           label: `Retirer « ${o.label} »`,
-          disabled: !canRemoveOutput(scene),
+          disabled: !linkable || !canRemoveOutput(scene),
           onSelect: () => applySceneChanges(scene, removeOutputChanges(scene, i)),
         }),
       );
     }
-    items.push({ key: 'delete', label: 'Supprimer la scène', danger: true, onSelect: () => removeNode(n) });
+    items.push(
+      { key: 'up', label: 'Monter dans l’ordre', disabled: !editable || index <= 0, onSelect: () => moveScene(scene.id, -1) },
+      { key: 'down', label: 'Descendre dans l’ordre', disabled: !editable || index >= scenes.length - 1, onSelect: () => moveScene(scene.id, 1) },
+      { key: 'delete', label: 'Supprimer la scène', danger: true, disabled: !editable, onSelect: () => removeNode(n) },
+    );
     return items;
   };
 
   const addEmptyScene = () => run(() => insertScene(jobId, scenes.length));
 
   const width = Math.max(900, ...nodes.map((n) => n.position.x + NODE_W + 240));
-  const height = Math.max(600, ...nodes.map((n) => n.position.y + nodeHeight(n) + 200));
+  const height = Math.max(600, ...nodes.map((n) => n.position.y + nodeHeight(n, previews) + 200));
 
   const links = nodes.flatMap((n) =>
     n.outputs.flatMap((o, i) => {
@@ -294,7 +376,7 @@ export function StoryboardTimelineScreen({
       const to = nodes.find((t) => t.id === o.target);
       if (!to) return [];
       const kind = n.kind === 'scene' && n.interactive ? 'tl-link-interactive' : 'tl-link-classic';
-      return [{ key: `${n.id}-${o.key}`, d: curve(outputPoint(n, i), inputPoint(to)), cls: kind }];
+      return [{ key: `${n.id}-${o.key}`, d: curve(outputPoint(n, i), inputPoint(to)), cls: kind, fromId: n.id, outputKey: o.key }];
     }),
   );
 
@@ -305,11 +387,18 @@ export function StoryboardTimelineScreen({
 
   const openMenuNode = menu ? nodes.find((n) => n.id === menu.id) : undefined;
 
+  // Le worker génère les maquettes dans l'ordre : la première sans html est celle en cours.
+  const firstMissingId = scenes.find((s) => !s.html)?.id;
+  const thumbStatus = (sceneId: string) => {
+    if (!generating) return 'Pas de maquette : clic droit › Générer la maquette';
+    return sceneId === firstMissingId ? 'Génération en cours…' : 'En attente de génération';
+  };
+
   return (
     <section className="panel tl-screen">
       <div className="tl-toolbar">
         <button type="button" className="secondary" onClick={onBack}>
-          ← Retour au storyboard
+          Vue liste des scènes
         </button>
         <h2 className="tl-title">Timeline</h2>
         <div className="tl-legend" aria-label="Légende">
@@ -317,21 +406,47 @@ export function StoryboardTimelineScreen({
           <span><i className="tl-swatch tl-swatch-interactive" /> Interactive</span>
           <span><i className="tl-swatch tl-swatch-sortie" /> Fin</span>
         </div>
+        <button
+          type="button"
+          className="secondary"
+          aria-pressed={previews}
+          onClick={() => setPreviews((v) => !v)}
+        >
+          <i className={`fa-solid ${previews ? 'fa-eye' : 'fa-eye-slash'}`} aria-hidden="true" />{' '}
+          {previews ? 'Maquettes affichées' : 'Maquettes masquées'}
+        </button>
         {editable && (
           <button type="button" onClick={() => void addEmptyScene()} disabled={scenes.length >= 12}>
             <i className="fa-solid fa-plus" aria-hidden="true" /> Ajouter une scène vide
           </button>
         )}
+        {statusSlot}
+        {videoSlot}
       </div>
-      {!editable && <p className="muted small">Lecture seule : la génération est en cours ou le storyboard est figé.</p>}
+      {generating && <p className="muted small">Génération des maquettes en cours : vous pouvez déjà relier et déplacer les scènes.</p>}
+      {!linkable && <p className="muted small">Lecture seule : le storyboard est figé.</p>}
       {error && <p className="alert" role="alert">{error}</p>}
 
       <div className="tl-body">
-        <div className="tl-viewport" onPointerDown={() => setMenu(null)}>
+        <div
+          className="tl-viewport"
+          onPointerDown={() => {
+            setMenu(null);
+            setLinkMenu(null);
+          }}
+        >
           <div className="tl-canvas" ref={canvasRef} style={{ width, height }}>
             <svg className="tl-links" width={width} height={height} aria-hidden="true">
               {links.map((l) => (
-                <path key={l.key} d={l.d} className={l.cls} />
+                <g key={l.key}>
+                  <path d={l.d} className={l.cls} />
+                  {/* Zone de clic plus large que le trait, pour viser le lien au clic droit. */}
+                  <path
+                    d={l.d}
+                    className="tl-link-hit"
+                    onContextMenu={(e) => openLinkMenu(e, l.fromId, l.outputKey)}
+                  />
+                </g>
               ))}
               {ghost && <path d={ghost} className="tl-link-ghost" />}
             </svg>
@@ -345,7 +460,7 @@ export function StoryboardTimelineScreen({
                 <div
                   key={n.id}
                   className={cls}
-                  style={{ left: n.position.x, top: n.position.y, width: NODE_W, height: nodeHeight(n) }}
+                  style={{ left: n.position.x, top: n.position.y, width: NODE_W, height: nodeHeight(n, previews) }}
                   onPointerDown={(e) => pressNode(e, n)}
                   onDoubleClick={() => n.kind === 'scene' && onEditScene(n.id)}
                   onContextMenu={(e) => openMenu(e, n)}
@@ -368,6 +483,15 @@ export function StoryboardTimelineScreen({
                       />
                     </div>
                   ))}
+                  {n.kind === 'scene' && previews && (
+                    <div className="tl-thumb">
+                      {n.scene.html ? (
+                        <ScenePreview html={n.scene.html} title={n.scene.titre} />
+                      ) : (
+                        <span className="tl-thumb-empty small">{thumbStatus(n.scene.id)}</span>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -391,6 +515,25 @@ export function StoryboardTimelineScreen({
                     {item.label}
                   </button>
                 ))}
+              </div>
+            )}
+
+            {linkMenu && (
+              <div
+                className="tl-menu"
+                role="menu"
+                style={{ left: linkMenu.x, top: linkMenu.y }}
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="tl-menu-item danger"
+                  disabled={!linkable}
+                  onClick={() => removeLink(linkMenu)}
+                >
+                  Retirer le lien
+                </button>
               </div>
             )}
           </div>

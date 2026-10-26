@@ -54,10 +54,10 @@ export const canAddOutput = (scene: Scene): boolean =>
 export const canRemoveOutput = (scene: Scene): boolean =>
   scene.type === 'interactive' && (scene.choix?.length ?? 0) > CHOIX_MIN;
 
-// Ajoute une sortie (choix) à une scène interactive, bornée à CHOIX_MAX.
-export const addOutputChanges = (scene: Scene, targetId: string | null): SceneChanges | null => {
-  if (!canAddOutput(scene) || !targetId) return null;
-  const choix = [...(scene.choix ?? []), { libelle: `Choix ${(scene.choix?.length ?? 0) + 1}`, cible: targetId }];
+// Ajoute une sortie (choix) non reliée à une scène interactive, bornée à CHOIX_MAX.
+export const addOutputChanges = (scene: Scene): SceneChanges | null => {
+  if (!canAddOutput(scene)) return null;
+  const choix = [...(scene.choix ?? []), { libelle: `Choix ${(scene.choix?.length ?? 0) + 1}`, cible: null }];
   return { choix };
 };
 
@@ -67,19 +67,15 @@ export const removeOutputChanges = (scene: Scene, index: number): SceneChanges |
   return { choix: scene.choix.filter((_, i) => i !== index) };
 };
 
-// Change le type d'une scène. Passer en interactive crée deux choix vers `targetId`.
-export const switchTypeChanges = (
-  scene: Scene,
-  interactive: boolean,
-  targetId: string | null,
-): SceneChanges | null => {
+// Change le type d'une scène. Passer en interactive crée deux choix non reliés (à relier à la main).
+export const switchTypeChanges = (scene: Scene, interactive: boolean): SceneChanges | null => {
   if (interactive) {
-    if (scene.type === 'interactive' || !targetId) return null;
+    if (scene.type === 'interactive') return null;
     return {
       type: 'interactive',
       choix: [
-        { libelle: 'Choix 1', cible: targetId },
-        { libelle: 'Choix 2', cible: targetId },
+        { libelle: 'Choix 1', cible: null },
+        { libelle: 'Choix 2', cible: null },
       ],
     };
   }
@@ -91,7 +87,7 @@ export const linkSceneChanges = (scene: Scene, outputKey: string, targetId: stri
   if (scene.type === 'interactive') {
     const index = Number(outputKey.replace('choix-', ''));
     const choix = scene.choix ?? [];
-    if (!outputKey.startsWith('choix-') || index < 0 || index >= choix.length || !targetId) return null;
+    if (!outputKey.startsWith('choix-') || index < 0 || index >= choix.length) return null;
     return { choix: choix.map((c, i) => (i === index ? { ...c, cible: targetId } : c)) };
   }
   if (outputKey !== 'suivant') return null;

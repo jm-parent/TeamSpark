@@ -59,6 +59,26 @@ body {
   margin-bottom: 12px;
 }
 
+/* Vignette de maquette dans un nœud : hauteur fixe, le rendu est mis à l'échelle par ScenePreview. */
+.tl-thumb {
+  height: 124px;
+  overflow: hidden;
+  border-radius: 6px;
+  margin: 8px 10px 10px;
+  background: #0b0d12;
+}
+
+.tl-thumb-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 8px;
+  font-size: 12px;
+  color: var(--muted, #8a8f98);
+  border: 1px dashed #3a3f4a;
+}
+
 .tl-title {
   margin: 0 auto 0 0;
   font-size: 1.05rem;
@@ -115,6 +135,14 @@ body {
 .tl-links path {
   fill: none;
   stroke-width: 2;
+}
+
+/* Zone de clic invisible autour de chaque lien ; la règle de .tl-links path est plus générale. */
+.tl-links .tl-link-hit {
+  stroke: transparent;
+  stroke-width: 14;
+  pointer-events: stroke;
+  cursor: context-menu;
 }
 
 .tl-link-classic { stroke: var(--tl-classic); }
