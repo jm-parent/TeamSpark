@@ -485,13 +485,13 @@ test('insérer une scène refuse une position invalide, douze scènes ou un autr
   assert.match((await res.json()).error, /12/);
 });
 
-test('insérer une scène est refusé pendant une génération', async () => {
+test('insérer une scène pendant une génération est accepté (201)', async () => {
   let hold = false;
   const app = makeApp({ startWorker: (args) => { if (!hold) fakeWorker(args); } }, 30);
   const id = await doneJob(app);
   hold = true;
   assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s1/regenerate`)).status, 202);
-  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes`, { index: 0 })).status, 409);
+  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes`, { index: 0 })).status, 201);
 });
 
 test('réordonner les scènes enregistre le nouvel ordre ; un ordre incomplet ou inconnu est refusé', async () => {

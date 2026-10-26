@@ -428,7 +428,7 @@ export function StoryboardTimelineScreen({
           <i className={`fa-solid ${previews ? 'fa-eye' : 'fa-eye-slash'}`} aria-hidden="true" />{' '}
           {previews ? 'Maquettes affichées' : 'Maquettes masquées'}
         </button>
-        {editable && (
+        {linkable && (
           <button type="button" onClick={() => void addEmptyScene()} disabled={scenes.length >= 12}>
             <i className="fa-solid fa-plus" aria-hidden="true" /> Ajouter une scène vide
           </button>

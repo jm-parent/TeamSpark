@@ -140,8 +140,27 @@ async function runStoryboard({ jobDir, ask, emit }) {
   writeAtomic(path, JSON.stringify(result.value, null, 2));
   emit({ type: 'step', id: 'plan' });
 
+  const planned = new Set(result.value.scenes.map((s) => s.id));
   await produceMockups({ ask, storyboard: result.value, save: saveMockups(path), emit });
+  await produceAddedMockups({ ask, path, planned, emit });
   emit({ type: 'done' });
+}
+
+// Les scènes ajoutées pendant la génération ne sont pas dans la liste de départ : on les relit sur le disque et on
+// génère celles qui n'ont pas encore de maquette. `planned` évite de refaire une scène déjà tentée (en échec compris).
+export async function produceAddedMockups({ ask, path, planned, emit = () => {} }) {
+  for (;;) {
+    const current = readJson(path);
+    const index = current.scenes.findIndex((s) => !s.html && !planned.has(s.id));
+    if (index < 0) return;
+    planned.add(current.scenes[index].id);
+    emit({ type: 'log', text: `Maquette de la scène ajoutée ${index + 1}/${current.scenes.length}` });
+    try {
+      await produceMockup({ ask, storyboard: current, index, save: saveMockups(path), emit });
+    } catch (e) {
+      emit({ type: 'warning', text: `Scène ${index + 1} : maquette indisponible (${e.message})` });
+    }
+  }
 }
 
 // Régénère la maquette d'une seule scène, dans le storyboard existant (les autres scènes sont conservées).

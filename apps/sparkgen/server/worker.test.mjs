@@ -164,6 +164,37 @@ describe('régénération d’une scène', () => {
   });
 });
 
+describe('scènes ajoutées pendant la génération', () => {
+  test('une scène ajoutée pendant le run reçoit sa maquette ; une maquette en échec n’est pas relancée', async () => {
+    const dir = jobWithScript();
+    const path = join(dir, 'storyboard.json');
+    const asked = [];
+    // Pendant la maquette de la scène 1, l'utilisateur ajoute une scène (position 1) ; la scène 2 du plan est ensuite en échec.
+    const replies = [JSON.stringify(PLAN), '<div>Un</div>', '<script>x</script>', '<div>Ajoutée</div>'];
+    const events = [];
+    await runWorker({
+      mode: 'storyboard',
+      jobDir: dir,
+      ask: async (prompt) => {
+        asked.push(prompt);
+        const reply = replies.shift();
+        if (asked.length === 2) {
+          const sb = read(dir);
+          sb.scenes.splice(1, 0, { ...sb.scenes[1], id: 'ajoutee', titre: 'Ajoutée' });
+          delete sb.scenes[1].html;
+          writeFileSync(path, JSON.stringify(sb));
+        }
+        return reply;
+      },
+      emit: (e) => events.push(e),
+    });
+    const sb = read(dir);
+    assert.equal(sb.scenes.find((s) => s.id === 'ajoutee').html, '<div>Ajoutée</div>');
+    assert.equal(asked.length, 4);
+    assert.equal(events.at(-1).type, 'done');
+  });
+});
+
 describe('prompts', () => {
   test('une palette de scène est imposée dans le prompt de maquette', () => {
     const prompt = buildSceneHtmlPrompt({ storyboard: storyboard([scene('s1', { palette: ['#ff0000'] }), scene('s2')]), index: 0 });

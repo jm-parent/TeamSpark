@@ -123,6 +123,7 @@ function SceneEditor({
   theme,
   generating,
   finished,
+  addable,
   onSelect,
   onChanged,
   onInsert,
@@ -141,6 +142,7 @@ function SceneEditor({
   theme: Theme;
   generating: boolean;
   finished: boolean;
+  addable: boolean;
   onSelect: (id: string) => void;
   onChanged: () => void;
   onInsert: (index: number) => void;
@@ -235,7 +237,7 @@ function SceneEditor({
             </ol>
           </li>
         ))}
-        {finished && (
+        {addable && (
           <li
             className={dropAt === scenes.length ? 'strip-end drop-before' : 'strip-end'}
             onDragOver={(e) => dragOver(e, scenes.length)}
@@ -647,6 +649,7 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
           theme={storyboard.theme}
           generating={!finished}
           finished={editable}
+          addable={!frozen}
           onSelect={switchScene}
           onDirtyChange={setSceneDirty}
           onChanged={() => setRefreshKey((k) => k + 1)}

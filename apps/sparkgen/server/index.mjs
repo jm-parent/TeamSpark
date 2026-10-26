@@ -499,13 +499,11 @@ export function createApp({
     }
   });
 
-  // Insère une scène vide à la position `index` (0 à n, n = en fin de liste). Refusée pendant une génération.
+  // Insère une scène vide à la position `index` (0 à n, n = en fin de liste). Pendant une génération, le worker produit sa maquette ensuite.
   api.post('/jobs/:id/scenes', async (c) => {
     try {
       const job = ownJob(c);
       if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
-      if (ACTIVE_STATUSES.includes(getJob(job.id).status))
-        return c.json({ error: 'Génération en cours : ajoutez la scène une fois la génération terminée.' }, 409);
       const storyboard = readStoryboard(job.id);
       if (!Array.isArray(storyboard?.scenes)) throw new Error('Storyboard introuvable.');
       const body = await readBody(c);
