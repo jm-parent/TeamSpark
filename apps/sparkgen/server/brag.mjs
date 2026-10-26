@@ -1,6 +1,6 @@
 // Vidéo Brag : le skill /brag (apps/sparkgen/skills/brag) fabrique une vidéo Hyperframes à partir des scènes.
 // La session Copilot a des outils, mais chaque demande de permission est filtrée ici : tout ce qui sort du job est refusé.
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -17,13 +17,16 @@ const within = (root, path) => {
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 };
 
+// Le SDK fournit parfois la commande complète (« cat /chemin/x.json ») comme identifiant : on ne garde que l'exécutable.
+const executableName = (identifier) => basename(String(identifier ?? '').trim().split(/\s+/)[0] ?? '');
+
 // Décision de permission pour la session Brag. Lecture : job et skills. Écriture : job seulement.
 // Shell : commandes de la liste, sans redirection d'écriture (le skill écrit avec l'outil d'écriture).
 export function decideBragPermission(request, { jobDir, skillsDirs = [BRAG_SKILLS_DIR] }) {
   const deny = (feedback) => ({ kind: 'reject', feedback });
   switch (request?.kind) {
     case 'shell': {
-      const names = (request.commands ?? []).map((c) => c.identifier);
+      const names = (request.commands ?? []).map((c) => executableName(c.identifier));
       if (names.length === 0 || names.some((n) => !SHELL_COMMANDS.has(n))) return deny('Commande non autorisée pour Brag.');
       if (request.hasWriteFileRedirection) return deny('Redirection d’écriture non autorisée : utilise l’outil d’écriture.');
       return { kind: 'approved' };

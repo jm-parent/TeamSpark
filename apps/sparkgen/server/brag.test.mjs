@@ -17,6 +17,11 @@ test('Brag : commandes autorisées, redirections et commandes inconnues refusée
   assert.equal(decideBragPermission(shell(['curl']), opts).kind, 'reject');
   assert.equal(decideBragPermission(shell(['npx'], true), opts).kind, 'reject');
   assert.equal(decideBragPermission(shell([]), opts).kind, 'reject');
+  // Le SDK peut mettre la commande complète, avec ses arguments, dans identifier.
+  assert.equal(decideBragPermission(shell([`cat ${join(jobDir, 'storyboard.json')}`]), opts).kind, 'approved');
+  assert.equal(decideBragPermission(shell(['echo test']), opts).kind, 'approved');
+  assert.equal(decideBragPermission(shell(['/usr/bin/cat x.json']), opts).kind, 'approved');
+  assert.equal(decideBragPermission(shell(['curl https://example.com']), opts).kind, 'reject');
 });
 
 test('Brag : écriture seulement dans le job', () => {
