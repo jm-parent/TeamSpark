@@ -13,26 +13,26 @@ test('HyperFrames : commandes autorisées, redirections et commandes inconnues r
     commands: identifiers.map((identifier) => ({ identifier })),
     hasWriteFileRedirection,
   });
-  assert.equal(decideHyperframesPermission(shell(['npx']), opts).kind, 'approved');
-  assert.equal(decideHyperframesPermission(shell(['npx', 'hyperframes']), opts).kind, 'approved');
+  assert.equal(decideHyperframesPermission(shell(['npx']), opts).kind, 'approve-once');
+  assert.equal(decideHyperframesPermission(shell(['npx', 'hyperframes']), opts).kind, 'approve-once');
   assert.equal(decideHyperframesPermission(shell(['curl']), opts).kind, 'reject');
   assert.equal(decideHyperframesPermission(shell(['npx'], true), opts).kind, 'reject');
   assert.equal(decideHyperframesPermission(shell([]), opts).kind, 'reject');
   // Le SDK peut mettre la commande complète, avec ses arguments, dans identifier.
-  assert.equal(decideHyperframesPermission(shell([`cat ${join(jobDir, 'storyboard.json')}`]), opts).kind, 'approved');
-  assert.equal(decideHyperframesPermission(shell(['/usr/bin/cat x.json']), opts).kind, 'approved');
+  assert.equal(decideHyperframesPermission(shell([`cat ${join(jobDir, 'storyboard.json')}`]), opts).kind, 'approve-once');
+  assert.equal(decideHyperframesPermission(shell(['/usr/bin/cat x.json']), opts).kind, 'approve-once');
   assert.equal(decideHyperframesPermission(shell(['curl https://example.com']), opts).kind, 'reject');
 });
 
 test('HyperFrames : écriture seulement dans le job', () => {
-  assert.equal(decideHyperframesPermission({ kind: 'write', fileName: join(jobDir, 'hyperframes', 'index.html') }, opts).kind, 'approved');
+  assert.equal(decideHyperframesPermission({ kind: 'write', fileName: join(jobDir, 'hyperframes', 'index.html') }, opts).kind, 'approve-once');
   assert.equal(decideHyperframesPermission({ kind: 'write', fileName: join('data', 'autre', 'x.html') }, opts).kind, 'reject');
   assert.equal(decideHyperframesPermission({ kind: 'write', fileName: join(jobDir, '..', 'x.html') }, opts).kind, 'reject');
 });
 
 test('HyperFrames : lecture dans le job et le skill, rien d\'autre', () => {
-  assert.equal(decideHyperframesPermission({ kind: 'read', path: join(jobDir, 'storyboard.json') }, opts).kind, 'approved');
-  assert.equal(decideHyperframesPermission({ kind: 'read', path: join(skillPath, 'SKILL.md') }, opts).kind, 'approved');
+  assert.equal(decideHyperframesPermission({ kind: 'read', path: join(jobDir, 'storyboard.json') }, opts).kind, 'approve-once');
+  assert.equal(decideHyperframesPermission({ kind: 'read', path: join(skillPath, 'SKILL.md') }, opts).kind, 'approve-once');
   assert.equal(decideHyperframesPermission({ kind: 'read', path: join('C:', 'Users', 'secret.txt') }, opts).kind, 'reject');
 });
 

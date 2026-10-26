@@ -25,12 +25,12 @@ export function decideHyperframesPermission(request, { jobDir, skillsDirs = [] }
       const names = (request.commands ?? []).map((c) => executableName(c.identifier));
       if (names.length === 0 || names.some((n) => !SHELL_COMMANDS.has(n))) return deny('Commande non autorisée pour la vidéo.');
       if (request.hasWriteFileRedirection) return deny('Redirection d’écriture non autorisée : utilise l’outil d’écriture.');
-      return { kind: 'approved' };
+      return { kind: 'approve-once' };
     }
     case 'write':
-      return within(jobDir, request.fileName) ? { kind: 'approved' } : deny('Écriture hors du job refusée.');
+      return within(jobDir, request.fileName) ? { kind: 'approve-once' } : deny('Écriture hors du job refusée.');
     case 'read':
-      return [jobDir, ...skillsDirs].some((root) => within(root, request.path)) ? { kind: 'approved' } : deny('Lecture hors du job refusée.');
+      return [jobDir, ...skillsDirs].some((root) => within(root, request.path)) ? { kind: 'approve-once' } : deny('Lecture hors du job refusée.');
     default:
       return deny('Outil non autorisé pour la vidéo.');
   }
