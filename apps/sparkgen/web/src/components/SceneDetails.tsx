@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Card from '@sparks/ui/Card';
 import { errorMessage, refineScene, regenerateScene, updateScene, type Scene, type Theme } from '../api.ts';
 import { isSceneDirty, regenerateBlockReason, saveStatusLabel } from '../sceneEdit.ts';
@@ -49,6 +49,10 @@ export function SceneDetails({
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
 
   const dirty = isSceneDirty(scene, { description: description.trim(), duree, palette });
   const canApply = finished && busy === null && dirty && description.trim().length > 0;
@@ -249,6 +253,12 @@ export function SceneDetails({
         <span role="status" className="muted small">{saveStatusLabel(dirty, finished)}</span>
       </div>
 
+      {error && (
+        <p ref={errorRef} tabIndex={-1} className="alert" role="alert">
+          {error}
+        </p>
+      )}
+
       <div className="regenerate-row">
         <button
           type="button"
@@ -263,12 +273,6 @@ export function SceneDetails({
           <p id="regenerate-reason" className="muted small m-0">{regenerateReason}</p>
         )}
       </div>
-
-      {error && (
-        <p className="alert" role="alert">
-          {error}
-        </p>
-      )}
 
       {confirming && (
         <div className="modal-backdrop">
