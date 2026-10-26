@@ -188,7 +188,8 @@ a.button {
   overflow: auto;
   white-space: pre-wrap;
   font-size: 0.8rem;
-  background: var(--panel-soft, #f4f4f4);
+  background: var(--field);
+  color: var(--text);
   padding: 0.5rem;
   border-radius: 4px;
 }
