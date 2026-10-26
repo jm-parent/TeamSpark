@@ -23,6 +23,10 @@ COPY apps/sparkgen apps/sparkgen
 ARG GIT_SHA=dev
 RUN HOME=/root npm run sparkgen:build
 
+# Chromium de Playwright, installé en root dans un chemin lisible par `sparks` (le rendu le lance sans SPARKGEN_CHROME_PATH).
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN HOME=/root npx playwright install --with-deps chromium && chmod -R a+rX /ms-playwright
+
 USER sparks
 ENV NODE_ENV=production \
     SPARKGEN_PORT=3002 \
