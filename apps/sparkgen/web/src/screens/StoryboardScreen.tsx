@@ -263,7 +263,7 @@ function SceneEditor({
       </div>
 
       <div className="editor-bar">
-        <span className={`editor-head ${scene.type === 'interactive' ? 'tl-interactive' : 'tl-classic'}`}>
+        <span className="editor-head">
           <span className="tl-node-kind">{scene.type === 'interactive' ? 'Interaction' : 'Scène'}</span>
           <span className="tl-node-title">{scene.titre}</span>
         </span>
