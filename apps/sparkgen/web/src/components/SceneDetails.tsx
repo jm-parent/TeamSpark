@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Card from '@sparks/ui/Card';
 import { errorMessage, refineScene, regenerateScene, updateScene, type Scene, type Theme } from '../api.ts';
+import { isSceneDirty, regenerateBlockReason, saveStatusLabel } from '../sceneEdit.ts';
 
 // Miroir de STORYBOARD_LIMITS et de validateScene (server/storyboard.mjs) : le serveur reste la référence.
 const DUREE_MIN = 5;
@@ -28,18 +29,50 @@ function sliderFill(value: number, min: number, max: number): string {
 
 type Busy = 'save' | 'refine' | 'regenerate' | null;
 
+// Le brouillon reste local ; seule une valeur hexadécimale complète remonte à la palette.
+function PaletteHexInput({
+  color,
+  disabled,
+  onValid,
+}: {
+  color: string;
+  disabled: boolean;
+  onValid: (hex: string) => void;
+}) {
+  const [draft, setDraft] = useState(color);
+  // Resynchronise quand la couleur sauvée change (picker, ou suppression d’une couleur qui décale les index).
+  useEffect(() => setDraft(color), [color]);
+  return (
+    <input
+      type="text"
+      aria-label="Couleur hexadécimale"
+      className="w-24 font-mono text-sm"
+      value={draft}
+      maxLength={7}
+      disabled={disabled}
+      onChange={(e) => {
+        const text = e.target.value;
+        setDraft(text);
+        if (HEX.test(text)) onValid(text.toLowerCase());
+      }}
+    />
+  );
+}
+
 export function SceneDetails({
   jobId,
   scene,
   theme,
   finished,
   onChanged,
+  onDirtyChange,
 }: {
   jobId: string;
   scene: Scene;
   theme: Theme;
   finished: boolean;
   onChanged: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [description, setDescription] = useState(scene.description);
   const [duree, setDuree] = useState(scene.duree);
@@ -48,15 +81,25 @@ export function SceneDetails({
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = dialogRef.current;
+    if (!d) return;
+    if (confirming && !d.open) d.showModal();
+    if (!confirming && d.open) d.close();
+  }, [confirming]);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
 
-  const savedPalette = scene.palette ?? [];
-  const dirty =
-    description.trim() !== scene.description ||
-    duree !== scene.duree ||
-    palette.length !== savedPalette.length ||
-    palette.some((c, i) => c !== savedPalette[i]);
+  const dirty = isSceneDirty(scene, { description: description.trim(), duree, palette });
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
   const canApply = finished && busy === null && dirty && description.trim().length > 0;
   const canRegenerate = finished && busy === null && !dirty;
+  const regenerateReason = regenerateBlockReason(dirty, finished);
   const dureeMax = Math.max(DUREE_MAX, scene.duree);
 
   // Chaque action passe par run : un seul appel à la fois, et l'erreur s'affiche au même endroit.
@@ -106,7 +149,7 @@ export function SceneDetails({
           <label htmlFor="scene-description" className={CARD_TITLE}>
             Description / Prompt visuel
           </label>
-          <span className="text-xs tabular-nums text-fg-2">
+          <span id="scene-description-count" className="text-xs tabular-nums text-fg-2">
             {description.length} / {DESCRIPTION_MAX}
           </span>
         </div>
@@ -115,9 +158,13 @@ export function SceneDetails({
           className="scene-description"
           rows={5}
           maxLength={DESCRIPTION_MAX}
+          aria-describedby="scene-description-count"
           value={description}
           disabled={busy !== null}
           onChange={(e) => setDescription(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && canApply) apply();
+          }}
         />
         <div className="h-1 overflow-hidden rounded-full bg-raised" aria-hidden="true">
           <span className="block h-full bg-accent" style={{ width: `${(description.length / DESCRIPTION_MAX) * 100}%` }} />
@@ -208,7 +255,11 @@ export function SceneDetails({
               disabled={busy !== null}
               onChange={(e) => setPalette(palette.map((c, j) => (j === i ? e.target.value : c)))}
             />
-            <span className="muted small">{color}</span>
+            <PaletteHexInput
+              color={color}
+              disabled={busy !== null}
+              onValid={(hex) => setPalette(palette.map((c, j) => (j === i ? hex : c)))}
+            />
             <button
               type="button"
               className="secondary"
@@ -233,7 +284,7 @@ export function SceneDetails({
 
       <Card>
         <div className={HEAD}>
-          <span className={CARD_TITLE}>Animation &amp; effets</span>
+          <span className={CARD_TITLE}>Transition générée par l’IA</span>
         </div>
         <div className="flex flex-col gap-1 rounded-xl border border-line bg-field p-3">
           <span className="muted small">Script de transition</span>
@@ -245,61 +296,45 @@ export function SceneDetails({
         <button type="button" disabled={!canApply} onClick={apply}>
           {busy === 'save' ? 'Enregistrement…' : 'Appliquer'}
         </button>
-        {!finished ? (
-          <span className="muted small">Modifications disponibles une fois la génération terminée.</span>
-        ) : (
-          dirty && <span className="muted small">Les changements s’appliquent à la prochaine régénération de la maquette.</span>
-        )}
+        <span role="status" className="muted small">{saveStatusLabel(dirty, finished)}</span>
       </div>
+
+      {error && (
+        <p ref={errorRef} tabIndex={-1} className="alert" role="alert">
+          {error}
+        </p>
+      )}
 
       <div className="regenerate-row">
         <button
           type="button"
           className="secondary"
           disabled={!canRegenerate}
-          title={dirty ? 'Appliquez d’abord vos modifications' : undefined}
+          aria-describedby={regenerateReason ? 'regenerate-reason' : undefined}
           onClick={() => setConfirming(true)}
         >
           Régénérer la maquette
         </button>
+        {regenerateReason && (
+          <p id="regenerate-reason" className="muted small m-0">{regenerateReason}</p>
+        )}
       </div>
 
-      {error && (
-        <p className="alert" role="alert">
-          {error}
+      <dialog ref={dialogRef} className="modal" aria-labelledby="regenerate-title" onClose={() => setConfirming(false)}>
+        <h3 id="regenerate-title">Régénérer la maquette ?</h3>
+        <p>
+          La maquette actuelle de cette scène sera remplacée. Le titre, la description, la durée et les couleurs sont
+          conservés.
         </p>
-      )}
-
-      {confirming && (
-        <div className="modal-backdrop">
-          <div
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="regenerate-title"
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                e.stopPropagation();
-                setConfirming(false);
-              }
-            }}
-          >
-            <h3 id="regenerate-title">Régénérer la maquette ?</h3>
-            <p>
-              La maquette actuelle de cette scène sera remplacée. Le titre, la description, la durée et les couleurs sont
-              conservés.
-            </p>
-            <div className="modal-actions">
-              <button type="button" className="secondary" autoFocus onClick={() => setConfirming(false)}>
-                Annuler
-              </button>
-              <button type="button" disabled={busy !== null} onClick={regenerate}>
-                {busy === 'regenerate' ? 'Lancement…' : 'Régénérer'}
-              </button>
-            </div>
-          </div>
+        <div className="modal-actions">
+          <button type="button" className="secondary" autoFocus onClick={() => setConfirming(false)}>
+            Annuler
+          </button>
+          <button type="button" disabled={busy !== null} onClick={regenerate}>
+            {busy === 'regenerate' ? 'Lancement…' : 'Régénérer'}
+          </button>
         </div>
-      )}
+      </dialog>
     </aside>
   );
 }

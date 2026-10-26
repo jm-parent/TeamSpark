@@ -1348,6 +1348,10 @@ button.secondary.danger {
 .apply-row,
 .regenerate-row {
   margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
 }
 
 .palette-row {
@@ -1398,6 +1402,11 @@ button.secondary.danger {
   background: var(--panel);
   border: 1px solid var(--hairline);
   border-radius: 8px;
+  color: inherit;
+}
+
+.modal::backdrop {
+  background: rgb(0 0 0 / 45%);
 }
 
 .modal h3 {
