@@ -119,7 +119,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
       )}
       {!video && (
         <p className="muted small">
-          {storyboard.scenes.length} scène(s) · {seconds(totalSeconds)} · thème « {storyboard.theme.nom} ». Le storyboard sera figé au lancement.
+          {storyboard.scenes.length} scène(s) · {seconds(totalSeconds)}. Le storyboard sera figé au lancement.
         </p>
       )}
       <ol className="video-recap">
