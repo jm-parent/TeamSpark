@@ -29,6 +29,36 @@ function sliderFill(value: number, min: number, max: number): string {
 
 type Busy = 'save' | 'refine' | 'regenerate' | null;
 
+// Le brouillon reste local ; seule une valeur hexadécimale complète remonte à la palette.
+function PaletteHexInput({
+  color,
+  disabled,
+  onValid,
+}: {
+  color: string;
+  disabled: boolean;
+  onValid: (hex: string) => void;
+}) {
+  const [draft, setDraft] = useState(color);
+  // Resynchronise quand la couleur sauvée change (picker, ou suppression d’une couleur qui décale les index).
+  useEffect(() => setDraft(color), [color]);
+  return (
+    <input
+      type="text"
+      aria-label="Couleur hexadécimale"
+      className="w-24 font-mono text-sm"
+      value={draft}
+      maxLength={7}
+      disabled={disabled}
+      onChange={(e) => {
+        const text = e.target.value;
+        setDraft(text);
+        if (HEX.test(text)) onValid(text.toLowerCase());
+      }}
+    />
+  );
+}
+
 export function SceneDetails({
   jobId,
   scene,
@@ -225,7 +255,11 @@ export function SceneDetails({
               disabled={busy !== null}
               onChange={(e) => setPalette(palette.map((c, j) => (j === i ? e.target.value : c)))}
             />
-            <span className="muted small">{color}</span>
+            <PaletteHexInput
+              color={color}
+              disabled={busy !== null}
+              onValid={(hex) => setPalette(palette.map((c, j) => (j === i ? hex : c)))}
+            />
             <button
               type="button"
               className="secondary"
@@ -250,7 +284,7 @@ export function SceneDetails({
 
       <Card>
         <div className={HEAD}>
-          <span className={CARD_TITLE}>Animation &amp; effets</span>
+          <span className={CARD_TITLE}>Transition générée par l’IA</span>
         </div>
         <div className="flex flex-col gap-1 rounded-xl border border-line bg-field p-3">
           <span className="muted small">Script de transition</span>
