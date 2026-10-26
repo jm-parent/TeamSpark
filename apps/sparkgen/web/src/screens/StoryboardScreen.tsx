@@ -5,6 +5,7 @@ import { SceneDetails } from '../components/SceneDetails.tsx';
 import { ScenePreview } from '../components/ScenePreview.tsx';
 import { Mascot } from '../mascot/Mascot.tsx';
 import type { MascotSignal } from '../mascot/mood.ts';
+import { StoryboardWaiting } from './StoryboardWaiting.tsx';
 import { useJob } from '../useJob.ts';
 
 
@@ -443,10 +444,11 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
     return (
       <section className="panel">
         <Mascot signal={mascotSignal} />
-        <p>Rédaction du storyboard…</p>
-        {lastLog && 'text' in lastLog && <p className="muted small">{lastLog.text}</p>}
-        {error && <p className="alert" role="alert">{error}</p>}
-        {cancelButton}
+        <StoryboardWaiting
+          logText={lastLog && 'text' in lastLog ? lastLog.text : undefined}
+          error={error ?? undefined}
+          action={cancelButton}
+        />
       </section>
     );
   }
