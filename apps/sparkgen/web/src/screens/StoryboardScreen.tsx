@@ -108,7 +108,7 @@ function SceneMedia({ scene, generating, small = false }: { scene: Scene; genera
         <ScenePreview html={scene.html} title={scene.titre} />
       ) : (
         <div className={generating ? 'preview-placeholder painting' : 'preview-placeholder'}>
-          {generating ? <PaintingLoader /> : 'Maquette indisponible'}
+          {generating ? <PaintingLoader /> : scene.html ? 'Maquette indisponible' : 'Scène vide : éditez-la pour générer sa maquette'}
         </div>
       )}
     </div>
@@ -222,7 +222,7 @@ function SceneEditor({
                   >
                     <button
                       type="button"
-                      className={['strip-card', s.type === 'interactive' ? 'tl-interactive' : 'tl-classic'].join(' ')}
+                      className={['strip-card', !s.html ? 'tl-empty' : s.type === 'interactive' ? 'tl-interactive' : 'tl-classic'].join(' ')}
                       aria-label={`Scène ${i + 1} : ${s.titre}`}
                       aria-pressed={s.id === scene.id}
                       onClick={() => onSelect(s.id)}

@@ -140,6 +140,7 @@ export function SceneDetails({
     ...scenes.filter((s) => s.id !== scene.id).map((s) => ({ id: s.id, label: s.titre || s.id })),
     ...sorties.map((o) => ({ id: o.id, label: `Fin : ${o.titre || o.id}` })),
   ];
+  const hasPreview = !!scene.html;
   const canRegenerate = finished && busy === null && !dirty;
   const regenerateReason = regenerateBlockReason(dirty, finished);
   const dureeMax = Math.max(DUREE_MAX, scene.duree);
@@ -457,9 +458,9 @@ export function SceneDetails({
           className="secondary"
           disabled={!canRegenerate}
           aria-describedby={regenerateReason ? 'regenerate-reason' : undefined}
-          onClick={() => setConfirming(true)}
+          onClick={hasPreview ? () => setConfirming(true) : regenerate}
         >
-          Régénérer la maquette
+          {hasPreview ? 'Régénérer la maquette' : 'Générer la maquette'}
         </button>
         {regenerateReason && (
           <p id="regenerate-reason" className="muted small m-0">{regenerateReason}</p>

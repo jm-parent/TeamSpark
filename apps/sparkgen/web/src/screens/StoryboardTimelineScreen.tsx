@@ -465,7 +465,7 @@ export function StoryboardTimelineScreen({
             </svg>
 
             {nodes.map((n) => {
-              const variant = n.kind === 'sortie' ? 'tl-sortie' : n.interactive ? 'tl-interactive' : 'tl-classic';
+              const variant = n.kind === 'sortie' ? 'tl-sortie' : !n.scene.html ? 'tl-empty' : n.interactive ? 'tl-interactive' : 'tl-classic';
               const cls = ['tl-node', variant, selectedId === n.id && 'tl-selected'].filter(Boolean).join(' ');
               const title = n.kind === 'scene' ? n.scene.titre : n.sortie.titre;
               const kind = n.kind === 'sortie' ? KIND_LABEL.sortie : n.interactive ? KIND_LABEL.interactive : KIND_LABEL.classic;

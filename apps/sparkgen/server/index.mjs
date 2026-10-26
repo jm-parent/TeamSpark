@@ -543,7 +543,8 @@ export function createApp({
     try {
       const { job, storyboard, index } = ownScene(c);
       if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
-      const copy = { ...storyboard.scenes[index], id: `s${randomUUID().slice(0, 8)}` };
+      const { html: _html, ...rest } = storyboard.scenes[index];
+      const copy = { ...rest, id: `s${randomUUID().slice(0, 8)}` };
       const scenes = [...storyboard.scenes];
       scenes.splice(index + 1, 0, copy);
       const next = { ...storyboard, scenes };

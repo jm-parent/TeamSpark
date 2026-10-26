@@ -50,6 +50,7 @@ body {
   --tl-classic: #3b82f6;
   --tl-interactive: #f59e0b;
   --tl-sortie: #10b981;
+  --tl-empty: #ef4444;
 }
 
 .tl-toolbar {
@@ -193,6 +194,8 @@ body {
 .tl-classic { --aura: var(--tl-classic); }
 .tl-interactive { --aura: var(--tl-interactive); }
 .tl-sortie { --aura: var(--tl-sortie); }
+/* Scène sans maquette : elle reste vide tant qu'elle n'a pas été éditée une première fois. */
+.tl-empty { --aura: var(--tl-empty); }
 
 /* Sélection : halo plus large et plus vif, sans changer la couleur de l'aura. */
 .tl-node.tl-selected {

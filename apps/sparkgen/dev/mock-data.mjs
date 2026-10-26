@@ -14,15 +14,15 @@ export function sceneHtml(titre, couleur) {
 
 export function mockStoryboard(script = MOCK_SCRIPT) {
   const scenes = [
-    { id: 's1', titre: 'Accroche', duree: 3, description: 'Titre animé sur fond sombre', animation: 'fade-in' },
-    { id: 's2', titre: 'Le problème', duree: 4, description: 'Trois icônes qui apparaissent une à une', animation: 'slide-up' },
+    { id: 's1', titre: 'Accroche', duree: 5, description: 'Titre animé sur fond sombre', animation: 'fade-in' },
+    { id: 's2', titre: 'Le problème', duree: 6, description: 'Trois icônes qui apparaissent une à une', animation: 'slide-up' },
     {
-      id: 's3', titre: 'Le choix', type: 'interactive', duree: 4, description: 'Question posée au spectateur',
+      id: 's3', titre: 'Le choix', type: 'interactive', duree: 5, description: 'Question posée au spectateur', animation: 'fade-in',
       choix: [{ libelle: 'La solution', cible: 's4' }, { libelle: 'La démo', cible: 's5' }],
     },
-    { id: 's4', titre: 'La solution', duree: 4, description: 'Logo TeamSpark qui se dessine', animation: 'scale', suivant: 's6' },
-    { id: 's5', titre: 'La démo', duree: 4, description: 'Capture du tableau de bord', animation: 'slide-up', suivant: 's6' },
-    { id: 's6', titre: 'Appel à l’action', duree: 3, description: 'Bouton et URL finale', animation: 'fade-in' },
+    { id: 's4', titre: 'La solution', duree: 6, description: 'Logo TeamSpark qui se dessine', animation: 'scale', suivant: 's6' },
+    { id: 's5', titre: 'La démo', duree: 6, description: 'Capture du tableau de bord', animation: 'slide-up', suivant: 's6' },
+    { id: 's6', titre: 'Appel à l’action', duree: 5, description: 'Bouton et URL finale', animation: 'fade-in' },
   ];
   const palette = ['#1e293b', '#7c3aed', '#f59e0b', '#0ea5e9', '#16a34a', '#be185d'];
   return {

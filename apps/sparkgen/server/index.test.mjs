@@ -493,7 +493,9 @@ test('insérer une scène pendant une génération est accepté (201)', async ()
   const id = await doneJob(app);
   hold = true;
   assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s1/regenerate`)).status, 202);
-  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes`, { index: 0 })).status, 201);
+  const inserted = await send(app, 'POST', `/jobs/${id}/scenes`, { index: 0 });
+  assert.equal(inserted.status, 201);
+  assert.equal('html' in (await inserted.json()).scene, false);
 });
 
 test('réordonner les scènes enregistre le nouvel ordre ; un ordre incomplet ou inconnu est refusé', async () => {
@@ -544,7 +546,7 @@ test('supprimer une scène la retire de la maquette ; la dernière scène ne peu
   assert.deepEqual((await jobOf(app, id)).storyboard.scenes.map((s) => s.id), ['s2']);
 });
 
-test('dupliquer une scène insère sa copie juste après elle, maquette comprise', async () => {
+test('dupliquer une scène insère une copie vide (sans maquette) juste après elle', async () => {
   const app = makeApp({}, 43);
   const id = await doneJob(app);
   assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/zz/duplicate`)).status, 404);
@@ -556,7 +558,7 @@ test('dupliquer une scène insère sa copie juste après elle, maquette comprise
   assert.deepEqual(saved.scenes.map((s) => s.id), ['s1', scene.id, 's2']);
   assert.deepEqual(saved.scenes[1], scene);
   assert.equal(saved.scenes[1].description, saved.scenes[0].description);
-  assert.equal(saved.scenes[1].html, saved.scenes[0].html);
+  assert.equal('html' in saved.scenes[1], false);
 });
 
 test('dupliquer une scène est accepté pendant une génération', async () => {
