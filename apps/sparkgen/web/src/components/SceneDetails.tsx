@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Card from '@sparks/ui/Card';
 import { errorMessage, refineScene, regenerateScene, updateScene, type Scene, type Theme } from '../api.ts';
+import { isSceneDirty, regenerateBlockReason } from '../sceneEdit.ts';
 
 // Miroir de STORYBOARD_LIMITS et de validateScene (server/storyboard.mjs) : le serveur reste la référence.
 const DUREE_MIN = 5;
@@ -49,12 +50,7 @@ export function SceneDetails({
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
 
-  const savedPalette = scene.palette ?? [];
-  const dirty =
-    description.trim() !== scene.description ||
-    duree !== scene.duree ||
-    palette.length !== savedPalette.length ||
-    palette.some((c, i) => c !== savedPalette[i]);
+  const dirty = isSceneDirty(scene, { description: description.trim(), duree, palette });
   const canApply = finished && busy === null && dirty && description.trim().length > 0;
   const canRegenerate = finished && busy === null && !dirty;
   const dureeMax = Math.max(DUREE_MAX, scene.duree);
