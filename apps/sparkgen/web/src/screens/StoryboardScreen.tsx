@@ -261,9 +261,9 @@ function SceneEditor({
       </div>
 
       <div className="editor-bar">
-        <span className="editor-title">
-          <span className="dot" aria-hidden="true" />
-          Scène {index + 1} · {scene.titre}
+        <span className={`editor-head ${scene.type === 'interactive' ? 'tl-interactive' : 'tl-classic'}`}>
+          <span className="tl-node-kind">{scene.type === 'interactive' ? 'Interaction' : 'Scène'}</span>
+          <span className="tl-node-title">{scene.titre}</span>
         </span>
         <span className="duration-chip">{scene.duree} sec</span>
         <span className="muted small">

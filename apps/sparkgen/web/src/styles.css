@@ -45,7 +45,8 @@ body {
 }
 
 /* Timeline : nœuds, ports et liens. Géométrie partagée avec StoryboardTimelineScreen.tsx (NODE_W, HEADER_H, ROW_H). */
-.tl-screen {
+.tl-screen,
+.editor-bar {
   --tl-classic: #3b82f6;
   --tl-interactive: #f59e0b;
   --tl-sortie: #10b981;
@@ -1549,9 +1550,16 @@ button.secondary.danger {
   margin-bottom: 16px;
 }
 
-.editor-title {
+.editor-head {
   display: inline-flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.25;
+  min-width: 0;
+}
+
+.editor-head .tl-node-title {
+  font-size: 1rem;
   font-weight: 600;
 }
 
