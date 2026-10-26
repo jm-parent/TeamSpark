@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Card from '@sparks/ui/Card';
 import { errorMessage, refineScene, regenerateScene, updateScene, type Scene, type Theme } from '../api.ts';
-import { isSceneDirty, regenerateBlockReason } from '../sceneEdit.ts';
+import { isSceneDirty, regenerateBlockReason, saveStatusLabel } from '../sceneEdit.ts';
 
 // Miroir de STORYBOARD_LIMITS et de validateScene (server/storyboard.mjs) : le serveur reste la référence.
 const DUREE_MIN = 5;
@@ -242,11 +242,7 @@ export function SceneDetails({
         <button type="button" disabled={!canApply} onClick={apply}>
           {busy === 'save' ? 'Enregistrement…' : 'Appliquer'}
         </button>
-        {!finished ? (
-          <span className="muted small">Modifications disponibles une fois la génération terminée.</span>
-        ) : (
-          dirty && <span className="muted small">Les changements s’appliquent à la prochaine régénération de la maquette.</span>
-        )}
+        <span role="status" className="muted small">{saveStatusLabel(dirty, finished)}</span>
       </div>
 
       <div className="regenerate-row">
