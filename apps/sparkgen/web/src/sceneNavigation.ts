@@ -1,3 +1,8 @@
+// `ask` est injecté pour pouvoir tester sans fenêtre de confirmation.
+export function confirmSceneSwitch(dirty: boolean, ask: () => boolean): boolean {
+  return !dirty || ask();
+}
+
 // Sans boucle : au premier ou au dernier plan, la sélection reste en place.
 export function neighbourSceneId(ids: string[], currentId: string, step: -1 | 1): string {
   const i = ids.indexOf(currentId);

@@ -35,12 +35,14 @@ export function SceneDetails({
   theme,
   finished,
   onChanged,
+  onDirtyChange,
 }: {
   jobId: string;
   scene: Scene;
   theme: Theme;
   finished: boolean;
   onChanged: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [description, setDescription] = useState(scene.description);
   const [duree, setDuree] = useState(scene.duree);
@@ -55,6 +57,9 @@ export function SceneDetails({
   }, [error]);
 
   const dirty = isSceneDirty(scene, { description: description.trim(), duree, palette });
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
   const canApply = finished && busy === null && dirty && description.trim().length > 0;
   const canRegenerate = finished && busy === null && !dirty;
   const regenerateReason = regenerateBlockReason(dirty, finished);

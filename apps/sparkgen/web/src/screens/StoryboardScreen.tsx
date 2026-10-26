@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { deleteScene, duplicateScene, insertScene, reorderScenes, type Scene, type Storyboard, type Theme } from '../api.ts';
-import { moveSceneId, neighbourSceneId } from '../sceneNavigation.ts';
+import { confirmSceneSwitch, moveSceneId, neighbourSceneId } from '../sceneNavigation.ts';
 import { SceneDetails } from '../components/SceneDetails.tsx';
 import { ScenePreview } from '../components/ScenePreview.tsx';
 import { Mascot } from '../mascot/Mascot.tsx';
@@ -146,6 +146,7 @@ function SceneEditor({
   onReorder,
   onDuplicate,
   onDelete,
+  onDirtyChange,
   statusSlot,
   videoSlot,
 }: {
@@ -161,6 +162,7 @@ function SceneEditor({
   onReorder: (ids: string[]) => void;
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
+  onDirtyChange: (dirty: boolean) => void;
   statusSlot?: ReactNode;
   videoSlot?: ReactNode;
 }) {
@@ -328,6 +330,7 @@ function SceneEditor({
             theme={theme}
             finished={finished}
             onChanged={onChanged}
+            onDirtyChange={onDirtyChange}
           />
         </div>
       </div>
@@ -358,6 +361,19 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
   const [choice, setChoice] = useState<string>();
   const selected = storyboard?.scenes.find((s) => s.id === choice) ?? storyboard?.scenes[0];
   const selectedId = selected?.id ?? null;
+  // Modifications non enregistrées de la scène ouverte (remontées par SceneDetails).
+  const [sceneDirty, setSceneDirty] = useState(false);
+
+  // Toute sélection d'une autre scène passe ici : les modifications non enregistrées sont perdues, on demande d'abord.
+  const switchScene = useCallback(
+    (id: string) => {
+      if (id === selectedId) return;
+      if (!confirmSceneSwitch(sceneDirty, () => window.confirm('Des modifications ne sont pas enregistrées. Quitter cette scène ?'))) return;
+      setSceneDirty(false);
+      setChoice(id);
+    },
+    [selectedId, sceneDirty],
+  );
 
   // Les flèches passent d'une scène à l'autre.
   useEffect(() => {
@@ -366,12 +382,12 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
     const onKey = (e: KeyboardEvent) => {
       // Les champs de saisie et la popup de confirmation gèrent leurs propres touches.
       if (e.target instanceof Element && e.target.closest('input, textarea, select, [role="dialog"]')) return;
-      if (e.key === 'ArrowLeft') setChoice(neighbourSceneId(ids, selectedId, -1));
-      else if (e.key === 'ArrowRight') setChoice(neighbourSceneId(ids, selectedId, 1));
+      if (e.key === 'ArrowLeft') switchScene(neighbourSceneId(ids, selectedId, -1));
+      else if (e.key === 'ArrowRight') switchScene(neighbourSceneId(ids, selectedId, 1));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [storyboard, selectedId]);
+  }, [storyboard, selectedId, switchScene]);
 
   // Pendant la génération, l'annulation reste sur place ; la sortie passe par le fil d'ariane.
   const cancelButton = !finished ? (
@@ -385,7 +401,7 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
     try {
       const { scene } = await insertScene(jobId, index);
       await reload();
-      setChoice(scene.id);
+      switchScene(scene.id);
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'Ajout de la scène impossible.');
     }
@@ -407,7 +423,7 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
     try {
       const { scene } = await duplicateScene(jobId, sceneId);
       await reload();
-      setChoice(scene.id);
+      switchScene(scene.id);
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'Duplication de la scène impossible.');
     }
@@ -423,7 +439,11 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
     try {
       await deleteScene(jobId, sceneId);
       await reload();
-      if (selectedId === sceneId) setChoice(fallback);
+      if (selectedId === sceneId) {
+        // La scène supprimée emporte ses modifications : la suivante s'ouvre sans demander.
+        setSceneDirty(false);
+        setChoice(fallback);
+      }
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'Suppression de la scène impossible.');
     }
@@ -492,7 +512,8 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
           theme={storyboard.theme}
           generating={!finished}
           finished={editable}
-          onSelect={setChoice}
+          onSelect={switchScene}
+          onDirtyChange={setSceneDirty}
           onChanged={() => setRefreshKey((k) => k + 1)}
           onInsert={insert}
           onReorder={reorder}
