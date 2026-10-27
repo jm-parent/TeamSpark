@@ -58,6 +58,24 @@ Personnalisez sa couleur, son chapeau et ses lunettes, ou masquez-le : ses messa
 
 Le fonctionnement et les échanges entre le portail, Studio et l’extension sont décrits dans [`docs/architecture.md`](docs/architecture.md).
 
+## StoryBoard : un script, une timeline, une vidéo
+
+StoryBoard (`/gen/`) transforme un script scène par scène en storyboard. Partez d’une histoire préconstruite, dont l’exemple « météo (interactif) », ou rédigez le vôtre, puis générez le plan et les maquettes.
+
+![Écran de saisie du script dans StoryBoard, avec les histoires préconstruites](docs/screenshots/storyboard-script.png)
+
+La **timeline** affiche chaque scène avec sa durée et sa miniature. Une scène d’interaction (orange) propose des choix (par exemple Oui et Non) ; chaque sortie est un point sur le bord droit de la carte, libellé « choix → cible ». Glissez un point vers une carte pour créer le lien ; viser la carte suffit. Un clic droit ou la liste d’actions du panneau latéral donne les mêmes actions : éditer, régénérer la maquette, ajouter ou retirer une sortie, déplacer ou supprimer la scène.
+
+![Timeline StoryBoard : scène de question, carte de choix Oui/Non et scènes reliées, avec le panneau d’actions](docs/screenshots/storyboard-timeline.png)
+
+Les boutons « Générer » produisent trois résultats :
+
+- **Vidéo** : `storyboard-<id>.mp4`, une vidéo linéaire.
+- **HyperFrames** : `storyboard-hyperframes-<id>.mp4`, rendue avec la composition HyperFrames.
+- **Interactif** : une archive `.zip` contenant `segment-N.mp4` pour chaque scène, `index.html` (lecteur avec les boutons de choix superposés aux boutons de la vidéo) et `story.json`. Les segments sont rendus avec HyperFrames, version épinglée dans `apps/sparkgen/package.json`.
+
+Les sorties interactives doivent porter des noms de choix identifiés (ils ne peuvent pas rester « Choix 1 » ou « Choix 2 »), sans quoi la génération échoue avec « Choix introuvable dans la maquette ».
+
 ## Démarrage local
 
 Prérequis : Node.js 24 et npm.
