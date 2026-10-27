@@ -19,19 +19,20 @@
     "@hono/node-server": "^1.13.0",
     "@sparks/auth": "*",
     "hono": "^4.6.0",
+    "hyperframes": "0.8.207",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.64.1",
     "@sparks/ui": "*",
     "@tailwindcss/vite": "^4.1.0",
-    "tailwindcss": "^4.1.0",
     "@types/node": "^26.6.3",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@playwright/test": "^1.64.1",
     "@vitejs/plugin-react": "^6.1.1",
     "concurrently": "^9.0.0",
+    "tailwindcss": "^4.1.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.1"
   }
