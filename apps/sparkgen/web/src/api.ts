@@ -225,9 +225,9 @@ export const regenerateScene = (jobId: string, sceneId: string) =>
     'Régénération de la maquette impossible.',
   );
 
-// Propose une description affinée sans la sauver : l'utilisateur la valide ensuite.
+// Propose une description affinée sans la sauver : l'utilisateur la valide ensuite. Une scène interactive reçoit aussi les libellés des choix proposés.
 export const refineScene = (jobId: string, sceneId: string, description: string) =>
-  request<{ description: string }>(
+  request<{ description: string; choix?: string[] }>(
     `${scenePath(jobId, sceneId)}/refine`,
     {
       method: 'POST',

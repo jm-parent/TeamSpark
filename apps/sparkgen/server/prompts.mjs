@@ -1,4 +1,4 @@
-import { STORYBOARD_LIMITS } from './storyboard.mjs';
+import { CHOIX_MAX, CHOIX_MIN, STORYBOARD_LIMITS } from './storyboard.mjs';
 
 // Le contenu fourni par l'utilisateur est une donnée : on neutralise une éventuelle balise de fermeture pour qu'il ne sorte pas de son bloc.
 const fence = (text) => String(text ?? '').replaceAll('</', '<\\/');
@@ -109,7 +109,8 @@ export function buildSceneHtmlPrompt({ storyboard, index }) {
 export function buildRefineScenePrompt({ storyboard, index, description }) {
   const { theme, scenes } = storyboard;
   const scene = scenes[index];
-  return [
+  const interactive = scene.type === 'interactive';
+  const lines = [
     'Tu es un directeur artistique de vidéos d’animation courtes. Affine la description visuelle d’une scène pour qu’une maquette soit concrète et animable.',
     DATA_RULE,
     '',
@@ -118,6 +119,37 @@ export function buildRefineScenePrompt({ storyboard, index, description }) {
     `<description>\n${fence(description)}\n</description>`,
     '',
     'Réécris la description : plus précise sur ce que l’on voit (éléments, disposition, mouvements, texte affiché), en français, dans le même esprit. Ne change pas le sujet et n’ajoute pas de scène.',
-    `Réponds uniquement par le texte de la description, sans titre, sans guillemets ni bloc Markdown, ${STORYBOARD_LIMITS.descriptionMax} caractères maximum.`,
-  ].join('\n');
+  ];
+  if (!interactive) {
+    lines.push(`Réponds uniquement par le texte de la description, sans titre, sans guillemets ni bloc Markdown, ${STORYBOARD_LIMITS.descriptionMax} caractères maximum.`);
+    return lines.join('\n');
+  }
+  const choix = scene.choix ?? [];
+  lines.push(
+    `Cette scène est interactive : elle pose une question et propose de ${CHOIX_MIN} à ${CHOIX_MAX} choix, affichés comme boutons sur la maquette.`,
+    `Choix actuels : ${choix.map((c) => `« ${fence(c.libelle)} »`).join(', ') || 'aucun'}.`,
+    'Propose les libellés des choix qui correspondent à la description réécrite : court (quelques mots), en français, dans le même ordre logique.',
+    '',
+    'Réponds uniquement dans ce format, sans autre texte ni bloc Markdown :',
+    'DESCRIPTION:',
+    `(la description réécrite, ${STORYBOARD_LIMITS.descriptionMax} caractères maximum)`,
+    'CHOIX:',
+    '- libellé du premier choix',
+    '- libellé du second choix',
+  );
+  return lines.join('\n');
+}
+
+// Lit la réponse du modèle. Une scène interactive répond « DESCRIPTION: … » puis « CHOIX: » suivi de lignes « - libellé ».
+// Le choix n'est gardé que s'il est valide ; sinon seule la description reste.
+export function parseRefinedScene(text, { interactive = false } = {}) {
+  if (!interactive) return { description: text.trim() };
+  const [head, tail] = text.split(/^\s*CHOIX\s*:\s*$/im);
+  const description = head.replace(/^\s*DESCRIPTION\s*:\s*/i, '').trim().slice(0, STORYBOARD_LIMITS.descriptionMax);
+  const choix = (tail ?? '')
+    .split('\n')
+    .map((l) => l.replace(/^\s*[-*]\s*/, '').trim())
+    .filter((l) => l !== '');
+  const valid = choix.length >= CHOIX_MIN && choix.length <= CHOIX_MAX;
+  return valid ? { description, choix } : { description };
 }

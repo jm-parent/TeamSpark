@@ -106,7 +106,7 @@ export function SceneDetails({
     ],
   );
   const [suivant, setSuivant] = useState(suivantValue(scene.suivant));
-  const [proposal, setProposal] = useState<string | null>(null);
+  const [proposal, setProposal] = useState<{ description: string; choix?: string[] } | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -173,7 +173,7 @@ export function SceneDetails({
   const refine = () =>
     run('refine', async () => {
       setProposal(null);
-      const { description: refined } = await refineScene(jobId, scene.id, description.trim());
+      const refined = await refineScene(jobId, scene.id, description.trim());
       setProposal(refined);
     });
 
@@ -233,18 +233,31 @@ export function SceneDetails({
         {proposal && (
           <div className="proposal">
             <p className="muted small">Proposition d’affinage</p>
-            <p>{proposal}</p>
-            <p className="muted small">« Remplacer » met la proposition dans le champ ; cliquez sur Appliquer pour la sauver.</p>
+            <p>{proposal.description}</p>
+            {proposal.choix && (
+              <>
+                <p className="muted small">Choix proposés</p>
+                <ul>
+                  {proposal.choix.map((libelle, i) => (
+                    <li key={i}>{libelle}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <p className="muted small">« Remplacer » met la proposition dans le formulaire ; cliquez sur Appliquer pour la sauver.</p>
             <div className="modal-actions">
               <button
                 type="button"
                 onClick={() => {
-                  setDescription(proposal);
+                  setDescription(proposal.description);
+                  // Les libellés changent, les cibles déjà choisies sont gardées par position.
+                  if (proposal.choix) setChoix((prev) => proposal.choix!.map((libelle, i) => ({ libelle, cible: prev[i]?.cible ?? '' })));
                   setProposal(null);
                 }}
               >
                 Remplacer
               </button>
+
               <button type="button" className="secondary" onClick={() => setProposal(null)}>
                 Ignorer
               </button>

@@ -10,7 +10,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { requireSession } from '@sparks/auth';
 import { activeJobId, cancelJob, createJob, endJob, getJob, isActiveJob, readRequest, readStoryboard, reopenJob, restoreJob } from './jobs.mjs';
 import { STORYBOARD_LIMITS, validateStoryboard } from './storyboard.mjs';
-import { buildImproveScriptPrompt, buildRefineScenePrompt } from './prompts.mjs';
+import { buildImproveScriptPrompt, buildRefineScenePrompt, parseRefinedScene } from './prompts.mjs';
 import { createSdkAsk, writeAtomic } from './worker.mjs';
 import { killTree, startWorker as defaultStartWorker } from './runner.mjs';
 import { averagesOf, buildRecord, byLogin, createUsageStore, summarizeUsage, toCsv, totalsOf } from './usage.mjs';
@@ -783,19 +783,22 @@ export function createApp({
         return c.json({ error: `Description limitée à ${STORYBOARD_LIMITS.descriptionMax} caractères.` }, 400);
       if (improving.has(account)) return c.json({ error: 'Amélioration déjà en cours.' }, 409);
       let refined;
+      const interactive = storyboard.scenes[index].type === 'interactive';
       try {
         refined = await improve({
           account,
           login,
           token,
           prompt: buildRefineScenePrompt({ storyboard, index, description }),
-          max: STORYBOARD_LIMITS.descriptionMax,
+          // Les libellés des choix suivent la description dans la même réponse.
+          max: STORYBOARD_LIMITS.descriptionMax + (interactive ? 600 : 0),
         });
       } catch {
         return c.json({ error: 'Amélioration impossible.' }, 502);
       }
-      if (refined === '') return c.json({ error: 'Réponse du modèle vide.' }, 502);
-      return c.json({ description: refined });
+      const parsed = parseRefinedScene(refined, { interactive });
+      if (parsed.description === '') return c.json({ error: 'Réponse du modèle vide.' }, 502);
+      return c.json(parsed);
     } catch (err) {
       return fail(c, err, 400);
     }

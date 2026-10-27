@@ -636,3 +636,17 @@ test('affiner : réponse vide ou échec du modèle → 502, description trop lon
   assert.equal(tooLong.status, 400);
   assert.equal((await send(empty, 'POST', `/jobs/${idEmpty}/scenes/zz/refine`, {})).status, 404);
 });
+
+test('affiner une scène interactive propose aussi les libellés des choix ; une réponse sans choix valides garde la description seule', async () => {
+  let reply = 'DESCRIPTION:\nDeux portes au fond.\nCHOIX:\n- Porte rouge\n- Porte bleue';
+  const app = makeApp({ improveScript: async () => reply }, 40);
+  const id = await doneJob(app);
+  assert.equal((await send(app, 'PATCH', `/jobs/${id}/scenes/s1`, { type: 'interactive', choix: [{ libelle: 'A', cible: 's2' }, { libelle: 'B', cible: null }] })).status, 200);
+  const res = await send(app, 'POST', `/jobs/${id}/scenes/s1/refine`, { description: 'Deux portes' });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { description: 'Deux portes au fond.', choix: ['Porte rouge', 'Porte bleue'] });
+
+  reply = 'DESCRIPTION:\nUne seule porte.\nCHOIX:\n- Seule';
+  const one = await (await send(app, 'POST', `/jobs/${id}/scenes/s1/refine`, { description: 'Une porte' })).json();
+  assert.deepEqual(one, { description: 'Une seule porte.' });
+});
