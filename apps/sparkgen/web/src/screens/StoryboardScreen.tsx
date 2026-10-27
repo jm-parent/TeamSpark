@@ -132,7 +132,6 @@ function SceneEditor({
   onDelete,
   onDirtyChange,
   statusSlot,
-  videoSlot,
 }: {
   jobId: string;
   scenes: Scene[];
@@ -150,7 +149,6 @@ function SceneEditor({
   onDelete: (id: string) => void;
   onDirtyChange: (dirty: boolean) => void;
   statusSlot?: ReactNode;
-  videoSlot?: ReactNode;
 }) {
   const index = scenes.findIndex((s) => s.id === scene.id);
   const stripRef = useRef<HTMLOListElement>(null);
@@ -257,7 +255,6 @@ function SceneEditor({
         )}
       </ol>
       {statusSlot && <div className="strip-status">{statusSlot}</div>}
-      {videoSlot && <div className="strip-video">{videoSlot}</div>}
       </div>
 
       <div className="editor-bar">
@@ -453,33 +450,6 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
     setViewMotion(value ? 'to-timeline' : 'to-editor');
     setTimeline(value);
   };
-  const viewTabs = (
-    <div className="view-tabs" role="tablist" aria-label="Vue du storyboard">
-      <button
-        type="button"
-        role="tab"
-        id="view-tab-editor"
-        aria-selected={!timeline}
-        aria-controls="view-panel"
-        tabIndex={timeline ? -1 : 0}
-        onClick={() => showTimeline(false)}
-      >
-        Liste des scènes
-      </button>
-      <button
-        type="button"
-        role="tab"
-        id="view-tab-timeline"
-        aria-selected={timeline}
-        aria-controls="view-panel"
-        tabIndex={timeline ? 0 : -1}
-        onClick={() => showTimeline(true)}
-      >
-        Timeline
-      </button>
-    </div>
-  );
-
   // Toute sélection d'une autre scène passe ici : les modifications non enregistrées sont perdues, on demande d'abord.
   const switchScene = useCallback(
     (id: string) => {
@@ -615,13 +585,44 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
   const allReady = ready === storyboard.scenes.length;
   const videoButton = finished && job?.status === 'done' && (
     <>
-      <button type="button" onClick={onVideo} disabled={!frozen && !allReady}>
+      <button type="button" className="video-btn" onClick={onVideo} disabled={!frozen && !allReady}>
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+          <path d="M8 5.5v13l10.5-6.5z" />
+        </svg>
         {frozen ? 'Voir la vidéo' : 'Générer la vidéo'}
       </button>
       {frozen && <p className="muted small">Storyboard figé : la vidéo a été lancée.</p>}
     </>
   );
-  const videoAction = videoButton && <div className="actions">{videoButton}</div>;
+  const viewTabs = (
+    <div className="view-bar">
+      <div className="view-tabs" role="tablist" aria-label="Vue du storyboard">
+        <button
+          type="button"
+          role="tab"
+          id="view-tab-editor"
+          aria-selected={!timeline}
+          aria-controls="view-panel"
+          tabIndex={timeline ? -1 : 0}
+          onClick={() => showTimeline(false)}
+        >
+          Liste des scènes
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="view-tab-timeline"
+          aria-selected={timeline}
+          aria-controls="view-panel"
+          tabIndex={timeline ? 0 : -1}
+          onClick={() => showTimeline(true)}
+        >
+          Timeline
+        </button>
+      </div>
+      {videoButton && <div className="view-actions">{videoButton}</div>}
+    </div>
+  );
 
   if (timeline) {
     return (
@@ -635,7 +636,6 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
             linkable={!frozen}
             generating={!finished}
             statusSlot={!finished ? progress : undefined}
-            videoSlot={videoButton || undefined}
             onEditScene={(id) => {
               setChoice(id);
               showTimeline(false);
@@ -657,11 +657,9 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
       {job?.status === 'error' && <p className="alert" role="alert">{job.error ?? 'La génération a échoué.'}</p>}
       {job?.status === 'cancelled' && <p className="alert" role="alert">Génération annulée : les maquettes restantes ne seront pas créées.</p>}
       {actionError && <p className="alert" role="alert">{actionError}</p>}
-      {!selected && videoAction}
       {selected && (
         <SceneEditor
           statusSlot={hasStatus ? progress : undefined}
-          videoSlot={videoAction || undefined}
           jobId={jobId}
           scenes={storyboard.scenes}
           sorties={storyboard.sorties ?? []}

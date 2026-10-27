@@ -132,7 +132,6 @@ export function StoryboardTimelineScreen({
   linkable,
   generating,
   statusSlot,
-  videoSlot,
   onEditScene,
   onGenerate,
   onChanged,
@@ -145,7 +144,6 @@ export function StoryboardTimelineScreen({
   linkable: boolean;
   generating: boolean;
   statusSlot?: ReactNode;
-  videoSlot?: ReactNode;
   onEditScene: (sceneId: string) => void;
   onGenerate: (sceneId: string) => void;
   onChanged: () => void;
@@ -521,11 +519,7 @@ export function StoryboardTimelineScreen({
 
   return (
     <section className="panel tl-screen">
-      <div className="tl-toolbar">
-        <h2 className="tl-title">Timeline</h2>
-        {statusSlot}
-        {videoSlot}
-      </div>
+      {statusSlot && <div className="tl-toolbar">{statusSlot}</div>}
       {generating && <p className="muted small">Génération des maquettes en cours : vous pouvez modifier, ajouter et supprimer les scènes dès maintenant.</p>}
       {!linkable && <p className="muted small">Lecture seule : le storyboard est figé.</p>}
       {error && <p className="alert" role="alert">{error}</p>}
