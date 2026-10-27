@@ -14,6 +14,7 @@ import { sanitizeHtml } from './sanitize.mjs';
 import { validateStoryboard } from './storyboard.mjs';
 import { readVideo, renderVideo, writeHyperframes, writeInteractive, writeVideo } from './video.mjs';
 import { planStory, renderInteractive } from './interactive.mjs';
+import { renderSegmentHyperframes } from './hyperframes-render.mjs';
 import { HF_MP4, HF_OUTPUT, decideHyperframesPermission, describeHyperframesActivity, describeToolFailure, hyperframesPrompt } from './hyperframes.mjs';
 
 
@@ -199,7 +200,7 @@ async function runInteractive({ jobDir, emit }) {
       jobDir,
       plan,
       emit,
-      render: ({ scenes, output, labels }) => renderVideo({ jobDir, scenes, output, labels, emit }),
+      render: ({ scenes, output, labels }) => renderSegmentHyperframes({ jobDir, scenes, output, labels, emit }),
       readFile: (path) => readFileSync(path),
       onProgress: (p) => writeInteractive(jobDir, { status: 'rendering', startedAt, ...p }),
     });

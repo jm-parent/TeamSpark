@@ -61,7 +61,7 @@ export function documentFor(html) {
 }
 
 // Exécuté dans la page : pose toutes les animations CSS à l'instant `ms`, sans les laisser avancer.
-function seekAnimations(ms) {
+export function seekAnimations(ms) {
   for (const animation of document.getAnimations()) {
     animation.pause();
     animation.currentTime = ms;
@@ -70,7 +70,7 @@ function seekAnimations(ms) {
 
 // Exécuté dans la page, à la dernière image : boîte de chaque libellé de choix, en pourcentages du cadre.
 // Le plus grand élément qui contient le libellé (et aucun autre) est retenu : c'est la carte du bouton.
-function measureChoices(labels) {
+export function measureChoices(labels) {
   const W = 1280;
   const H = 720;
   const norm = (t) => t.replace(/\s+/g, ' ').trim().toLowerCase();
@@ -93,6 +93,26 @@ function measureChoices(labels) {
     if (!best) return null;
     return { x: round((best.left / W) * 100), y: round((best.top / H) * 100), w: round((best.width / W) * 100), h: round((best.height / H) * 100) };
   });
+}
+
+// Repère les libellés de choix sur la dernière scène sans capturer de vidéo (même logique que renderVideo).
+export async function measureZones({ scenes, labels, launchBrowser = launchChromium }) {
+  const scene = scenes.at(-1);
+  const last = frameCount(scene.duree) - 1;
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage({ viewport: VIEWPORT });
+    await page.setContent(documentFor(scene.html), { waitUntil: 'load' });
+    let zones = null;
+    for (let f = Math.max(0, last - 2 * FPS); f <= last; f++) {
+      await page.evaluate(seekAnimations, (f * 1000) / FPS);
+      const found = await page.evaluate(measureChoices, labels);
+      if (found.every(Boolean)) zones = found;
+    }
+    return zones;
+  } finally {
+    await browser.close();
+  }
 }
 
 export async function launchChromium() {
