@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { createStoryboard, errorMessage, improveScript, SCRIPT_MAX, saveDraft } from '../api.ts';
+import { createExampleStoryboard, createStoryboard, errorMessage, improveScript, SCRIPT_MAX, saveDraft } from '../api.ts';
 import { Mascot } from '../mascot/Mascot.tsx';
 import { TEMPLATES } from '../templates.ts';
 
@@ -71,6 +71,18 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated }: Props) 
     }
   };
 
+  const loadExample = async () => {
+    setCreating(true);
+    setError(null);
+    try {
+      const { id } = await createExampleStoryboard();
+      onCreated(id);
+    } catch (e) {
+      setError(errorMessage(e));
+      setCreating(false);
+    }
+  };
+
   return (
     <section className="panel script">
       <h2>Votre script</h2>
@@ -87,6 +99,9 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated }: Props) 
             {t.label}
           </button>
         ))}
+        <button type="button" className="secondary chip" disabled={busy} onClick={loadExample}>
+          Exemple : météo (interactif)
+        </button>
       </div>
 
       <label>

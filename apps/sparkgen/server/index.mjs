@@ -19,6 +19,7 @@ import { INTERACTIVE_ZIP, planStory } from './interactive.mjs';
 import { HF_MP4 } from './hyperframes.mjs';
 import { SessionError, TITLE_MAX, createSessions, defaultTitle } from './sessions.mjs';
 import { MESSAGE_MAX, createAccessStore } from './access.mjs';
+import { METEO_EXAMPLE } from './examples.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const WEB_DIST = fileURLToPath(new URL('../web/dist', import.meta.url));
@@ -419,6 +420,28 @@ export function createApp({
         // Identifiant de session invalide : aucun brouillon à retirer.
       }
     }
+    return c.json({ id: job.id }, 202);
+  });
+
+  // Exemple préconstruit : un job terminé avec le storyboard interactif de référence, sans appel au modèle.
+  api.post('/storyboards/example', async (c) => {
+    const { account, login } = c.get('user');
+    const running = activeJobId(account);
+    if (running) cancel(running);
+    let job;
+    try {
+      job = createJob({ account, dir: jobsDir });
+    } catch (err) {
+      return fail(c, err);
+    }
+    const startedAt = new Date().toISOString();
+    const storyboard = structuredClone(METEO_EXAMPLE);
+    writeFileSync(join(job.dir, 'request.json'), JSON.stringify({ script: storyboard.script }));
+    writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(storyboard, null, 2));
+    endJob(job.id, 'done');
+    await historyStore
+      .archive(account, { id: job.id, status: 'done', script: storyboard.script, storyboard, createdAt: startedAt, endedAt: new Date().toISOString() })
+      .catch((err) => console.error('[storyboard] historique impossible :', err.message));
     return c.json({ id: job.id }, 202);
   });
 

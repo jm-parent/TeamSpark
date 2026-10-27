@@ -127,6 +127,16 @@ test('un script valide crée un job et expose le storyboard', async () => {
   assert.equal(job.storyboard.scenes.length, 2);
 });
 
+test('l’exemple préconstruit crée un job terminé avec le storyboard interactif météo', async () => {
+  const app = makeApp();
+  const res = await app.request('/api/sparkgen/storyboards/example', { method: 'POST' });
+  assert.equal(res.status, 202);
+  const { id } = await res.json();
+  const job = await (await app.request(`/api/sparkgen/jobs/${id}`)).json();
+  assert.equal(job.status, 'done');
+  assert.equal(job.storyboard.scenes.find((s) => s.type === 'interactive').choix.length, 2);
+});
+
 test('un script vide ou trop long est refusé avec 400', async () => {
   const app = makeApp();
   assert.equal((await post(app, '/storyboards', { script: '   ' })).status, 400);

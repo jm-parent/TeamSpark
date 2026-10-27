@@ -92,6 +92,9 @@ const postScript = (script: string): RequestInit => ({
 export const improveScript = (script: string) =>
   request<{ script: string }>('/script/improve', postScript(script), 'Amélioration impossible.');
 
+// Exemple préconstruit (storyboard interactif fixe) : un job terminé, sans génération.
+export const createExampleStoryboard = () => request<{ id: string }>('/storyboards/example', { method: 'POST' }, 'Chargement de l’exemple impossible.');
+
 // Le sessionId retire le brouillon de la session d'écriture : il est remplacé par le job dans l'historique.
 export const createStoryboard = (script: string, sessionId: string) =>
   request<{ id: string }>(
