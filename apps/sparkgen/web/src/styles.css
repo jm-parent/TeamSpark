@@ -250,6 +250,21 @@ body {
   color: var(--text);
 }
 
+/* Nom du choix et de sa cible, à gauche du port de sortie. */
+.tl-choice-text {
+  flex: 1;
+  min-width: 0;
+  padding-right: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tl-choice-text strong {
+  font-weight: 600;
+  color: var(--aura, var(--text));
+}
+
 /* Ports : un point un peu plus gros que le trait, centré sur le bord du nœud. */
 .tl-port {
   position: absolute;
@@ -270,7 +285,6 @@ body {
 
 .tl-port-out {
   right: -6px;
-  top: 8px;
 }
 
 .tl-menu {
@@ -322,6 +336,12 @@ body {
   margin: 0;
   padding-left: 18px;
   font-size: 0.85rem;
+}
+
+.tl-panel-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

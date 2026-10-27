@@ -31,6 +31,7 @@ const HEADER_H = 44;
 // Ligne « Durée », scènes seulement.
 const META_H = 24;
 const ROW_H = 28;
+const PORT_SIZE = 12;
 // Bandeau repliable de la miniature, puis la vignette et son espace sous elle.
 const THUMB_TOGGLE_H = 28;
 const THUMB_H = 124;
@@ -59,9 +60,13 @@ const outputsTop = (n: TimelineNode, previews: boolean, collapsed: boolean) =>
 const nodeHeight = (n: TimelineNode, previews: boolean, collapsed: boolean) =>
   outputsTop(n, previews, collapsed) + n.outputs.length * ROW_H;
 
+// Points de sortie répartis à équidistance sur toute la hauteur du bord droit, en haut et en bas.
+const outputY = (n: TimelineNode, index: number, previews: boolean, collapsed: boolean) =>
+  (nodeHeight(n, previews, collapsed) * (index + 1)) / (n.outputs.length + 1);
+
 const outputPoint = (n: TimelineNode, index: number, previews: boolean, collapsed: boolean): Position => ({
   x: n.position.x + NODE_W,
-  y: n.position.y + outputsTop(n, previews, collapsed) + ROW_H * (index + 0.5),
+  y: n.position.y + outputY(n, index, previews, collapsed),
 });
 
 const inputPoint = (n: TimelineNode): Position => ({ x: n.position.x, y: n.position.y + HEADER_H / 2 });
@@ -203,10 +208,11 @@ export function StoryboardTimelineScreen({
         });
         return;
       }
+      // Relâcher sur n'importe quelle partie de la carte suffit ; le point d'entrée n'est plus à viser.
       const hit = document
         .elementFromPoint(e.clientX, e.clientY)
-        ?.closest('[data-input-node]')
-        ?.getAttribute('data-input-node');
+        ?.closest('[data-node-id]')
+        ?.getAttribute('data-node-id');
       if (hit && hit !== gesture.fromId) void applyLink(gesture.fromId, gesture.outputKey, hit);
     };
     window.addEventListener('pointermove', onMove);
@@ -517,16 +523,24 @@ export function StoryboardTimelineScreen({
                       )}
                     </div>
                   )}
-                  {n.outputs.map((o, i) => (
+                  {n.outputs.map((o) => (
                     <div key={o.key} className="tl-row">
-                      <span
-                        className="tl-port tl-port-out"
-                        data-output-node={n.id}
-                        data-output-key={o.key}
-                        aria-label={`Sortie ${o.label}`}
-                        onPointerDown={(e) => startLink(e, n, i)}
-                      />
+                      <span className="tl-choice-text" title={`${o.label} → ${labelOf(o.target)}`}>
+                        <strong>{o.label}</strong> → {labelOf(o.target)}
+                      </span>
                     </div>
+                  ))}
+                  {n.outputs.map((o, i) => (
+                    <span
+                      key={`port-${o.key}`}
+                      className="tl-port tl-port-out"
+                      style={{ top: outputY(n, i, previews, collapsedThumbs.has(n.id)) - PORT_SIZE / 2 }}
+                      data-output-node={n.id}
+                      data-output-key={o.key}
+                      aria-label={`Sortie ${o.label}`}
+                      title={`Glisser pour relier « ${o.label} » à une scène`}
+                      onPointerDown={(e) => startLink(e, n, i)}
+                    />
                   ))}
                 </div>
               );
@@ -596,11 +610,20 @@ export function StoryboardTimelineScreen({
                   </li>
                 ))}
               </ul>
-              {selected.kind === 'scene' && (
-                <button type="button" onClick={() => onEditScene(selected.id)}>
-                  Éditer la scène
-                </button>
-              )}
+              <h4 className="tl-panel-sub">Actions</h4>
+              <div className="tl-panel-actions">
+                {menuItems(selected).map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className={`tl-menu-item${item.danger ? ' danger' : ''}`}
+                    disabled={item.disabled}
+                    onClick={item.onSelect}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
             </>
           ) : (
             <p className="muted small">Sélectionnez une scène ou une fin pour voir ses liens. Double-cliquez une scène pour l’éditer.</p>
