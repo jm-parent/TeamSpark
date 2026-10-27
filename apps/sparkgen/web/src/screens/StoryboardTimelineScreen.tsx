@@ -115,10 +115,12 @@ export function StoryboardTimelineScreen({
   const [error, setError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
 
+  // Le polling de génération renvoie un storyboard neuf toutes les secondes : le menu ne se ferme que si sa cible disparaît.
   useEffect(() => {
     setOverrides({});
-    setMenu(null);
-    setLinkMenu(null);
+    const ids = new Set([...(storyboard.scenes ?? []), ...(storyboard.sorties ?? [])].map((s) => s.id));
+    setMenu((m) => (m && ids.has(m.id) ? m : null));
+    setLinkMenu((l) => (l && ids.has(l.fromId) ? l : null));
   }, [storyboard]);
 
   const nodes = useMemo(
