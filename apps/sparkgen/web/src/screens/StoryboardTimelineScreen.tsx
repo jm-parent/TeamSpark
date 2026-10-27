@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { ScenePreview } from '../components/ScenePreview.tsx';
+import { SceneDetails } from '../components/SceneDetails.tsx';
+import { confirmSceneSwitch } from '../sceneNavigation.ts';
 import {
   deleteScene,
   errorMessage,
@@ -111,6 +113,8 @@ export function StoryboardTimelineScreen({
   const [overrides, setOverrides] = useState<Record<string, Position>>({});
   const [gesture, setGesture] = useState<Gesture | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Modifications non enregistrées du formulaire de la scène sélectionnée.
+  const [sceneDirty, setSceneDirty] = useState(false);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [linkMenu, setLinkMenu] = useState<LinkMenu | null>(null);
   // Bouton à deux positions : maquettes affichées dans les nœuds, ou masquées (nœuds plus compacts).
@@ -235,9 +239,17 @@ export function StoryboardTimelineScreen({
     return () => window.removeEventListener('keydown', onKey);
   }, [menu, linkMenu]);
 
+  // Change la sélection ; une scène aux modifications non enregistrées demande confirmation avant d'être quittée.
+  const select = (id: string): boolean => {
+    if (id !== selectedId && !confirmSceneSwitch(sceneDirty, () => window.confirm('Des modifications ne sont pas enregistrées. Quitter cette scène ?'))) return false;
+    setSceneDirty(false);
+    setSelectedId(id);
+    return true;
+  };
+
   const pressNode = (e: ReactPointerEvent, n: TimelineNode) => {
     if (e.button !== 0) return;
-    setSelectedId(n.id);
+    if (!select(n.id)) return;
     setMenu(null);
     setLinkMenu(null);
     if (!linkable) return;
@@ -271,7 +283,7 @@ export function StoryboardTimelineScreen({
 
   const openMenu = (e: ReactMouseEvent, n: TimelineNode) => {
     e.preventDefault();
-    setSelectedId(n.id);
+    if (!select(n.id)) return;
     setLinkMenu(null);
     setMenu({ id: n.id, x: n.position.x + NODE_W + MENU_OFFSET, y: n.position.y });
   };
@@ -597,10 +609,18 @@ export function StoryboardTimelineScreen({
               </span>
               <h3 className="tl-panel-title">{selected.kind === 'scene' ? selected.scene.titre : selected.sortie.titre}</h3>
               {selected.kind === 'scene' && (
-                <>
-                  <p className="muted small">Durée : {selected.scene.duree} sec</p>
-                  <p className="small">{selected.scene.description}</p>
-                </>
+                <SceneDetails
+                  key={selected.scene.id}
+                  jobId={jobId}
+                  scene={selected.scene}
+                  scenes={scenes}
+                  sorties={sorties}
+                  theme={storyboard.theme}
+                  finished={!generating}
+                  editable={linkable}
+                  onChanged={onChanged}
+                  onDirtyChange={setSceneDirty}
+                />
               )}
               <h4 className="tl-panel-sub">Sorties</h4>
               <ul className="tl-panel-outputs">
