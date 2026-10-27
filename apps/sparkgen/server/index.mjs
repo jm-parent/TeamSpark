@@ -534,6 +534,12 @@ export function createApp({
         duree: 5,
       };
       const scenes = [...storyboard.scenes];
+      const prev = scenes[body.index - 1];
+      // La scène précédente (classique) passe par la nouvelle, qui reprend sa cible.
+      if (prev && prev.type !== 'interactive') {
+        scene.suivant = prev.suivant !== undefined ? prev.suivant : (scenes[body.index]?.id ?? null);
+        scenes[body.index - 1] = { ...prev, suivant: scene.id };
+      }
       scenes.splice(body.index, 0, scene);
       const next = { ...storyboard, scenes };
       const checked = validateStoryboard(next);

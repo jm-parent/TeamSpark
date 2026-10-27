@@ -471,8 +471,13 @@ test('insérer une scène vide à une position donnée, ou en fin de liste', asy
   const { storyboard: saved } = await jobOf(app, id);
   assert.deepEqual(saved.scenes.map((s) => s.id), ['s1', scene.id, 's2']);
   assert.equal(saved.scenes[2].description, 'Description s2');
-  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes`, { index: 3 })).status, 201);
-  assert.equal((await jobOf(app, id)).storyboard.scenes.length, 4);
+  assert.equal(saved.scenes[0].suivant, scene.id);
+  assert.equal(saved.scenes[1].suivant, 's2');
+  const end = await (await send(app, 'POST', `/jobs/${id}/scenes`, { index: 3 })).json();
+  const withEnd = (await jobOf(app, id)).storyboard.scenes;
+  assert.equal(withEnd.length, 4);
+  assert.equal(withEnd[2].suivant, end.scene.id);
+  assert.equal(withEnd[3].suivant, null);
 });
 
 test('insérer une scène refuse une position invalide, douze scènes ou un autre compte', async () => {
