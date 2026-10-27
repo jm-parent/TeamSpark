@@ -516,7 +516,7 @@ export function createApp({
     }
   });
 
-  // Insère une scène vide à la position `index` (0 à n, n = en fin de liste). Pendant une génération, le worker produit sa maquette ensuite.
+  // Insère une scène libre (sans entrée ni sortie) à la position `index` (1 à n, n = en fin de liste). Pendant une génération, le worker produit sa maquette ensuite.
   api.post('/jobs/:id/scenes', async (c) => {
     try {
       const job = ownJob(c);
@@ -524,7 +524,7 @@ export function createApp({
       const storyboard = readStoryboard(job.id);
       if (!Array.isArray(storyboard?.scenes)) throw new Error('Storyboard introuvable.');
       const body = await readBody(c);
-      if (!Number.isInteger(body.index) || body.index < 0 || body.index > storyboard.scenes.length)
+      if (!Number.isInteger(body.index) || body.index < 1 || body.index > storyboard.scenes.length)
         return c.json({ error: 'Position de la scène invalide.' }, 400);
       const scene = {
         id: `s${randomUUID().slice(0, 8)}`,
@@ -532,13 +532,13 @@ export function createApp({
         description: "Décrivez ce qu'on voit à l'écran.",
         animation: 'Apparition en fondu, puis mise en avant du texte.',
         duree: 5,
+        suivant: null,
       };
       const scenes = [...storyboard.scenes];
       const prev = scenes[body.index - 1];
-      // La scène précédente (classique) passe par la nouvelle, qui reprend sa cible.
-      if (prev && prev.type !== 'interactive') {
-        scene.suivant = prev.suivant !== undefined ? prev.suivant : (scenes[body.index]?.id ?? null);
-        scenes[body.index - 1] = { ...prev, suivant: scene.id };
+      // La scène précédente garde son enchaînement : une cible implicite (scène suivante dans la liste) est figée sur la scène d'après l'insertion.
+      if (prev.type !== 'interactive' && prev.suivant === undefined) {
+        scenes[body.index - 1] = { ...prev, suivant: scenes[body.index]?.id ?? null };
       }
       scenes.splice(body.index, 0, scene);
       const next = { ...storyboard, scenes };

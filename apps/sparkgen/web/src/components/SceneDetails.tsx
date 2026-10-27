@@ -43,6 +43,12 @@ type Busy = 'save' | 'refine' | 'regenerate' | null;
 // Valeur du select « suivant » : '' = scène suivante dans la liste, FIN = fin de l'histoire, sinon id de scène ou de fin.
 const FIN = '__fin__';
 const suivantValue = (v: string | null | undefined): string => (v === undefined ? '' : v === null ? FIN : v);
+// Choix éditables d'une scène interactive ; une scène classique part de deux choix vides.
+const choixOf = (scene: Scene): { libelle: string; cible: string }[] =>
+  scene.choix?.map((c) => ({ libelle: c.libelle, cible: c.cible ?? '' })) ?? [
+    { libelle: '', cible: '' },
+    { libelle: '', cible: '' },
+  ];
 
 // Le brouillon reste local ; seule une valeur hexadécimale complète remonte à la palette.
 function PaletteHexInput({
@@ -99,13 +105,18 @@ export function SceneDetails({
   const [duree, setDuree] = useState(scene.duree);
   const [palette, setPalette] = useState<string[]>(scene.palette ?? []);
   const [type, setType] = useState<'scene' | 'interactive'>(scene.type ?? 'scene');
-  const [choix, setChoix] = useState<{ libelle: string; cible: string }[]>(
-    scene.choix?.map((c) => ({ libelle: c.libelle, cible: c.cible ?? '' })) ?? [
-      { libelle: '', cible: '' },
-      { libelle: '', cible: '' },
-    ],
-  );
+  const [choix, setChoix] = useState<{ libelle: string; cible: string }[]>(choixOf(scene));
   const [suivant, setSuivant] = useState(suivantValue(scene.suivant));
+  // Le type, les choix et le lien peuvent changer hors du formulaire (menu du timeline) : on repart de la scène enregistrée.
+  const structure = JSON.stringify([scene.type ?? 'scene', scene.choix ?? null, scene.suivant ?? null]);
+  const structureRef = useRef(structure);
+  useEffect(() => {
+    if (structureRef.current === structure) return;
+    structureRef.current = structure;
+    setType(scene.type ?? 'scene');
+    setChoix(choixOf(scene));
+    setSuivant(suivantValue(scene.suivant));
+  }, [structure, scene]);
   const [proposal, setProposal] = useState<{ description: string; choix?: string[] } | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
