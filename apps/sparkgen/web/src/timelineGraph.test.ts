@@ -6,6 +6,7 @@ import {
   defaultPosition,
   linkSceneChanges,
   linkSortie,
+  listPaths,
   removeOutputChanges,
   stripColumns,
   switchTypeChanges,
@@ -31,6 +32,27 @@ test('la bande range chaque scène dans sa colonne de profondeur, les branches p
   ];
   assert.deepEqual(stripColumns(scenes), [0, 1, 2, 3, 3, 4]);
   assert.deepEqual(stripColumns([]), []);
+});
+
+test('les chemins suivent les choix, s’arrêtent aux fins et signalent les boucles et les choix non reliés', () => {
+  const scenes = [
+    interactive('a', ['b', 'c']),
+    scene('b', { suivant: 'd' }),
+    scene('c', { suivant: null }),
+    { ...interactive('d', []), choix: [{ libelle: 'Retour', cible: 'a' }, { libelle: 'Vide', cible: null }] },
+  ];
+  const paths = listPaths({ scenes, sorties: [] });
+  assert.deepEqual(
+    paths.map((p) => [p.steps.map((s) => s.id).join(' > '), p.end]),
+    [
+      ['a > b > d > a', 'boucle'],
+      ['a > b > d', 'non relié'],
+      ['a > c', 'fin'],
+    ],
+  );
+  assert.equal(paths[0].steps[3].choix, 'Retour');
+  assert.equal(paths[2].steps[1].choix, 'C1');
+  assert.deepEqual(listPaths({ scenes: [], sorties: [] }), []);
 });
 
 test('une position enregistrée remplace la position par défaut', () => {

@@ -71,6 +71,50 @@ export const stripColumns = (scenes: Scene[]): number[] => {
   return depth.map((d) => d ?? fallback);
 };
 
+export type PathStep = { id: string; titre: string; choix?: string };
+// `fin` : atteint une fin. `non relié` : un choix sans cible. `boucle` : retour sur une scène déjà vue.
+export type StoryPath = { steps: PathStep[]; end: 'fin' | 'non relié' | 'boucle'; choixNonRelie?: string };
+
+// Tous les chemins depuis la première scène. `choix` porte le libellé du choix emprunté pour atteindre une étape.
+export const listPaths = (storyboard: Pick<Storyboard, 'scenes' | 'sorties'>): StoryPath[] => {
+  if (storyboard.scenes.length === 0) return [];
+  const nodes = buildTimelineNodes(storyboard);
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const paths: StoryPath[] = [];
+  const titreOf = (id: string) => {
+    const n = byId.get(id);
+    return !n ? id : n.kind === 'scene' ? n.scene.titre : n.sortie.titre;
+  };
+  const visit = (id: string, trail: PathStep[], choix?: string) => {
+    if (trail.some((s) => s.id === id)) {
+      paths.push({ steps: [...trail, { id, titre: titreOf(id), choix }], end: 'boucle' });
+      return;
+    }
+    const node = byId.get(id);
+    if (!node) {
+      paths.push({ steps: trail, end: 'non relié' });
+      return;
+    }
+    const next = [...trail, { id, titre: titreOf(id), choix }];
+    if (node.kind === 'sortie') {
+      paths.push({ steps: next, end: 'fin' });
+    } else if (!node.interactive) {
+      const target = node.outputs[0]?.target ?? null;
+      if (target === null) paths.push({ steps: next, end: 'fin' });
+      else visit(target, next);
+    } else if (node.outputs.length === 0) {
+      paths.push({ steps: next, end: 'fin' });
+    } else {
+      for (const o of node.outputs) {
+        if (o.target === null) paths.push({ steps: next, end: 'non relié', choixNonRelie: o.label });
+        else visit(o.target, next, o.label);
+      }
+    }
+  };
+  visit(storyboard.scenes[0].id, []);
+  return paths;
+};
+
 export const canAddOutput = (scene: Scene): boolean =>
   scene.type === 'interactive' && (scene.choix?.length ?? 0) < CHOIX_MAX;
 

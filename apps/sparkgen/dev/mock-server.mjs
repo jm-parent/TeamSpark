@@ -11,7 +11,7 @@ import { createApp } from '../server/index.mjs';
 import { createSessions } from '../server/sessions.mjs';
 import { restoreJob, endJob } from '../server/jobs.mjs';
 import { frameCount, readVideo, videoFile, writeVideo } from '../server/video.mjs';
-import { MOCK_USER, MOCK_SCRIPT, mockStoryboard, mockPlan, sceneHtml } from './mock-data.mjs';
+import { MOCK_USER, MOCK_SCRIPT, mockStoryboard, mockRichStoryboard, mockPlan, sceneHtml } from './mock-data.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const DATA = join(here, '.data');
@@ -103,6 +103,7 @@ const api = createApp({
 const seeds = [
   { id: '00000000-0000-4000-8000-000000000001', script: MOCK_SCRIPT, storyboard: mockStoryboard(), withVideo: false },
   { id: '00000000-0000-4000-8000-000000000002', script: 'Démo produit : un tableau de bord clair.', storyboard: mockPlan('Démo produit : un tableau de bord clair.'), withVideo: true },
+  { id: '00000000-0000-4000-8000-000000000003', script: 'Démo interactive : un parcours à embranchements.', storyboard: mockRichStoryboard(), withVideo: false },
 ];
 for (const seed of seeds) {
   const dir = join(JOBS, seed.id);

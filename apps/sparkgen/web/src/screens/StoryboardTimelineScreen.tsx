@@ -28,12 +28,12 @@ import {
 } from '../timelineGraph.ts';
 
 // Géométrie des nœuds : les ports et les liens se calculent à partir de ces valeurs (voir styles.css, .tl-*).
-const NODE_W = 220;
+export const NODE_W = 220;
 const HEADER_H = 44;
 // Ligne « Durée », scènes seulement.
-const META_H = 24;
+export const META_H = 24;
 const ROW_H = 28;
-const PORT_SIZE = 12;
+export const PORT_SIZE = 12;
 // Bandeau repliable de la miniature, puis la vignette et son espace sous elle.
 const THUMB_TOGGLE_H = 28;
 const THUMB_H = 124;
@@ -59,26 +59,26 @@ const thumbHeight = (collapsed: boolean) =>
 const outputsTop = (n: TimelineNode, previews: boolean, collapsed: boolean) =>
   HEADER_H + (n.kind === 'scene' ? META_H + (previews ? thumbHeight(collapsed) : 0) : 0);
 
-const nodeHeight = (n: TimelineNode, previews: boolean, collapsed: boolean) =>
+export const nodeHeight = (n: TimelineNode, previews: boolean, collapsed: boolean) =>
   outputsTop(n, previews, collapsed) + n.outputs.length * ROW_H;
 
 // Points de sortie répartis à équidistance sur toute la hauteur du bord droit, en haut et en bas.
-const outputY = (n: TimelineNode, index: number, previews: boolean, collapsed: boolean) =>
+export const outputY = (n: TimelineNode, index: number, previews: boolean, collapsed: boolean) =>
   (nodeHeight(n, previews, collapsed) * (index + 1)) / (n.outputs.length + 1);
 
-const outputPoint = (n: TimelineNode, index: number, previews: boolean, collapsed: boolean): Position => ({
+export const outputPoint = (n: TimelineNode, index: number, previews: boolean, collapsed: boolean): Position => ({
   x: n.position.x + NODE_W,
   y: n.position.y + outputY(n, index, previews, collapsed),
 });
 
-const inputPoint = (n: TimelineNode): Position => ({ x: n.position.x, y: n.position.y + HEADER_H / 2 });
+export const inputPoint = (n: TimelineNode): Position => ({ x: n.position.x, y: n.position.y + HEADER_H / 2 });
 
-const curve = (a: Position, b: Position) => {
+export const curve = (a: Position, b: Position) => {
   const dx = Math.max(60, Math.abs(b.x - a.x) / 2);
   return `M ${a.x} ${a.y} C ${a.x + dx} ${a.y}, ${b.x - dx} ${b.y}, ${b.x} ${b.y}`;
 };
 
-const KIND_LABEL = { classic: 'Scène', interactive: 'Interaction', sortie: 'Fin' } as const;
+export const KIND_LABEL = { classic: 'Scène', interactive: 'Interaction', sortie: 'Fin' } as const;
 
 export function StoryboardTimelineScreen({
   jobId,

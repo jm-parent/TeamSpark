@@ -46,6 +46,8 @@ body {
 
 /* Timeline : nœuds, ports et liens. Géométrie partagée avec StoryboardTimelineScreen.tsx (NODE_W, HEADER_H, ROW_H). */
 .tl-screen,
+.recap-tree,
+.recap-paths,
 .editor-bar {
   --tl-classic: #3b82f6;
   --tl-interactive: #f59e0b;
@@ -168,6 +170,11 @@ body {
 
 .tl-link-classic { stroke: var(--tl-classic); }
 .tl-link-interactive { stroke: var(--tl-interactive); }
+
+/* Liens sous les cartes : les cartes sont semi-transparentes pour laisser voir le lien qui passe derrière. */
+.recap-tree .tl-node.tl-readonly {
+  background: color-mix(in srgb, var(--panel) 40%, transparent);
+}
 
 .tl-link-ghost {
   fill: none;
@@ -527,6 +534,294 @@ a.button {
 
 .video-recap {
   padding-left: 1.4em;
+}
+
+.recap-scene {
+  margin-bottom: 10px;
+  font-weight: 400;
+}
+
+.recap-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.recap-badge {
+  font-size: 0.75em;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  color: #f59e0b;
+}
+
+.recap-desc summary {
+  cursor: pointer;
+}
+
+/* Arbre du récapitulatif : même canevas que la timeline, en lecture seule. La hauteur reste fixe pour que le zoom ne change que le contenu. */
+.recap-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 12px 0 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.recap-tabs button {
+  appearance: none;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  margin-bottom: -1px;
+  padding: 8px 12px;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.recap-tabs button:hover {
+  color: var(--text);
+}
+
+.recap-tabs button[aria-selected='true'] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+.recap-tabs button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.recap-tabpanel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-top: 12px;
+}
+
+.recap-tabpanel > .recap-tree-wrap,
+.recap-tabpanel > .video-recap,
+.recap-tabpanel > .recap-paths {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.recap-tabpanel > .video-recap,
+.recap-tabpanel > .recap-paths {
+  overflow: auto;
+}
+
+/* Chemins : une ligne par parcours possible, les parcours qui ne finissent pas par une fin sont signalés en ambre. */
+.recap-paths {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recap-path {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border-left: 4px solid var(--tl-sortie);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.recap-path-warn {
+  border-left-color: var(--tl-interactive);
+}
+
+.recap-path-num {
+  flex: 0 0 auto;
+  min-width: 1.6em;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
+
+.recap-path-steps {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recap-path-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.recap-path-steps li + li::before {
+  content: '→';
+  opacity: 0.5;
+}
+
+.recap-path-choice {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.85em;
+  background: var(--tl-interactive);
+  color: #1f1300;
+}
+
+.recap-path-end {
+  flex: 0 0 auto;
+  font-size: 0.85em;
+  opacity: 0.8;
+}
+
+.recap-path-end-fin {
+  color: var(--tl-sortie);
+  font-weight: 600;
+}
+
+
+/* Récapitulatif plein écran : l'arbre (ou la liste) prend la place restante, les blocs du haut et du bas gardent leur taille.
+   La hauteur soustrait l'en-tête de l'application (approximation). */
+.recap-panel {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: calc(100dvh - 9.25rem);
+  min-height: 420px;
+}
+
+.recap-panel > * {
+  flex-shrink: 0;
+}
+
+.recap-panel > .recap-tabpanel {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.recap-tree-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 16px;
+}
+
+.recap-tree {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  overflow: hidden;
+  cursor: grab;
+}
+
+.recap-tree-pan {
+  position: relative;
+}
+
+.recap-tree.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.recap-tree-toolbar {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+}
+
+.recap-tree-toolbar button {
+  min-width: 28px;
+  padding: 2px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.recap-tree-toolbar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.recap-tree-zoom {
+  min-width: 44px;
+  text-align: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tl-node.tl-readonly,
+.tl-node.tl-readonly .tl-port-out {
+  cursor: default;
+}
+
+.recap-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 6px 0;
+  overflow: hidden;
+}
+
+.recap-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent, #f5a524);
+  opacity: 0.7;
+}
+
+.recap-branches {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+}
+
+.recap-branch {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85em;
+  padding: 4px 10px;
+  border-left: 2px solid #f59e0b;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 4px;
+}
+
+.recap-branch-label {
+  font-weight: 600;
+}
+
+.recap-branch-arrow {
+  color: var(--muted, #8a8f98);
+}
+
+.recap-branch-target {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .spacer {
