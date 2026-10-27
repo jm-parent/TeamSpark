@@ -94,6 +94,7 @@ export const improveScript = (script: string) =>
 
 // Exemple préconstruit (storyboard interactif fixe) : un job terminé, sans génération.
 export const createExampleStoryboard = () => request<{ id: string }>('/storyboards/example', { method: 'POST' }, 'Chargement de l’exemple impossible.');
+export const createBranchingExampleStoryboard = () => request<{ id: string }>('/storyboards/example/embranchements', { method: 'POST' }, 'Chargement de l’exemple impossible.');
 
 // Le sessionId retire le brouillon de la session d'écriture : il est remplacé par le job dans l'historique.
 export const createStoryboard = (script: string, sessionId: string) =>
@@ -197,14 +198,6 @@ export const insertScene = (jobId: string, index: number) =>
 
 export const deleteScene = (jobId: string, sceneId: string) =>
   request<{ scenes: Scene[] }>(scenePath(jobId, sceneId), { method: 'DELETE' }, 'Suppression de la scène impossible.');
-
-// Copie la scène juste après elle.
-export const duplicateScene = (jobId: string, sceneId: string) =>
-  request<{ scene: Scene }>(
-    `${scenePath(jobId, sceneId)}/duplicate`,
-    { method: 'POST' },
-    'Duplication de la scène impossible.',
-  );
 
 // `ids` doit contenir les ids actuels, dans le nouvel ordre.
 export const reorderScenes = (jobId: string, ids: string[]) =>

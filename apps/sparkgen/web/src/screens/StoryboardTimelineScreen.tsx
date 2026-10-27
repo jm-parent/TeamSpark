@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { CanvasZoomControls } from '../components/CanvasZoomControls.tsx';
 import { ScenePreview } from '../components/ScenePreview.tsx';
+import { Mascot } from '../mascot/Mascot.tsx';
 import { useCanvasView } from '../useCanvasView.ts';
 import { SceneDetails } from '../components/SceneDetails.tsx';
-import { confirmSceneSwitch } from '../sceneNavigation.ts';
+import { confirmSceneSwitch, neighbourSceneId } from '../sceneNavigation.ts';
 import {
   deleteScene,
   errorMessage,
@@ -14,7 +15,6 @@ import {
   type Position,
   type Scene,
   type SceneChanges,
-  type Sortie,
   type Storyboard,
 } from '../api.ts';
 import {
@@ -32,11 +32,16 @@ import {
 
 // Géométrie des nœuds : les ports et les liens se calculent à partir de ces valeurs (voir styles.css, .tl-*).
 export const NODE_W = 220;
+// Durée du zoom de la carte avant l'affichage de l'aperçu (doit correspondre à styles.css).
+const OPEN_ZOOM_MS = 260;
 const HEADER_H = 44;
 // Ligne « Durée », scènes seulement.
 export const META_H = 24;
 const ROW_H = 28;
+// Même espace en bas qu'en haut de la carte (padding de .tl-node-head).
+const NODE_PAD_B = 6;
 export const PORT_SIZE = 12;
+const EXIT_PORT_SIZE = 18;
 // Bandeau repliable de la miniature, puis la vignette et son espace sous elle.
 const THUMB_TOGGLE_H = 28;
 const THUMB_H = 124;
@@ -62,8 +67,11 @@ const thumbHeight = (collapsed: boolean) =>
 const outputsTop = (n: TimelineNode, previews: boolean, collapsed: boolean) =>
   HEADER_H + (n.kind === 'scene' && !isFinNode(n) ? META_H : 0) + (n.kind === 'scene' && previews ? thumbHeight(collapsed) : 0);
 
+// Une scène classique n'affiche pas ses lignes de sortie : son port reste, sans texte « Suivant ».
+const showsOutputRows = (n: TimelineNode) => !isFinNode(n) && (n.kind !== 'scene' || n.interactive);
+
 export const nodeHeight = (n: TimelineNode, previews: boolean, collapsed: boolean) =>
-  outputsTop(n, previews, collapsed) + (isFinNode(n) ? 0 : n.outputs.length * ROW_H);
+  outputsTop(n, previews, collapsed) + (showsOutputRows(n) ? n.outputs.length * ROW_H : 0) + NODE_PAD_B;
 
 // Points de sortie répartis à équidistance sur toute la hauteur du bord droit, en haut et en bas.
 export const outputY = (n: TimelineNode, index: number, previews: boolean, collapsed: boolean) =>
@@ -132,7 +140,7 @@ export function StoryboardTimelineScreen({
   linkable,
   generating,
   statusSlot,
-  onEditScene,
+  renderPreview,
   onGenerate,
   onChanged,
 }: {
@@ -144,7 +152,8 @@ export function StoryboardTimelineScreen({
   linkable: boolean;
   generating: boolean;
   statusSlot?: ReactNode;
-  onEditScene: (sceneId: string) => void;
+  // Aperçu vidéo de la scène en édition (fourni par l'écran parent).
+  renderPreview: (scene: Scene) => ReactNode;
   onGenerate: (sceneId: string) => void;
   onChanged: () => void;
 }) {
@@ -158,10 +167,14 @@ export function StoryboardTimelineScreen({
   const [sceneDirty, setSceneDirty] = useState(false);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [linkMenu, setLinkMenu] = useState<LinkMenu | null>(null);
+  // Édition : l'aperçu remplace le canevas, le panneau de droite reste celui de la timeline.
+  const [editing, setEditing] = useState(false);
   // Bouton à deux positions : maquettes affichées dans les nœuds, ou masquées (nœuds plus compacts).
   const [previews, setPreviews] = useState(true);
   // Miniatures repliées, par nœud (le bandeau reste visible).
   const [collapsedThumbs, setCollapsedThumbs] = useState<ReadonlySet<string>>(() => new Set());
+  // Sortie survolée (ligne du nœud, port ou liste du panneau) : on met en avant son lien.
+  const [hoverOutput, setHoverOutput] = useState<{ nodeId: string; key: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
 
@@ -291,8 +304,43 @@ export function StoryboardTimelineScreen({
     if (id !== selectedId && !confirmSceneSwitch(sceneDirty, () => window.confirm('Des modifications ne sont pas enregistrées. Quitter cette scène ?'))) return false;
     setSceneDirty(false);
     setSelectedId(id);
+    if (!scenes.some((s) => s.id === id)) setEditing(false);
     return true;
   };
+
+  const startEdit = (id: string) => {
+    setMenu(null);
+    if (select(id)) setEditing(true);
+  };
+
+  // Double-clic : la carte zoome d'abord, puis l'aperçu prend la place du canevas.
+  const [opening, setOpening] = useState<string | null>(null);
+  const openTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(openTimer.current), []);
+  const openWithZoom = (id: string) => {
+    setMenu(null);
+    setOpening(id);
+    window.clearTimeout(openTimer.current);
+    openTimer.current = window.setTimeout(() => {
+      setOpening(null);
+      startEdit(id);
+    }, OPEN_ZOOM_MS);
+  };
+
+  // En édition, ← / → passent à la scène voisine.
+  useEffect(() => {
+    if (!editing || !selectedId) return;
+    const ids = scenes.map((s) => s.id);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (e.target instanceof Element && e.target.closest('input, textarea, select, [role="dialog"]')) return;
+      const next = neighbourSceneId(ids, selectedId, e.key === 'ArrowLeft' ? -1 : 1);
+      if (next !== selectedId) select(next);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // select dépend de la scène sélectionnée et de ses modifications : relancé à chaque changement.
+  }, [editing, selectedId, scenes, sceneDirty]);
 
   const pressNode = (e: ReactPointerEvent, n: TimelineNode) => {
     if (e.button !== 0) return;
@@ -406,7 +454,7 @@ export function StoryboardTimelineScreen({
     }
     const scene = n.scene;
     const items: MenuItem[] = [
-      { key: 'edit', label: 'Éditer la scène', onSelect: () => { setMenu(null); onEditScene(scene.id); } },
+      { key: 'edit', label: 'Éditer la scène', onSelect: () => startEdit(scene.id) },
       ...(scene.html ? [] : [{
         key: 'generate',
         label: 'Générer la maquette',
@@ -452,7 +500,8 @@ export function StoryboardTimelineScreen({
       const from = outputPoint(n, i, previews, collapsedThumbs.has(n.id));
       const into = inputPoint(to);
       const kind = n.kind === 'scene' && n.interactive ? 'tl-link-interactive' : 'tl-link-classic';
-      return [{ key: `${n.id}-${o.key}`, d: curve(from, into), cls: kind, fromId: n.id, outputKey: o.key }];
+      const hot = hoverOutput?.nodeId === n.id && hoverOutput.key === o.key;
+      return [{ key: `${n.id}-${o.key}`, d: curve(from, into), cls: hot ? `${kind} tl-link-hot` : kind, fromId: n.id, outputKey: o.key }];
     }),
   );
 
@@ -471,12 +520,12 @@ export function StoryboardTimelineScreen({
   };
 
   // Bloc Actions du panneau : barre d'icônes en tête, sorties en liste dessous.
-  const actionsBlock = selected ? (() => {
+  const editingScene = editing && selected?.kind === 'scene' ? selected.scene : null;
+
+  const actionBar = selected ? (() => {
     const items = menuItems(selected);
     const primary = items.filter((i) => PANEL_PRIMARY_KEYS.includes(i.key));
-    const secondary = items.filter((i) => !PANEL_PRIMARY_KEYS.includes(i.key) && i.key !== 'generate');
     return (
-      <>
         <div className="tl-action-bar" role="toolbar" aria-label="Actions de la scène">
           {primary.map((item) => {
             const label = item.key === 'type' && selected.kind !== 'sortie'
@@ -498,22 +547,60 @@ export function StoryboardTimelineScreen({
             );
           })}
         </div>
-        {secondary.length > 0 && (
-          <div className="tl-panel-actions">
-            {secondary.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                className={`tl-menu-item${item.danger ? ' danger' : ''}`}
-                disabled={item.disabled}
-                onClick={item.onSelect}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        )}
-      </>
+    );
+  })() : null;
+
+  const outputsBlock = selected?.kind === 'scene' && selected.interactive ? (() => {
+    const outputScene = selected;
+    return (
+          <section className="tl-outputs" aria-label="Sorties">
+            <div className="tl-outputs-head">
+              <span>Sorties</span>
+              <span className="muted small">{outputScene.outputs.length}</span>
+            </div>
+            <ul className="tl-outputs-list">
+              {outputScene.outputs.map((o, i) => {
+                const hot = hoverOutput?.nodeId === outputScene.id && hoverOutput.key === o.key;
+                return (
+                <li
+                  key={i}
+                  className={`tl-output${hot ? ' tl-output-hot' : ''}`}
+                  onMouseEnter={() => setHoverOutput({ nodeId: outputScene.id, key: o.key })}
+                  onMouseLeave={() => setHoverOutput(null)}
+                >
+                  <span className="tl-exit-num" aria-hidden="true">{i + 1}</span>
+                  <span className="tl-output-text">
+                    <strong>{o.label}</strong>
+                    <span className="muted small">{o.target ? `→ ${labelOf(o.target)}` : 'Non reliée'}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="tl-output-remove"
+                    aria-label={`Retirer la sortie « ${o.label} »`}
+                    title="Retirer la sortie"
+                    disabled={!linkable || !canRemoveOutput(outputScene.scene)}
+                    onClick={() => applySceneChanges(outputScene.scene, removeOutputChanges(outputScene.scene, i))}
+                  >
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true">
+                      <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                  </button>
+                </li>
+                );
+              })}
+            </ul>
+            <button
+              type="button"
+              className="tl-output-add"
+              disabled={!linkable || !canAddOutput(outputScene.scene)}
+              onClick={() => applySceneChanges(outputScene.scene, addOutputChanges(outputScene.scene))}
+            >
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              Ajouter une sortie
+            </button>
+          </section>
     );
   })() : null;
 
@@ -527,6 +614,7 @@ export function StoryboardTimelineScreen({
       <div className="tl-body">
         <div
           ref={view.viewportRef}
+          hidden={editingScene !== null}
           className={`tl-viewport${view.dragging ? ' is-dragging' : ''}`}
           onPointerDown={(e) => {
             setMenu(null);
@@ -584,7 +672,7 @@ export function StoryboardTimelineScreen({
             ref={canvasRef}
             style={{ width, height, transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
           >
-            <svg className="tl-links" width={width} height={height} aria-hidden="true">
+            <svg className={`tl-links${hoverOutput ? ' is-hovering' : ''}`} width={width} height={height} aria-hidden="true">
               {links.map((l) => (
                 <g key={l.key}>
                   <path d={l.d} className={l.cls} />
@@ -601,16 +689,17 @@ export function StoryboardTimelineScreen({
 
             {nodes.map((n) => {
               const variant = n.kind === 'sortie' || isFinNode(n) ? 'tl-sortie' : !n.scene.html ? 'tl-empty' : n.interactive ? 'tl-interactive' : 'tl-classic';
-              const cls = ['tl-node', variant, selectedId === n.id && 'tl-selected'].filter(Boolean).join(' ');
+              const cls = ['tl-node', variant, selectedId === n.id && 'tl-selected', opening === n.id && 'tl-opening'].filter(Boolean).join(' ');
               const title = n.kind === 'scene' ? n.scene.titre : n.sortie.titre;
               const kind = n.kind === 'sortie' || isFinNode(n) ? KIND_LABEL.sortie : n.interactive ? KIND_LABEL.interactive : KIND_LABEL.classic;
+              const isInteractive = n.kind === 'scene' && n.interactive;
               return (
                 <div
                   key={n.id}
                   className={cls}
                   style={{ left: n.position.x, top: n.position.y, width: NODE_W, height: nodeHeight(n, previews, collapsedThumbs.has(n.id)) }}
                   onPointerDown={(e) => pressNode(e, n)}
-                  onDoubleClick={() => n.kind === 'scene' && onEditScene(n.id)}
+                  onDoubleClick={() => n.kind === 'scene' && openWithZoom(n.id)}
                   onContextMenu={(e) => openMenu(e, n)}
                   data-node-id={n.id}
                 >
@@ -650,25 +739,41 @@ export function StoryboardTimelineScreen({
                       )}
                     </div>
                   )}
-                  {!isFinNode(n) && n.outputs.map((o) => (
-                    <div key={o.key} className="tl-row">
-                      <span className="tl-choice-text" title={`${o.label} → ${labelOf(o.target)}`}>
-                        <strong>{o.label}</strong> → {labelOf(o.target)}
+                  {showsOutputRows(n) && n.outputs.map((o, i) => {
+                    const hot = hoverOutput?.nodeId === n.id && hoverOutput.key === o.key;
+                    return (
+                      <div
+                        key={o.key}
+                        className={`tl-row${hot ? ' tl-row-hot' : ''}`}
+                        onMouseEnter={() => setHoverOutput({ nodeId: n.id, key: o.key })}
+                        onMouseLeave={() => setHoverOutput(null)}
+                      >
+                        {isInteractive && <span className="tl-exit-num" aria-hidden="true">{i + 1}</span>}
+                        <span className="tl-choice-text" title={`${o.label} → ${labelOf(o.target)}`}>
+                          <strong>{o.label}</strong> → {labelOf(o.target)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                  {n.outputs.map((o, i) => {
+                    const hot = hoverOutput?.nodeId === n.id && hoverOutput.key === o.key;
+                    return (
+                      <span
+                        key={`port-${o.key}`}
+                        className={`tl-port tl-port-out${hot ? ' tl-port-hot' : ''}${isInteractive ? ' tl-port-exit' : ''}`}
+                        style={{ top: outputY(n, i, previews, collapsedThumbs.has(n.id)) - (isInteractive ? EXIT_PORT_SIZE : PORT_SIZE) / 2 }}
+                        data-output-node={n.id}
+                        data-output-key={o.key}
+                        aria-label={`Sortie ${o.label}`}
+                        title={`Glisser pour relier « ${o.label} » à une scène`}
+                        onPointerDown={(e) => startLink(e, n, i)}
+                        onMouseEnter={() => setHoverOutput({ nodeId: n.id, key: o.key })}
+                        onMouseLeave={() => setHoverOutput(null)}
+                      >
+                        {isInteractive && i + 1}
                       </span>
-                    </div>
-                  ))}
-                  {n.outputs.map((o, i) => (
-                    <span
-                      key={`port-${o.key}`}
-                      className="tl-port tl-port-out"
-                      style={{ top: outputY(n, i, previews, collapsedThumbs.has(n.id)) - PORT_SIZE / 2 }}
-                      data-output-node={n.id}
-                      data-output-key={o.key}
-                      aria-label={`Sortie ${o.label}`}
-                      title={`Glisser pour relier « ${o.label} » à une scène`}
-                      onPointerDown={(e) => startLink(e, n, i)}
-                    />
-                  ))}
+                    );
+                  })}
                 </div>
               );
             })}
@@ -716,6 +821,25 @@ export function StoryboardTimelineScreen({
           </div>
         </div>
 
+        {editingScene && (
+          <div className="tl-edit">
+            <div className="tl-edit-head">
+              <button
+                type="button"
+                className="tl-edit-close"
+                aria-label="Fermer l'édition"
+                title="Retour à la timeline"
+                onClick={() => setEditing(false)}
+              >
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </div>
+            <div className="tl-edit-preview">{renderPreview(editingScene)}</div>
+          </div>
+        )}
+
         <aside className="tl-panel" aria-label="Détails de la sélection">
           {selected ? (
             <>
@@ -729,13 +853,21 @@ export function StoryboardTimelineScreen({
                   editable={linkable}
                   onChanged={onChanged}
                   onDirtyChange={setSceneDirty}
-                  actions={actionsBlock}
+                  actions={actionBar}
+                  outputs={outputsBlock}
                 />
               )}
-              {selected.kind === 'sortie' && actionsBlock}
+              {selected.kind === 'sortie' && actionBar}
             </>
           ) : (
-            <p className="muted small">Sélectionnez une scène ou une fin pour voir ses liens. Double-cliquez une scène pour l’éditer.</p>
+            <div className="tl-panel-empty">
+              <Mascot
+                signal="idle"
+                size={64}
+                inline
+                message="Sélectionnez une scène pour voir les actions possibles. Double-cliquez une scène pour l’éditer."
+              />
+            </div>
           )}
         </aside>
       </div>

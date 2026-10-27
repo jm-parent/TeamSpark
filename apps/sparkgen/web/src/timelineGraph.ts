@@ -52,29 +52,6 @@ export const buildTimelineNodes = (storyboard: Pick<Storyboard, 'scenes' | 'sort
 export const isFinNode = (n: TimelineNode): boolean =>
   n.kind === 'sortie' || (!n.interactive && n.outputs.every((o) => o.target === null));
 
-// Colonne de chaque scène dans la bande : distance minimale depuis la première scène.
-// Les scènes injoignables partagent une colonne après les autres.
-export const stripColumns = (scenes: Scene[]): number[] => {
-  if (scenes.length === 0) return [];
-  const indexOf = new Map(scenes.map((s, i) => [s.id, i]));
-  const nodes = buildTimelineNodes({ scenes, sorties: [] });
-  const depth: (number | undefined)[] = scenes.map(() => undefined);
-  depth[0] = 0;
-  const queue = [0];
-  for (let q = 0; q < queue.length; q++) {
-    const i = queue[q];
-    for (const output of nodes[i].outputs) {
-      const j = output.target === null ? undefined : indexOf.get(output.target);
-      if (j !== undefined && depth[j] === undefined) {
-        depth[j] = depth[i]! + 1;
-        queue.push(j);
-      }
-    }
-  }
-  const fallback = Math.max(...depth.filter((d): d is number => d !== undefined)) + 1;
-  return depth.map((d) => d ?? fallback);
-};
-
 export type PathStep = { id: string; titre: string; choix?: string };
 // `fin` : atteint une fin. `non relié` : un choix sans cible. `boucle` : retour sur une scène déjà vue.
 export type StoryPath = { steps: PathStep[]; end: 'fin' | 'non relié' | 'boucle'; choixNonRelie?: string };

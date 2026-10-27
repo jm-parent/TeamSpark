@@ -19,7 +19,7 @@ import { INTERACTIVE_ZIP, planStory } from './interactive.mjs';
 import { HF_MP4 } from './hyperframes.mjs';
 import { SessionError, TITLE_MAX, createSessions, defaultTitle } from './sessions.mjs';
 import { MESSAGE_MAX, createAccessStore } from './access.mjs';
-import { METEO_EXAMPLE } from './examples.mjs';
+import { METEO_EXAMPLE, EMBRANCHEMENTS_EXAMPLE } from './examples.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const WEB_DIST = fileURLToPath(new URL('../web/dist', import.meta.url));
@@ -423,8 +423,8 @@ export function createApp({
     return c.json({ id: job.id }, 202);
   });
 
-  // Exemple préconstruit : un job terminé avec le storyboard interactif de référence, sans appel au modèle.
-  api.post('/storyboards/example', async (c) => {
+  // Exemples préconstruits : un job terminé avec un storyboard de référence, sans appel au modèle.
+  const createExampleJob = (example) => async (c) => {
     const { account, login } = c.get('user');
     const running = activeJobId(account);
     if (running) cancel(running);
@@ -435,7 +435,7 @@ export function createApp({
       return fail(c, err);
     }
     const startedAt = new Date().toISOString();
-    const storyboard = structuredClone(METEO_EXAMPLE);
+    const storyboard = structuredClone(example);
     writeFileSync(join(job.dir, 'request.json'), JSON.stringify({ script: storyboard.script }));
     writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(storyboard, null, 2));
     endJob(job.id, 'done');
@@ -443,7 +443,9 @@ export function createApp({
       .archive(account, { id: job.id, status: 'done', script: storyboard.script, storyboard, createdAt: startedAt, endedAt: new Date().toISOString() })
       .catch((err) => console.error('[storyboard] historique impossible :', err.message));
     return c.json({ id: job.id }, 202);
-  });
+  };
+  api.post('/storyboards/example', createExampleJob(METEO_EXAMPLE));
+  api.post('/storyboards/example/embranchements', createExampleJob(EMBRANCHEMENTS_EXAMPLE));
 
   api.post('/jobs/:id/cancel', (c) => {
     try {
@@ -562,25 +564,6 @@ export function createApp({
       const next = { ...storyboard, scenes: storyboard.scenes.filter((_, i) => i !== index) };
       writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(next, null, 2));
       return c.json({ scenes: next.scenes });
-    } catch (err) {
-      return fail(c, err);
-    }
-  });
-
-  // Duplique une scène (maquette comprise) juste après elle. Pendant une génération, la copie est traitée comme une scène ajoutée.
-  api.post('/jobs/:id/scenes/:sceneId/duplicate', (c) => {
-    try {
-      const { job, storyboard, index } = ownScene(c);
-      if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
-      const { html: _html, ...rest } = storyboard.scenes[index];
-      const copy = { ...rest, id: `s${randomUUID().slice(0, 8)}` };
-      const scenes = [...storyboard.scenes];
-      scenes.splice(index + 1, 0, copy);
-      const next = { ...storyboard, scenes };
-      const checked = validateStoryboard(next);
-      if (!checked.ok) return c.json({ error: checked.errors.slice(0, 5).join(' ') }, 400);
-      writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(next, null, 2));
-      return c.json({ scene: copy }, 201);
     } catch (err) {
       return fail(c, err);
     }

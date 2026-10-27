@@ -137,6 +137,16 @@ test('l’exemple préconstruit crée un job terminé avec le storyboard interac
   assert.equal(job.storyboard.scenes.find((s) => s.type === 'interactive').choix.length, 2);
 });
 
+test('l’exemple à embranchements crée un job terminé avec deux fins', async () => {
+  const app = makeApp();
+  const res = await app.request('/api/sparkgen/storyboards/example/embranchements', { method: 'POST' });
+  assert.equal(res.status, 202);
+  const { id } = await res.json();
+  const job = await (await app.request(`/api/sparkgen/jobs/${id}`)).json();
+  assert.equal(job.status, 'done');
+  assert.equal(job.storyboard.scenes.filter((s) => s.suivant === null).length, 2);
+});
+
 test('un script vide ou trop long est refusé avec 400', async () => {
   const app = makeApp();
   assert.equal((await post(app, '/storyboards', { script: '   ' })).status, 400);
@@ -564,31 +574,6 @@ test('supprimer une scène la retire de la maquette ; la dernière scène ne peu
   assert.equal(last.status, 400);
   assert.match((await last.json()).error, /au moins une scène/);
   assert.deepEqual((await jobOf(app, id)).storyboard.scenes.map((s) => s.id), ['s2']);
-});
-
-test('dupliquer une scène insère une copie vide (sans maquette) juste après elle', async () => {
-  const app = makeApp({}, 43);
-  const id = await doneJob(app);
-  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/zz/duplicate`)).status, 404);
-
-  const res = await send(app, 'POST', `/jobs/${id}/scenes/s1/duplicate`);
-  assert.equal(res.status, 201);
-  const { scene } = await res.json();
-  const { storyboard: saved } = await jobOf(app, id);
-  assert.deepEqual(saved.scenes.map((s) => s.id), ['s1', scene.id, 's2']);
-  assert.deepEqual(saved.scenes[1], scene);
-  assert.equal(saved.scenes[1].description, saved.scenes[0].description);
-  assert.equal('html' in saved.scenes[1], false);
-});
-
-test('dupliquer une scène est accepté pendant une génération', async () => {
-  let hold = false;
-  const app = makeApp({ startWorker: (args) => { if (!hold) fakeWorker(args); } }, 44);
-  const id = await doneJob(app);
-  hold = true;
-  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s1/regenerate`)).status, 202);
-  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s1/duplicate`)).status, 201);
-  assert.equal((await jobOf(app, id)).storyboard.scenes.length, 3);
 });
 
 test('supprimer une scène est accepté pendant une génération', async () => {

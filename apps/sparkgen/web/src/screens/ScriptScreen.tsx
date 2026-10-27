@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { createExampleStoryboard, createStoryboard, errorMessage, improveScript, SCRIPT_MAX, saveDraft } from '../api.ts';
+import { createBranchingExampleStoryboard, createExampleStoryboard, createStoryboard, errorMessage, improveScript, SCRIPT_MAX, saveDraft } from '../api.ts';
 import { Mascot } from '../mascot/Mascot.tsx';
 import { TEMPLATES } from '../templates.ts';
 
@@ -71,11 +71,11 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated }: Props) 
     }
   };
 
-  const loadExample = async () => {
+  const loadExample = async (create: () => Promise<{ id: string }>) => {
     setCreating(true);
     setError(null);
     try {
-      const { id } = await createExampleStoryboard();
+      const { id } = await create();
       onCreated(id);
     } catch (e) {
       setError(errorMessage(e));
@@ -99,8 +99,11 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated }: Props) 
             {t.label}
           </button>
         ))}
-        <button type="button" className="secondary chip" disabled={busy} onClick={loadExample}>
+        <button type="button" className="secondary chip" disabled={busy} onClick={() => loadExample(createExampleStoryboard)}>
           Exemple : météo (interactif)
+        </button>
+        <button type="button" className="secondary chip" disabled={busy} onClick={() => loadExample(createBranchingExampleStoryboard)}>
+          Exemple : embranchements (2 fins)
         </button>
       </div>
 

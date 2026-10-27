@@ -56,6 +56,7 @@ export function SceneDetails({
   onChanged,
   onDirtyChange,
   actions,
+  outputs,
 }: {
   jobId: string;
   scene: Scene;
@@ -63,8 +64,10 @@ export function SceneDetails({
   editable: boolean;
   onChanged: () => void;
   onDirtyChange?: (dirty: boolean) => void;
-  // Bloc d'actions affiché au-dessus de Appliquer et Régénérer.
+  // Barre d'actions affichée en tête du panneau.
   actions?: ReactNode;
+  // Sorties d'une scène interactive, affichées après la durée.
+  outputs?: ReactNode;
 }) {
   const [description, setDescription] = useState(scene.description);
   const [duree, setDuree] = useState(scene.duree);
@@ -244,16 +247,12 @@ export function SceneDetails({
           <label htmlFor="scene-description" className="text-sm font-medium text-fg-2">
             Description / Prompt visuel
           </label>
-          <span id="scene-description-count" className="text-xs tabular-nums text-fg-2">
-            {description.length} / {DESCRIPTION_MAX}
-          </span>
         </div>
         <textarea
           id="scene-description"
           className="scene-description"
           rows={5}
           maxLength={DESCRIPTION_MAX}
-          aria-describedby="scene-description-count"
           value={description}
           disabled={busy !== null}
           onChange={(e) => setDescription(e.target.value)}
@@ -305,6 +304,8 @@ export function SceneDetails({
           ))}
         </div>
       </section>
+
+      {outputs}
 
       {error && (
         <p ref={errorRef} tabIndex={-1} className="alert" role="alert">
