@@ -133,7 +133,6 @@ export function StoryboardTimelineScreen({
   generating,
   statusSlot,
   videoSlot,
-  onBack,
   onEditScene,
   onGenerate,
   onChanged,
@@ -147,7 +146,6 @@ export function StoryboardTimelineScreen({
   generating: boolean;
   statusSlot?: ReactNode;
   videoSlot?: ReactNode;
-  onBack: () => void;
   onEditScene: (sceneId: string) => void;
   onGenerate: (sceneId: string) => void;
   onChanged: () => void;
@@ -524,9 +522,6 @@ export function StoryboardTimelineScreen({
   return (
     <section className="panel tl-screen">
       <div className="tl-toolbar">
-        <button type="button" className="secondary" onClick={onBack}>
-          Vue liste des scènes
-        </button>
         <h2 className="tl-title">Timeline</h2>
         {statusSlot}
         {videoSlot}

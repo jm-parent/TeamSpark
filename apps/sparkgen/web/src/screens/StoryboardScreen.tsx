@@ -131,7 +131,6 @@ function SceneEditor({
   onDuplicate,
   onDelete,
   onDirtyChange,
-  onTimeline,
   statusSlot,
   videoSlot,
 }: {
@@ -150,7 +149,6 @@ function SceneEditor({
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
   onDirtyChange: (dirty: boolean) => void;
-  onTimeline: () => void;
   statusSlot?: ReactNode;
   videoSlot?: ReactNode;
 }) {
@@ -272,9 +270,6 @@ function SceneEditor({
           Position {index + 1} sur {scenes.length}
         </span>
         <span className="spacer" />
-        <button type="button" className="secondary" onClick={onTimeline}>
-          <i className="fa-solid fa-diagram-project" aria-hidden="true" /> Éditer la timeline
-        </button>
         <button
           type="button"
           className="secondary"
@@ -451,9 +446,39 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
   const [timeline, setTimeline] = useState(true);
   const [viewMotion, setViewMotion] = useState<'none' | 'to-timeline' | 'to-editor'>('none');
   const showTimeline = (value: boolean) => {
+    if (value === timeline) return;
+    // Passer à la timeline démonte l'éditeur : on demande avant de perdre les modifications.
+    if (value && !confirmSceneSwitch(sceneDirty, () => window.confirm('Des modifications ne sont pas enregistrées. Quitter cette scène ?'))) return;
+    if (value) setSceneDirty(false);
     setViewMotion(value ? 'to-timeline' : 'to-editor');
     setTimeline(value);
   };
+  const viewTabs = (
+    <div className="view-tabs" role="tablist" aria-label="Vue du storyboard">
+      <button
+        type="button"
+        role="tab"
+        id="view-tab-editor"
+        aria-selected={!timeline}
+        aria-controls="view-panel"
+        tabIndex={timeline ? -1 : 0}
+        onClick={() => showTimeline(false)}
+      >
+        Liste des scènes
+      </button>
+      <button
+        type="button"
+        role="tab"
+        id="view-tab-timeline"
+        aria-selected={timeline}
+        aria-controls="view-panel"
+        tabIndex={timeline ? 0 : -1}
+        onClick={() => showTimeline(true)}
+      >
+        Timeline
+      </button>
+    </div>
+  );
 
   // Toute sélection d'une autre scène passe ici : les modifications non enregistrées sont perdues, on demande d'abord.
   const switchScene = useCallback(
@@ -596,40 +621,37 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
       {frozen && <p className="muted small">Storyboard figé : la vidéo a été lancée.</p>}
     </>
   );
-  const videoAction = videoButton && (
-    <div className="actions">
-      <button type="button" className="secondary" onClick={() => showTimeline(true)}>
-        <i className="fa-solid fa-diagram-project" aria-hidden="true" /> Voir la timeline
-      </button>
-      {videoButton}
-    </div>
-  );
+  const videoAction = videoButton && <div className="actions">{videoButton}</div>;
 
   if (timeline) {
     return (
       <div key="timeline" className={`view-${viewMotion}`}>
-        <StoryboardTimelineScreen
-          jobId={jobId}
-          storyboard={storyboard}
-          editable={editable}
-          linkable={!frozen}
-          generating={!finished}
-          statusSlot={!finished ? progress : undefined}
-          videoSlot={videoButton || undefined}
-          onBack={() => showTimeline(false)}
-          onEditScene={(id) => {
-            setChoice(id);
-            showTimeline(false);
-          }}
-          onGenerate={(id) => void generateMockup(id)}
-          onChanged={() => setRefreshKey((k) => k + 1)}
-        />
+        {viewTabs}
+        <div role="tabpanel" id="view-panel" aria-labelledby="view-tab-timeline">
+          <StoryboardTimelineScreen
+            jobId={jobId}
+            storyboard={storyboard}
+            editable={editable}
+            linkable={!frozen}
+            generating={!finished}
+            statusSlot={!finished ? progress : undefined}
+            videoSlot={videoButton || undefined}
+            onEditScene={(id) => {
+              setChoice(id);
+              showTimeline(false);
+            }}
+            onGenerate={(id) => void generateMockup(id)}
+            onChanged={() => setRefreshKey((k) => k + 1)}
+          />
+        </div>
       </div>
     );
   }
 
   return (
     <div key="editor" className={`view-${viewMotion}`}>
+      {viewTabs}
+      <div role="tabpanel" id="view-panel" aria-labelledby="view-tab-editor">
       <Mascot signal={mascotSignal} />
       {!selected && hasStatus && progress}
       {job?.status === 'error' && <p className="alert" role="alert">{job.error ?? 'La génération a échoué.'}</p>}
@@ -655,11 +677,6 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
           onReorder={reorder}
           onDuplicate={duplicate}
           onDelete={remove}
-          onTimeline={() => {
-            if (!confirmSceneSwitch(sceneDirty, () => window.confirm('Des modifications ne sont pas enregistrées. Quitter cette scène ?'))) return;
-            setSceneDirty(false);
-            showTimeline(true);
-          }}
         />
       )}
       {editable && storyboard && (
@@ -671,6 +688,7 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
           onChanged={() => setRefreshKey((k) => k + 1)}
         />
       )}
+      </div>
     </div>
   );
 }

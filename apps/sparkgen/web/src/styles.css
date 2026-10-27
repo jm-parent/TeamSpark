@@ -616,14 +616,16 @@ a.button {
 }
 
 /* Arbre du récapitulatif : même canevas que la timeline, en lecture seule. La hauteur reste fixe pour que le zoom ne change que le contenu. */
-.recap-tabs {
+.recap-tabs,
+.view-tabs {
   display: flex;
   gap: 4px;
   margin: 12px 0 0;
   border-bottom: 1px solid var(--hairline);
 }
 
-.recap-tabs button {
+.recap-tabs button,
+.view-tabs button {
   appearance: none;
   background: none;
   border: 0;
@@ -637,16 +639,19 @@ a.button {
   cursor: pointer;
 }
 
-.recap-tabs button:hover {
+.recap-tabs button:hover,
+.view-tabs button:hover {
   color: var(--text);
 }
 
-.recap-tabs button[aria-selected='true'] {
+.recap-tabs button[aria-selected='true'],
+.view-tabs button[aria-selected='true'] {
   color: var(--text);
   border-bottom-color: var(--accent);
 }
 
-.recap-tabs button:focus-visible {
+.recap-tabs button:focus-visible,
+.view-tabs button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
