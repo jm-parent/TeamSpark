@@ -4,6 +4,7 @@ import {
   addOutputChanges,
   buildTimelineNodes,
   defaultPosition,
+  isFinNode,
   linkSceneChanges,
   linkSortie,
   listPaths,
@@ -66,6 +67,14 @@ test('une scène classique a une sortie, vers la scène suivante par défaut', (
   assert.equal(nodes[0].kind === 'scene' && nodes[0].interactive, false);
   assert.deepEqual(nodes[0].outputs, [{ key: 'suivant', label: 'Suivant', target: 'b' }]);
   assert.deepEqual(nodes[1].outputs, [{ key: 'suivant', label: 'Suivant', target: null }]);
+});
+
+test('une scène classique sans cible et une sortie sont des fins, une scène reliée ou interactive non', () => {
+  const nodes = buildTimelineNodes({
+    scenes: [scene('a'), scene('b', { suivant: null }), interactive('c', ['x'])],
+    sorties: [],
+  });
+  assert.deepEqual(nodes.map(isFinNode), [false, true, false]);
 });
 
 test('suivant null termine l’histoire, une cible explicite est suivie', () => {

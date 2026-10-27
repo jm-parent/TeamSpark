@@ -227,7 +227,7 @@ export const regenerateScene = (jobId: string, sceneId: string) =>
 
 // Propose une description affinée sans la sauver : l'utilisateur la valide ensuite. Une scène interactive reçoit aussi les libellés des choix proposés.
 export const refineScene = (jobId: string, sceneId: string, description: string) =>
-  request<{ description: string; choix?: string[] }>(
+  request<{ description: string; duree?: number; choix?: string[] }>(
     `${scenePath(jobId, sceneId)}/refine`,
     {
       method: 'POST',

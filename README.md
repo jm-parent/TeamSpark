@@ -74,7 +74,7 @@ Les boutons « Générer » produisent trois résultats :
 - **HyperFrames** : `storyboard-hyperframes-<id>.mp4`, rendue avec la composition HyperFrames.
 - **Interactif** : une archive `.zip` contenant `segment-N.mp4` pour chaque scène, `index.html` (lecteur avec les boutons de choix superposés aux boutons de la vidéo) et `story.json`. Les segments sont rendus avec HyperFrames, version épinglée dans `apps/sparkgen/package.json`.
 
-Les sorties interactives doivent porter des noms de choix identifiés (ils ne peuvent pas rester « Choix 1 » ou « Choix 2 »), sans quoi la génération échoue avec « Choix introuvable dans la maquette ».
+Les sorties interactives doivent porter des noms de choix identifiés (ils ne peuvent pas rester « Choix 1 » ou « Choix 2 »). La maquette d’une scène interactive affiche ces libellés mot pour mot sur ses boutons. Si un libellé est introuvable à l’image finale (par exemple après une modification du libellé), la génération échoue avec « Choix introuvable dans la maquette » : régénérez la maquette de cette scène.
 
 ## Démarrage local
 

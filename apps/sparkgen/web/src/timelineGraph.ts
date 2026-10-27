@@ -48,6 +48,10 @@ export const buildTimelineNodes = (storyboard: Pick<Storyboard, 'scenes' | 'sort
   return [...sceneNodes, ...sortieNodes];
 };
 
+// Une fin n'a pas de suite : une sortie, ou une scène classique sans cible, n'affiche ni durée ni « non reliée ».
+export const isFinNode = (n: TimelineNode): boolean =>
+  n.kind === 'sortie' || (!n.interactive && n.outputs.every((o) => o.target === null));
+
 // Colonne de chaque scène dans la bande : distance minimale depuis la première scène.
 // Les scènes injoignables partagent une colonne après les autres.
 export const stripColumns = (scenes: Scene[]): number[] => {

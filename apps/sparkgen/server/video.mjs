@@ -73,7 +73,7 @@ export function seekAnimations(ms) {
 export function measureChoices(labels) {
   const W = 1280;
   const H = 720;
-  const norm = (t) => t.replace(/\s+/g, ' ').trim().toLowerCase();
+  const norm = (t) => t.replace(/[‘’ʼ]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
   const wanted = labels.map(norm);
   const elements = [...document.body.querySelectorAll('*')];
   const round = (n) => Math.round(n * 100) / 100;

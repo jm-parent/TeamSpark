@@ -321,9 +321,6 @@ function SceneEditor({
             key={scene.id}
             jobId={jobId}
             scene={scene}
-            scenes={scenes}
-            sorties={sorties}
-            theme={theme}
             finished={finished}
             editable={editable}
             onChanged={onChanged}

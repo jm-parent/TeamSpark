@@ -655,3 +655,15 @@ test('affiner une scène interactive propose aussi les libellés des choix ; une
   const one = await (await send(app, 'POST', `/jobs/${id}/scenes/s1/refine`, { description: 'Une porte' })).json();
   assert.deepEqual(one, { description: 'Une seule porte.' });
 });
+
+test('affiner propose une durée seulement si elle est dans les bornes de scène', async () => {
+  let reply = 'DESCRIPTION:\nUne porte qui s’ouvre.\nDUREE: 12';
+  const app = makeApp({ improveScript: async () => reply }, 41);
+  const id = await doneJob(app);
+  const ok = await (await send(app, 'POST', `/jobs/${id}/scenes/s1/refine`, { description: 'Porte' })).json();
+  assert.deepEqual(ok, { description: 'Une porte qui s’ouvre.', duree: 12 });
+
+  reply = 'DESCRIPTION:\nUne porte.\nDUREE: 999';
+  const far = await (await send(app, 'POST', `/jobs/${id}/scenes/s1/refine`, { description: 'Porte' })).json();
+  assert.deepEqual(far, { description: 'Une porte.' });
+});

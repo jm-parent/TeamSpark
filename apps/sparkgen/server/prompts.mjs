@@ -84,6 +84,10 @@ export function buildSceneHtmlPrompt({ storyboard, index }) {
   const scene = scenes[index];
   const neighbour = (s) => (s ? `« ${fence(s.titre)} »` : '(aucune)');
   const ownPalette = scene.palette?.length ? [`Couleurs imposées pour cette scène, prioritaires sur celles du thème : ${scene.palette.map(fence).join(', ')}.`] : [];
+  const labels = (scene.choix ?? []).map((c) => c.libelle).filter((l) => typeof l === 'string' && l.trim() !== '');
+  const choiceLines = scene.type === 'interactive' && labels.length
+    ? [`Scène interactive : affiche chaque choix comme bouton, avec exactement ce texte, mot pour mot, mêmes caractères et même apostrophe : ${labels.map((l) => `« ${fence(l)} »`).join(', ')}. Ces textes doivent être présents tels quels dans la dernière image de la scène.`]
+    : [];
   return [
     'Tu es un motion designer. Écris la maquette HTML animée d’une seule scène d’une vidéo : un aperçu fidèle de ce que verra le spectateur.',
     DATA_RULE,
@@ -94,6 +98,7 @@ export function buildSceneHtmlPrompt({ storyboard, index }) {
     `Scène précédente : ${neighbour(scenes[index - 1])} ; suivante : ${neighbour(scenes[index + 1])}.`,
     `<description>\n${fence(scene.description)}\n</description>`,
     `<animation>\n${fence(scene.animation)}\n</animation>`,
+    ...choiceLines,
     '',
     'Contraintes techniques :',
     '- Un fragment HTML : un bloc <style> puis le balisage. Pas de <html>, <head> ni <body>.',
@@ -119,9 +124,16 @@ export function buildRefineScenePrompt({ storyboard, index, description }) {
     `<description>\n${fence(description)}\n</description>`,
     '',
     'Réécris la description : plus précise sur ce que l’on voit (éléments, disposition, mouvements, texte affiché), en français, dans le même esprit. Ne change pas le sujet et n’ajoute pas de scène.',
+    `Recommande la durée de la scène (entier de ${STORYBOARD_LIMITS.sceneMin} à ${STORYBOARD_LIMITS.sceneMax} secondes) selon ce que la description réécrite demande à voir ou à lire. Garde la durée actuelle si elle convient.`,
+  ];
+  const format = [
+    'DESCRIPTION:',
+    `(la description réécrite, ${STORYBOARD_LIMITS.descriptionMax} caractères maximum)`,
+    'DUREE:',
+    '(la durée recommandée, en secondes, sans unité)',
   ];
   if (!interactive) {
-    lines.push(`Réponds uniquement par le texte de la description, sans titre, sans guillemets ni bloc Markdown, ${STORYBOARD_LIMITS.descriptionMax} caractères maximum.`);
+    lines.push('Réponds uniquement dans ce format, sans autre texte ni bloc Markdown :', ...format);
     return lines.join('\n');
   }
   const choix = scene.choix ?? [];
@@ -131,8 +143,7 @@ export function buildRefineScenePrompt({ storyboard, index, description }) {
     'Propose les libellés des choix qui correspondent à la description réécrite : court (quelques mots), en français, dans le même ordre logique.',
     '',
     'Réponds uniquement dans ce format, sans autre texte ni bloc Markdown :',
-    'DESCRIPTION:',
-    `(la description réécrite, ${STORYBOARD_LIMITS.descriptionMax} caractères maximum)`,
+    ...format,
     'CHOIX:',
     '- libellé du premier choix',
     '- libellé du second choix',
@@ -140,16 +151,23 @@ export function buildRefineScenePrompt({ storyboard, index, description }) {
   return lines.join('\n');
 }
 
-// Lit la réponse du modèle. Une scène interactive répond « DESCRIPTION: … » puis « CHOIX: » suivi de lignes « - libellé ».
-// Le choix n'est gardé que s'il est valide ; sinon seule la description reste.
+// Lit la réponse du modèle : « DESCRIPTION: », « DUREE: » puis, pour une scène interactive, « CHOIX: » suivi de lignes « - libellé ».
+// Une durée hors bornes et un choix invalide sont ignorés ; la description reste dans tous les cas.
 export function parseRefinedScene(text, { interactive = false } = {}) {
-  if (!interactive) return { description: text.trim() };
-  const [head, tail] = text.split(/^\s*CHOIX\s*:\s*$/im);
-  const description = head.replace(/^\s*DESCRIPTION\s*:\s*/i, '').trim().slice(0, STORYBOARD_LIMITS.descriptionMax);
+  const [head, tail] = interactive ? text.split(/^\s*CHOIX\s*:\s*$/im) : [text];
+  const duree = Number(head.match(/^\s*DUREE\s*:\s*(\d+)\s*$/im)?.[1]);
+  const description = head
+    .replace(/^\s*DESCRIPTION\s*:\s*/i, '')
+    .replace(/^\s*DUREE\s*:.*$/im, '')
+    .trim()
+    .slice(0, STORYBOARD_LIMITS.descriptionMax);
+  const result = { description };
+  if (Number.isInteger(duree) && duree >= STORYBOARD_LIMITS.sceneMin && duree <= STORYBOARD_LIMITS.sceneMax) result.duree = duree;
+  if (!interactive) return result;
   const choix = (tail ?? '')
     .split('\n')
     .map((l) => l.replace(/^\s*[-*]\s*/, '').trim())
     .filter((l) => l !== '');
-  const valid = choix.length >= CHOIX_MIN && choix.length <= CHOIX_MAX;
-  return valid ? { description, choix } : { description };
+  if (choix.length >= CHOIX_MIN && choix.length <= CHOIX_MAX) result.choix = choix;
+  return result;
 }
