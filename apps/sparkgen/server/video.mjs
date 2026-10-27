@@ -144,7 +144,11 @@ export async function renderVideo({ jobDir, scenes, output = videoFile(jobDir), 
       const last = frameCount(scene.duree) - 1;
       for (let f = 0; f <= last; f++) {
         await page.evaluate(seekAnimations, (f * 1000) / FPS);
-        if (labels && index === scenes.length - 1 && f === last) zones = await page.evaluate(measureChoices, labels);
+        // Les dernières images peuvent être en fondu de sortie : on garde la dernière où tous les libellés sont repérés.
+        if (labels && index === scenes.length - 1 && f >= last - 2 * FPS) {
+          const found = await page.evaluate(measureChoices, labels);
+          if (found.every(Boolean)) zones = found;
+        }
         await write(await page.screenshot({ type: 'jpeg', quality: 92, timeout: SCREENSHOT_TIMEOUT_MS }));
         frame++;
         if (frame % FPS === 0 || frame === total) onProgress({ frame, frames: total });

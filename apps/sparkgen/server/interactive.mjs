@@ -271,7 +271,9 @@ export async function renderInteractive({ jobDir, plan, render, emit = () => {},
   for (const [k, seg] of plan.segments.entries()) {
     emit({ type: 'log', text: `Segment ${k + 1}/${total}` });
     const { zones } = await render({ scenes: seg.scenes, output: join(jobDir, segmentFile(k)), labels: seg.choix.map((c) => c.libelle) });
-    seg.choix.forEach((choix, i) => (choix.zone = zones?.[i] ?? null));
+    const missing = seg.choix.filter((_, i) => !zones?.[i]).map((c) => `« ${c.libelle} »`);
+    if (missing.length) throw new Error(`Choix introuvable dans la maquette (segment ${k + 1}) : ${missing.join(', ')}. Le libellé doit être le texte affiché sur le bouton.`);
+    seg.choix.forEach((choix, i) => (choix.zone = zones[i]));
     onProgress({ segment: k + 1, segments: total });
   }
   const manifest = manifestFor(plan);
