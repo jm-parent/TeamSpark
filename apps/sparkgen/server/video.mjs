@@ -68,6 +68,33 @@ function seekAnimations(ms) {
   }
 }
 
+// Exécuté dans la page, à la dernière image : boîte de chaque libellé de choix, en pourcentages du cadre.
+// Le plus grand élément qui contient le libellé (et aucun autre) est retenu : c'est la carte du bouton.
+function measureChoices(labels) {
+  const W = 1280;
+  const H = 720;
+  const norm = (t) => t.replace(/\s+/g, ' ').trim().toLowerCase();
+  const wanted = labels.map(norm);
+  const elements = [...document.body.querySelectorAll('*')];
+  const round = (n) => Math.round(n * 100) / 100;
+  return wanted.map((label) => {
+    let best = null;
+    let bestArea = 0;
+    for (const el of elements) {
+      const text = norm(el.textContent || '');
+      if (!text.includes(label) || wanted.some((other) => other !== label && text.includes(other))) continue;
+      const r = el.getBoundingClientRect();
+      const area = r.width * r.height;
+      if (area > bestArea && area <= (W * H) / 2) {
+        best = r;
+        bestArea = area;
+      }
+    }
+    if (!best) return null;
+    return { x: round((best.left / W) * 100), y: round((best.top / H) * 100), w: round((best.width / W) * 100), h: round((best.height / H) * 100) };
+  });
+}
+
 export async function launchChromium() {
   const { chromium } = await import('@playwright/test');
   // Le conteneur tourne sans utilisateur privilégié : le sandbox de Chrome n'est pas disponible.
@@ -75,8 +102,9 @@ export async function launchChromium() {
 }
 
 // Capture chaque scène image par image et les envoie à ffmpeg. `output` : fichier MP4 cible (par défaut video.mp4 du job).
-// `onProgress` reçoit le nombre d'images faites.
-export async function renderVideo({ jobDir, scenes, output = videoFile(jobDir), launchBrowser = launchChromium, emit = () => {}, onProgress = () => {} }) {
+// `onProgress` reçoit le nombre d'images faites. `labels` : libellés de choix à repérer à la dernière image de la dernière scène ;
+// le résultat contient alors `zones` (une boîte par libellé, ou null si introuvable).
+export async function renderVideo({ jobDir, scenes, output = videoFile(jobDir), labels = null, launchBrowser = launchChromium, emit = () => {}, onProgress = () => {} }) {
   const total = scenes.reduce((n, s) => n + frameCount(s.duree), 0);
   const partial = `${output}.partial.mp4`;
   const ffmpeg = spawn(
@@ -102,6 +130,7 @@ export async function renderVideo({ jobDir, scenes, output = videoFile(jobDir), 
   const write = (buffer) => (ffmpeg.stdin.write(buffer) ? Promise.resolve() : Promise.race([new Promise((res) => ffmpeg.stdin.once('drain', res)), encoded]));
 
   let frame = 0;
+  let zones = null;
   let browser;
   console.error(`[video] rendu de ${total} images (${scenes.length} scène(s))`);
   try {
@@ -112,8 +141,10 @@ export async function renderVideo({ jobDir, scenes, output = videoFile(jobDir), 
       emit({ type: 'log', text: `Capture de la scène ${index + 1}/${scenes.length}` });
       console.error(`[video] scène ${index + 1}/${scenes.length}`);
       await page.setContent(documentFor(scene.html), { waitUntil: 'load' });
-      for (let f = 0; f < frameCount(scene.duree); f++) {
+      const last = frameCount(scene.duree) - 1;
+      for (let f = 0; f <= last; f++) {
         await page.evaluate(seekAnimations, (f * 1000) / FPS);
+        if (labels && index === scenes.length - 1 && f === last) zones = await page.evaluate(measureChoices, labels);
         await write(await page.screenshot({ type: 'jpeg', quality: 92, timeout: SCREENSHOT_TIMEOUT_MS }));
         frame++;
         if (frame % FPS === 0 || frame === total) onProgress({ frame, frames: total });
@@ -131,5 +162,5 @@ export async function renderVideo({ jobDir, scenes, output = videoFile(jobDir), 
   }
   await encoded;
   renameSync(partial, output);
-  return { frames: total };
+  return { frames: total, zones };
 }

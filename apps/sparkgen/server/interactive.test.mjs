@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planStory, manifestFor, playerHtml, zipStore } from './interactive.mjs';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { planStory, manifestFor, playerHtml, renderInteractive, zipStore } from './interactive.mjs';
 
 const s = (id, extra = {}) => ({ id, titre: id, duree: 2, ...extra });
 
@@ -74,3 +77,36 @@ test('le lecteur intègre un manifeste JSON valide, sans balise ouvrante dans le
   assert.equal(manifest.segments[0].choix[0].libelle, 'A <b>');
   assert.deepEqual(manifest.segments[0].choix.map((c) => c.cible), [{ segment: 1 }, { segment: 2 }]);
 });
+
+test('les zones mesurées sur la vidéo sont reprises dans le manifeste ; sans zone, repli en pilules', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sparkgen-interactive-'));
+  try {
+    const plan = planStory({
+      scenes: [
+        s('q', { type: 'interactive', choix: [{ libelle: 'Oui', cible: 'a' }, { libelle: 'Non', cible: 'b' }] }),
+        s('a', { suivant: null }),
+        s('b', { suivant: null }),
+      ],
+      sorties: [],
+    });
+    const zone = { x: 10, y: 40, w: 20, h: 15 };
+    const labels = [];
+    await renderInteractive({
+      jobDir: dir,
+      plan,
+      readFile: () => Buffer.alloc(0),
+      render: async ({ labels: l }) => {
+        if (l?.length) labels.push(l);
+        return { zones: [zone, null] };
+      },
+    });
+    assert.deepEqual(labels, [['Oui', 'Non']]);
+    const manifest = manifestFor(plan);
+    assert.deepEqual(manifest.segments[0].choix[0].zone, zone);
+    assert.equal(manifest.segments[0].choix[1].zone, null);
+    assert.match(playerHtml(manifest), /classList\.toggle\('zoned', zoned\)/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+

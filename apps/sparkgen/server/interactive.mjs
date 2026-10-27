@@ -137,6 +137,9 @@ export function playerHtml(manifest) {
   .choice:hover,.choice:focus-visible{background:#fff;color:#000}
   .start,.restart{padding:14px 26px;border:0;border-radius:999px;background:#fff;color:#000;font:600 18px system-ui,sans-serif;cursor:pointer}
   .title{font:700 28px system-ui,sans-serif;text-align:center}
+  .overlay.zoned{display:block;padding:0;background:none}
+  .zone{position:absolute;margin:0;padding:0;border:1px solid transparent;border-radius:12px;background:transparent;cursor:pointer}
+  .zone:hover,.zone:focus-visible{border-color:rgba(255,255,255,.85);background:rgba(255,255,255,.08);outline:none}
   @keyframes rise{to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:reduce){.choice{animation:none;opacity:1;transform:none}}
 </style>
@@ -182,12 +185,23 @@ export function playerHtml(manifest) {
   }
 
   function renderChoices() {
+    // Zones sur la vidéo quand chaque bouton a été repéré ; sinon pilules en bas du cadre.
+    const zoned = current.choix.every((c) => c.zone);
+    choicesBox.classList.toggle('zoned', zoned);
     choicesBox.replaceChildren(...current.choix.map((choix, i) => {
       const button = document.createElement('button');
-      button.className = 'choice';
       button.type = 'button';
-      button.textContent = choix.libelle;
-      button.style.animationDelay = (i * 0.15) + 's';
+      if (zoned) {
+        button.className = 'zone';
+        button.setAttribute('aria-label', choix.libelle);
+        Object.assign(button.style, {
+          left: choix.zone.x + '%', top: choix.zone.y + '%', width: choix.zone.w + '%', height: choix.zone.h + '%',
+        });
+      } else {
+        button.className = 'choice';
+        button.textContent = choix.libelle;
+        button.style.animationDelay = (i * 0.15) + 's';
+      }
       button.addEventListener('click', () => go(choix.cible));
       return button;
     }));
@@ -256,7 +270,8 @@ export async function renderInteractive({ jobDir, plan, render, emit = () => {},
   const total = plan.segments.length;
   for (const [k, seg] of plan.segments.entries()) {
     emit({ type: 'log', text: `Segment ${k + 1}/${total}` });
-    await render({ scenes: seg.scenes, output: join(jobDir, segmentFile(k)) });
+    const { zones } = await render({ scenes: seg.scenes, output: join(jobDir, segmentFile(k)), labels: seg.choix.map((c) => c.libelle) });
+    seg.choix.forEach((choix, i) => (choix.zone = zones?.[i] ?? null));
     onProgress({ segment: k + 1, segments: total });
   }
   const manifest = manifestFor(plan);

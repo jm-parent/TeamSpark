@@ -199,7 +199,7 @@ async function runInteractive({ jobDir, emit }) {
       jobDir,
       plan,
       emit,
-      render: ({ scenes, output }) => renderVideo({ jobDir, scenes, output, emit }),
+      render: ({ scenes, output, labels }) => renderVideo({ jobDir, scenes, output, labels, emit }),
       readFile: (path) => readFileSync(path),
       onProgress: (p) => writeInteractive(jobDir, { status: 'rendering', startedAt, ...p }),
     });
