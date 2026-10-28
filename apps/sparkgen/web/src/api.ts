@@ -38,7 +38,7 @@ export type Scene = {
 export type Sortie = { id: string; titre: string; suivant?: string | null; position?: Position };
 
 
-export type Storyboard = { version: 2; script: string; theme: Theme; scenes: Scene[]; sorties?: Sortie[] };
+export type Storyboard = { version: 2; script: string; theme: Theme; scenes: Scene[]; sorties?: Sortie[]; themeValidated?: boolean };
 
 export class ApiError extends Error {
   constructor(message: string) {
@@ -253,6 +253,13 @@ export const regenerateScene = (jobId: string, sceneId: string) =>
     `${scenePath(jobId, sceneId)}/regenerate`,
     { method: 'POST' },
     'Régénération de la maquette impossible.',
+  );
+
+export const validateTheme = (jobId: string) =>
+  request<{ themeValidated: true }>(
+    `/jobs/${encodeURIComponent(jobId)}/theme/validate`,
+    { method: 'POST' },
+    'Validation du design impossible.',
   );
 
 export const regenerateMockups = (jobId: string) =>

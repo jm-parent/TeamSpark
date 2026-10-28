@@ -1,6 +1,6 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildImproveScriptPrompt, buildPlanPrompt, buildSceneHtmlPrompt, parseThemeImportReply } from './prompts.mjs';
@@ -77,36 +77,22 @@ describe('plan', () => {
 });
 
 describe('runWorker', () => {
-  test('écrit le plan puis remplit les maquettes une à une', async () => {
+  test('écrit le plan avec le design à valider, sans maquette', async () => {
     const dir = jobWithScript();
     const events = [];
-    const snapshots = [];
-    const replies = [JSON.stringify(PLAN), '<div>Un</div>', '<style>.x{}</style><div>Deux</div><script>alert(1)</script>'];
+    const asked = [];
     await runWorker({
       mode: 'storyboard',
       jobDir: dir,
-      ask: async () => (snapshots.push(readdirSync(dir).includes('storyboard.json') ? read(dir).scenes.map((s) => !!s.html) : null), replies.shift()),
+      ask: async (p) => (asked.push(p), JSON.stringify(PLAN)),
       emit: (e) => events.push(e),
     });
     const sb = read(dir);
     assert.equal(sb.script, 'Mon script');
-    assert.equal(sb.scenes[0].html, '<div>Un</div>');
-    assert.ok(!sb.scenes[1].html.includes('script'));
-    // Avant la 2e maquette, la 1re est déjà lisible : affichage progressif.
-    assert.deepEqual(snapshots.at(-1), [true, false]);
-    assert.deepEqual(events.filter((e) => e.type === 'step').map((e) => e.id), ['plan', 's1', 's2']);
-    assert.equal(events.at(-1).type, 'done');
-  });
-
-  test('une maquette en échec ne fait pas échouer le job', async () => {
-    const dir = jobWithScript();
-    const events = [];
-    const replies = [JSON.stringify(PLAN), '<script>x</script>', '<div>Deux</div>'];
-    await runWorker({ mode: 'storyboard', jobDir: dir, ask: async () => replies.shift(), emit: (e) => events.push(e) });
-    const sb = read(dir);
-    assert.equal(sb.scenes[0].html, undefined);
-    assert.equal(sb.scenes[1].html, '<div>Deux</div>');
-    assert.ok(events.some((e) => e.type === 'warning' && /Scène 1/.test(e.text)));
+    assert.equal(sb.themeValidated, false);
+    assert.ok(sb.scenes.every((s) => s.html === undefined));
+    assert.equal(asked.length, 1);
+    assert.deepEqual(events.filter((e) => e.type === 'step').map((e) => e.id), ['plan']);
     assert.equal(events.at(-1).type, 'done');
   });
 
@@ -133,6 +119,19 @@ describe('régénération de toutes les maquettes', () => {
     assert.equal(prompts.length, 2);
     assert.ok(prompts.every((p) => /Thème : Aurore/.test(p)));
     assert.deepEqual(read(dir).scenes.map((s) => s.html), ['<div>Neuf</div>', '<div>Neuf</div>']);
+    assert.equal(events.at(-1).type, 'done');
+  });
+
+  test('une maquette en échec ne fait pas échouer la régénération', async () => {
+    const dir = jobWithScript();
+    writeFileSync(join(dir, 'storyboard.json'), JSON.stringify(storyboard()));
+    const replies = ['<script>x</script>', '<div>Deux</div>'];
+    const events = [];
+    await runWorker({ mode: 'mockups', jobDir: dir, ask: async () => replies.shift(), emit: (e) => events.push(e) });
+    const sb = read(dir);
+    assert.equal(sb.scenes[0].html, undefined);
+    assert.equal(sb.scenes[1].html, '<div>Deux</div>');
+    assert.ok(events.some((e) => e.type === 'warning' && /Scène 1/.test(e.text)));
     assert.equal(events.at(-1).type, 'done');
   });
 });

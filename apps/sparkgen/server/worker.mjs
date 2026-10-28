@@ -138,10 +138,9 @@ async function runStoryboard({ jobDir, ask, emit }) {
     const details = result.errors.slice(0, 5).join(' ');
     throw new Error(`Le modèle n'a pas produit un storyboard valide après ${MAX_ATTEMPTS} essais : ${details}`);
   }
-  writeAtomic(path, JSON.stringify(result.value, null, 2));
+  // Le design reste à valider (écran dédié) avant toute maquette : elles démarrent depuis la timeline.
+  writeAtomic(path, JSON.stringify({ ...result.value, themeValidated: false }, null, 2));
   emit({ type: 'step', id: 'plan' });
-
-  await produceMockups({ ask, storyboard: result.value, save: saveMockups(path), emit });
   emit({ type: 'done' });
 }
 

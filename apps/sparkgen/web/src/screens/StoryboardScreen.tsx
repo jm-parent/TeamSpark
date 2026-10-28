@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { regenerateScene, type Scene } from '../api.ts';
+import { regenerateMockups, regenerateScene, type Scene } from '../api.ts';
 import { ScenePreview } from '../components/ScenePreview.tsx';
 import { Mascot } from '../mascot/Mascot.tsx';
 import type { MascotSignal } from '../mascot/mood.ts';
 import { StoryboardWaiting } from './StoryboardWaiting.tsx';
 import { StoryboardTimelineScreen } from './StoryboardTimelineScreen.tsx';
+import { ThemeDesignScreen } from './ThemeDesignScreen.tsx';
 import { useJob } from '../useJob.ts';
 
 
@@ -145,6 +146,16 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
       setActionError(e instanceof Error ? e.message : 'Génération de la maquette impossible.');
     }
   };
+  // Lance les premières maquettes depuis la timeline, une fois le design validé.
+  const startMockups = async () => {
+    setActionError(null);
+    try {
+      await regenerateMockups(jobId);
+      setRefreshKey((k) => k + 1);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Lancement des maquettes impossible.');
+    }
+  };
 
   if (finished && job.status !== 'done' && !storyboard) {
     return (
@@ -167,6 +178,16 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
           action={cancelButton}
         />
       </section>
+    );
+  }
+
+  if (finished && !frozen && storyboard.themeValidated === false) {
+    return (
+      <ThemeDesignScreen
+        jobId={jobId}
+        theme={storyboard.theme}
+        onValidated={() => setRefreshKey((k) => k + 1)}
+      />
     );
   }
 
@@ -193,8 +214,14 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
       {frozen && <p className="muted small">Storyboard figé : la vidéo a été lancée.</p>}
     </>
   );
+  const mockupsButton = finished && !frozen && ready === 0 && (
+    <button type="button" onClick={() => void startMockups()}>
+      Générer les maquettes
+    </button>
+  );
   const viewBar = (
     <div className="view-bar">
+      {mockupsButton && <div className="view-actions">{mockupsButton}</div>}
       {videoButton && <div className="view-actions">{videoButton}</div>}
     </div>
   );

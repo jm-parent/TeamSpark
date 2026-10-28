@@ -318,8 +318,30 @@ test('une amélioration est archivée, même en échec ; statistiques et CSV ré
 
 const send = (app, method, path, body) =>
   app.request(`/api/sparkgen${path}`, { method, headers: JSON_HEADERS, body: JSON.stringify(body) });
-const doneJob = async (app) => (await (await post(app, '/storyboards', { script: 'a' })).json()).id;
+const createJob = async (app) => (await (await post(app, '/storyboards', { script: 'a' })).json()).id;
+// Les tests de maquettes partent d'un design validé ; le flux avant validation est couvert à part.
+const doneJob = async (app) => {
+  const id = await createJob(app);
+  assert.equal((await send(app, 'POST', `/jobs/${id}/theme/validate`)).status, 200);
+  return id;
+};
 const jobOf = async (app, id) => (await app.request(`/api/sparkgen/jobs/${id}`)).json();
+
+test('le design doit être validé avant toute maquette, puis la validation débloque la génération', async () => {
+  const planOnly = ({ jobId, jobDir }) => {
+    writeFileSync(join(jobDir, 'storyboard.json'), JSON.stringify({ ...storyboard(), themeValidated: false }));
+    endJob(jobId, 'done');
+  };
+  const app = makeApp({ startWorker: planOnly }, 60);
+  const id = await createJob(app);
+  assert.equal((await jobOf(app, id)).storyboard.themeValidated, false);
+  assert.equal((await send(app, 'POST', `/jobs/${id}/mockups/regenerate`)).status, 409);
+  assert.equal((await send(app, 'POST', `/jobs/${id}/scenes/s1/regenerate`)).status, 409);
+  const validated = await send(app, 'POST', `/jobs/${id}/theme/validate`);
+  assert.equal(validated.status, 200);
+  assert.equal((await jobOf(app, id)).storyboard.themeValidated, true);
+  assert.equal((await send(app, 'POST', `/jobs/${id}/mockups/regenerate`)).status, 202);
+});
 
 test('modifier une scène enregistre description, durée et palette ; les autres scènes ne bougent pas', async () => {
   const app = makeApp({}, 20);

@@ -2599,14 +2599,19 @@ button.secondary.danger {
   overflow-y: auto;
 }
 
-.theme-modal .field {
+.theme-design {
+  max-width: 620px;
+  margin: 0 auto;
+}
+
+.theme-form .field {
   display: grid;
   gap: 4px;
   margin-top: 12px;
   font-size: 14px;
 }
 
-.theme-modal .field input {
+.theme-form .field input {
   font: inherit;
   padding: 8px 10px;
   color: var(--text);
@@ -2615,22 +2620,22 @@ button.secondary.danger {
   border-radius: 6px;
 }
 
-.theme-modal fieldset {
+.theme-form fieldset {
   border: none;
   margin: 12px 0 0;
   padding: 0;
   min-width: 0;
 }
 
-.theme-modal legend,
-.theme-modal h4 {
+.theme-form legend,
+.theme-form h4 {
   font-size: 13px;
   font-weight: 600;
   margin: 0 0 6px;
   color: var(--muted);
 }
 
-.theme-modal .check {
+.theme-form .check {
   display: flex;
   align-items: center;
   gap: 6px;

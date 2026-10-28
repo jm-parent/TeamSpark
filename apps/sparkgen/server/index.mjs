@@ -41,6 +41,7 @@ const INTERACTIVE_TIMEOUT_MS = 4 * RENDER_TIMEOUT_MS;
 // HyperFrames compose la vidéo en agent (HTML, vérification, rendu) : plus long qu'un rendu direct.
 const HYPERFRAMES_TIMEOUT_MS = 30 * 60_000;
 const FROZEN_ERROR = 'Storyboard figé : la vidéo a été lancée.';
+const THEME_PENDING_ERROR = 'Design à valider avant de générer les maquettes.';
 const EVENT_LIMIT = 20;
 // HyperFrames produit un journal d'appels d'outils : on garde davantage de lignes que pour la génération.
 const HYPERFRAMES_EVENT_LIMIT = 200;
@@ -543,6 +544,20 @@ export function createApp({
     }
   });
 
+  // Valide le design : débloque la génération des maquettes depuis la timeline.
+  api.post('/jobs/:id/theme/validate', (c) => {
+    try {
+      const job = ownJob(c);
+      if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
+      const storyboard = readStoryboard(job.id);
+      if (!storyboard?.theme) return c.json({ error: 'Storyboard introuvable.' }, 404);
+      writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify({ ...storyboard, themeValidated: true }, null, 2));
+      return c.json({ themeValidated: true });
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+
   // Analyse d'images (captures, diapositives, PDF ou PPTX rendus côté navigateur) pour proposer couleurs et design.
   // Ne modifie rien : la proposition est enregistrée par PATCH après confirmation de l'utilisateur.
   api.post('/jobs/:id/theme/import', async (c) => {
@@ -677,6 +692,7 @@ export function createApp({
       if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
       const storyboard = readStoryboard(job.id);
       if (!storyboard?.scenes?.length) return c.json({ error: 'Storyboard introuvable.' }, 404);
+      if (storyboard.themeValidated === false) return c.json({ error: THEME_PENDING_ERROR }, 409);
       const reopened = reopenJob(job.id);
       try {
         states.delete(job.id);
@@ -697,6 +713,7 @@ export function createApp({
     try {
       const { job, storyboard, index } = ownScene(c);
       if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
+      if (storyboard.themeValidated === false) return c.json({ error: THEME_PENDING_ERROR }, 409);
       const reopened = reopenJob(job.id);
       try {
         writeFileSync(join(job.dir, 'scene.json'), JSON.stringify({ sceneId: storyboard.scenes[index].id }));
