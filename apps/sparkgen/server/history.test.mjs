@@ -111,6 +111,53 @@ test('une archive se renomme (titre validé), puis se supprime', async () => {
   assert.deepEqual(await listHistory(app, '24'), []);
 });
 
+test('rouvrir une archive reprend l’étape d’avancement, sans dépasser ce qui est atteignable', async () => {
+  const app = makeApp();
+  const jobId = randomUUID();
+  await historyStore.archive('27', {
+    id: jobId,
+    status: 'done',
+    script: 'Script à valider',
+    storyboard: { ...storyboard(), themeValidated: false },
+    createdAt: '2025-01-01T00:00:00.000Z',
+    endedAt: '2025-01-01T00:01:00.000Z',
+  });
+  const open = async () => (await (await send(app, 'POST', `/history/${jobId}/open`, undefined, '27')).json()).etape;
+  assert.equal(await open(), 'design');
+
+  // Timeline et vidéo ne sont pas atteignables tant que le design n'est pas validé.
+  assert.equal((await send(app, 'PUT', `/jobs/${jobId}/etape`, { etape: 'timeline' }, '27')).status, 409);
+  assert.equal((await send(app, 'PUT', `/jobs/${jobId}/etape`, { etape: 'video' }, '27')).status, 409);
+  assert.equal((await send(app, 'PUT', `/jobs/${jobId}/etape`, { etape: 'script' }, '27')).status, 400);
+
+  assert.equal((await send(app, 'POST', `/jobs/${jobId}/theme/validate`, undefined, '27')).status, 200);
+  assert.equal((await (await send(app, 'GET', `/jobs/${jobId}`, undefined, '27')).json()).etape, 'timeline');
+
+  const archived = await historyStore.readArchive('27', jobId);
+  assert.equal(archived.meta.etape, 'timeline');
+  assert.equal(archived.storyboard.themeValidated, true);
+});
+
+test('une édition de la maquette met à jour l’archive, pour que la réouverture voie la version à jour', async () => {
+  const app = makeApp();
+  const jobId = randomUUID();
+  await historyStore.archive('28', {
+    id: jobId,
+    status: 'done',
+    script: 'Script',
+    storyboard: storyboard(),
+    createdAt: '2025-01-01T00:00:00.000Z',
+    endedAt: '2025-01-01T00:01:00.000Z',
+  });
+  await send(app, 'POST', `/history/${jobId}/open`, undefined, '28');
+  const res = await send(app, 'PATCH', `/jobs/${jobId}/theme`, { nom: 'Thème modifié' }, '28');
+  assert.equal(res.status, 200);
+  const archived = await historyStore.readArchive('28', jobId);
+  assert.equal(archived.storyboard.theme.nom, 'Thème modifié');
+  assert.notEqual(archived.meta.endedAt, undefined);
+  assert.equal(archived.meta.endedAt, '2025-01-01T00:01:00.000Z');
+});
+
 test('rouvrir une archive la remet en mémoire, pour son seul compte', async () => {
   const app = makeApp();
   const jobId = randomUUID();
@@ -125,7 +172,7 @@ test('rouvrir une archive la remet en mémoire, pour son seul compte', async () 
 
   const res = await send(app, 'POST', `/history/${jobId}/open`, undefined, '25');
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { id: jobId, status: 'done' });
+  assert.deepEqual(await res.json(), { id: jobId, status: 'done', etape: 'timeline' });
   const job = await (await send(app, 'GET', `/jobs/${jobId}`, undefined, '25')).json();
   assert.equal(job.storyboard.scenes.length, 2);
 

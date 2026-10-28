@@ -36,7 +36,8 @@
   font-size: 14px;
   color: var(--muted);
 }
-.crumb button {
+.crumb button,
+.crumb a {
   padding: 0;
   border: 0;
   background: none;
@@ -46,7 +47,8 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.crumb button:hover {
+.crumb button:hover,
+.crumb a:hover {
   color: var(--text);
 }
 .crumb [aria-current='page'] {

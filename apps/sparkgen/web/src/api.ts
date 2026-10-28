@@ -53,6 +53,9 @@ export type JobEvent =
   | { type: 'step'; id?: string }
   | { type: 'done' };
 
+// Étape d'avancement d'une session, calculée côté serveur (voir server/etape.mjs).
+export type Etape = 'script' | 'generation' | 'design' | 'timeline' | 'video';
+
 export type Job = {
   id: string;
   status: 'queued' | 'running' | 'done' | 'error' | 'cancelled';
@@ -61,6 +64,7 @@ export type Job = {
   storyboard: Storyboard | null;
   // Vrai dès que la vidéo a été lancée : le storyboard n'est plus modifiable.
   frozen?: boolean;
+  etape?: Etape;
 };
 
 // Le serveur répond toujours { error } en cas d'échec ; le message de repli couvre les réponses non JSON.
@@ -129,6 +133,7 @@ export type HistoryItem = {
   title: string;
   script?: string;
   status?: Job['status'];
+  etape?: Etape;
   at?: string;
 };
 
@@ -150,7 +155,7 @@ export const deleteHistory = (id: string) =>
 
 // Remet une archive en mémoire (même id) pour l'afficher comme une génération en cours.
 export const openHistory = (id: string) =>
-  request<{ id: string; status: Job['status'] }>(
+  request<{ id: string; status: Job['status']; etape: Etape }>(
     `/history/${encodeURIComponent(id)}/open`,
     { method: 'POST' },
     'Ouverture impossible.',

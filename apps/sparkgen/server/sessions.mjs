@@ -89,7 +89,7 @@ export function createSessions({ url, dir, now = () => Date.now() }) {
     removeDraft: (account, id) => backend.del(draftKey(account, id)),
 
     // Archive d'un job terminé. Le titre et la date de création d'une archive existante sont conservés (régénération, renommage).
-    async archive(account, { id, status, script, storyboard, createdAt, endedAt }) {
+    async archive(account, { id, status, script, storyboard, createdAt, endedAt, etape }) {
       const metaKey = archiveKey(account, id, 'meta.json');
       const previous = await readJson(metaKey);
       const meta = {
@@ -99,12 +99,22 @@ export function createSessions({ url, dir, now = () => Date.now() }) {
         title: previous?.title ?? defaultTitle(storyboard, script),
         createdAt: previous?.createdAt ?? createdAt,
         endedAt,
+        etape,
         savedAt: iso(),
       };
       await writeJson(archiveKey(account, id, 'storyboard.json'), storyboard ?? null);
       await writeJson(metaKey, meta);
       await sweep();
       return meta;
+    },
+    // Met à jour une archive existante (storyboard et/ou étape) sans toucher à la date de fin ni au titre. Renvoie false si l'archive n'existe pas ou a expiré.
+    async updateArchive(account, id, { storyboard, etape }) {
+      const metaKey = archiveKey(account, id, 'meta.json');
+      const meta = await readJson(metaKey);
+      if (!meta || expired(meta.savedAt, now())) return false;
+      if (storyboard !== undefined) await writeJson(archiveKey(account, id, 'storyboard.json'), storyboard);
+      await writeJson(metaKey, { ...meta, ...(etape !== undefined && { etape }), savedAt: iso() });
+      return true;
     },
     readArchive: async (account, id) => {
       const meta = await readJson(archiveKey(account, id, 'meta.json'));
@@ -123,7 +133,7 @@ export function createSessions({ url, dir, now = () => Date.now() }) {
       }));
       const archives = (await Promise.all((await backend.list(`history/${safeId(account)}/`)).filter((k) => k.endsWith('/meta.json')).map(readJson)))
         .filter((m) => m && !expired(m.savedAt, now()))
-        .map((m) => ({ kind: 'archive', id: m.id, title: m.title, status: m.status, at: m.endedAt }));
+        .map((m) => ({ kind: 'archive', id: m.id, title: m.title, status: m.status, etape: m.etape, at: m.endedAt }));
       return [...drafts, ...archives].sort((a, b) => b.at.localeCompare(a.at));
     },
 

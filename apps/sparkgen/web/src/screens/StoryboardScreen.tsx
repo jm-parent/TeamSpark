@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { errorMessage, regenerateMockups, regenerateScene, updateTheme, validateTheme, type Scene, type Theme } from '../api.ts';
+import { cheminJob } from '../paths.ts';
 import { ScenePreview } from '../components/ScenePreview.tsx';
 import { Mascot } from '../mascot/Mascot.tsx';
 import type { MascotSignal } from '../mascot/mood.ts';
@@ -112,7 +114,8 @@ function SceneMedia({ scene, generating }: { scene: Scene; generating: boolean }
 
 const EMPTY_THEME: Theme = { nom: '', couleurs: [], ambiance: '' };
 
-export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; onLeave: () => void; onVideo: () => void }) {
+export function StoryboardScreen({ jobId, step }: { jobId: string; step: 'design' | 'timeline' }) {
+  const navigate = useNavigate();
   // Incrémenté après chaque modification : relance la lecture du job (une régénération le repasse en cours).
   const [refreshKey, setRefreshKey] = useState(0);
   const { job, error } = useJob(jobId, refreshKey);
@@ -137,7 +140,7 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
 
   // Pendant la génération, l'annulation reste sur place ; la sortie passe par le fil d'ariane.
   const cancelButton = !finished ? (
-    <button type="button" className="secondary" onClick={onLeave}>
+    <button type="button" className="secondary" onClick={() => navigate('/')}>
       Annuler la génération
     </button>
   ) : null;
@@ -187,6 +190,12 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
       }
     })();
   }, [pendingDesign, storyboard, jobId]);
+
+  // L'URL suit l'écran réel une fois le job terminé (validation du design, storyboard figé) : un F5 ou un lien retombe au bon endroit.
+  const ecranReel = storyboard && finished ? (!frozen && storyboard.themeValidated === false ? 'design' : 'timeline') : null;
+  useEffect(() => {
+    if (ecranReel && ecranReel !== step) navigate(cheminJob(jobId, ecranReel), { replace: true });
+  }, [ecranReel, step, jobId, navigate]);
 
   if (finished && job.status !== 'done' && !storyboard) {
     return (
@@ -274,7 +283,7 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
         generating={!finished}
         statusSlot={!finished ? progress : undefined}
         mockups={mockupsPending ? { onStart: () => void startMockups() } : undefined}
-        video={finished && job?.status === 'done' ? { frozen, onVideo } : undefined}
+        video={finished && job?.status === 'done' ? { frozen, onVideo: () => navigate(cheminJob(jobId, 'video')) } : undefined}
         renderPreview={(scene) => <SceneMedia scene={scene} generating={!finished} />}
         onGenerate={(id) => void generateMockup(id)}
         onChanged={() => setRefreshKey((k) => k + 1)}

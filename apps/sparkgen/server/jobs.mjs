@@ -90,7 +90,7 @@ export function restoreJob({ id, account, status, dir, script, storyboard }) {
   const jobDir = join(resolve(dir), id);
   mkdirSync(jobDir, { recursive: true });
   writeFileSync(join(jobDir, REQUEST), JSON.stringify({ script }));
-  if (storyboard) writeFileSync(join(jobDir, FILE), JSON.stringify(storyboard));
+  if (storyboard && !existsSync(join(jobDir, FILE))) writeFileSync(join(jobDir, FILE), JSON.stringify(storyboard));
   jobs.set(id, { id, account, status, dir: jobDir });
   return getJob(id);
 }

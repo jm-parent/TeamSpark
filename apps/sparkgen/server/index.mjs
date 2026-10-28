@@ -18,6 +18,7 @@ import { appendUsage, frameCount, isFrozen, readHyperframes, readInteractive, re
 import { INTERACTIVE_ZIP, planStory } from './interactive.mjs';
 import { HF_MP4 } from './hyperframes.mjs';
 import { SessionError, TITLE_MAX, createSessions, defaultTitle } from './sessions.mjs';
+import { ETAPES_PILOTABLES, etapeMax, readProgression, resolveEtape, writeProgression } from './etape.mjs';
 import { MESSAGE_MAX, createAccessStore } from './access.mjs';
 import { METEO_EXAMPLE, EMBRANCHEMENTS_EXAMPLE } from './examples.mjs';
 
@@ -278,6 +279,7 @@ export function createApp({
             storyboard: readStoryboard(job.id),
             createdAt: new Date(startedAt).toISOString(),
             endedAt: new Date().toISOString(),
+            etape: etapeMax({ status, storyboard: readStoryboard(job.id), frozen: false }),
           })
           .catch((err) => console.error('[storyboard] historique impossible :', err.message));
       },
@@ -288,6 +290,7 @@ export function createApp({
   // Rendu vidéo : le job de génération reste « done » (settleJob: false) ; l'état du rendu vit dans video.json.
   function launchRender({ job, account, login, token }) {
     const startedAt = Date.now();
+    setEtape(job, 'video');
     const worker = startWorker({
       mode: 'render',
       jobId: job.id,
@@ -456,7 +459,7 @@ export function createApp({
     writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(storyboard, null, 2));
     endJob(job.id, 'done');
     await historyStore
-      .archive(account, { id: job.id, status: 'done', script: storyboard.script, storyboard, createdAt: startedAt, endedAt: new Date().toISOString() })
+      .archive(account, { id: job.id, status: 'done', script: storyboard.script, storyboard, createdAt: startedAt, endedAt: new Date().toISOString(), etape: etapeMax({ status: 'done', storyboard, frozen: false }) })
       .catch((err) => console.error('[storyboard] historique impossible :', err.message));
     return c.json({ id: job.id }, 202);
   };
@@ -507,7 +510,7 @@ export function createApp({
       const next = { ...storyboard, scenes: storyboard.scenes.map((s, i) => (i === index ? scene : s)) };
       const checked = validateStoryboard(next);
       if (!checked.ok) return c.json({ error: checked.errors.slice(0, 5).join(' ') }, 400);
-      writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(next, null, 2));
+      await saveStoryboard(job, next);
       return c.json({ scene });
     } catch (err) {
       return fail(c, err);
@@ -537,7 +540,7 @@ export function createApp({
       const next = { ...storyboard, theme };
       const checked = validateStoryboard(next);
       if (!checked.ok) return c.json({ error: checked.errors.slice(0, 5).join(' ') }, 400);
-      writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(next, null, 2));
+      await saveStoryboard(job, next);
       return c.json({ theme });
     } catch (err) {
       return fail(c, err);
@@ -545,13 +548,14 @@ export function createApp({
   });
 
   // Valide le design : débloque la génération des maquettes depuis la timeline.
-  api.post('/jobs/:id/theme/validate', (c) => {
+  api.post('/jobs/:id/theme/validate', async (c) => {
     try {
       const job = ownJob(c);
       if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
       const storyboard = readStoryboard(job.id);
       if (!storyboard?.theme) return c.json({ error: 'Storyboard introuvable.' }, 404);
-      writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify({ ...storyboard, themeValidated: true }, null, 2));
+      await saveStoryboard(job, { ...storyboard, themeValidated: true });
+      await setEtape(job, 'timeline');
       return c.json({ themeValidated: true });
     } catch (err) {
       return fail(c, err);
@@ -605,7 +609,7 @@ export function createApp({
       const next = { ...storyboard, sorties: body.sorties };
       const checked = validateStoryboard(next);
       if (!checked.ok) return c.json({ error: checked.errors.slice(0, 5).join(' ') }, 400);
-      writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(next, null, 2));
+      await saveStoryboard(job, next);
       return c.json({ sorties: next.sorties });
     } catch (err) {
       return fail(c, err);
@@ -640,7 +644,7 @@ export function createApp({
       const next = { ...storyboard, scenes };
       const checked = validateStoryboard(next);
       if (!checked.ok) return c.json({ error: checked.errors.slice(0, 5).join(' ') }, 400);
-      writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(next, null, 2));
+      await saveStoryboard(job, next);
       return c.json({ scene }, 201);
     } catch (err) {
       return fail(c, err);
@@ -648,7 +652,7 @@ export function createApp({
   });
 
   // Supprime une scène, même pendant une génération (le worker ignore les scènes disparues). Refusée pour la dernière scène.
-  api.delete('/jobs/:id/scenes/:sceneId', (c) => {
+  api.delete('/jobs/:id/scenes/:sceneId', async (c) => {
     try {
       const { job, storyboard, index } = ownScene(c);
       if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
@@ -656,7 +660,7 @@ export function createApp({
       const referrers = referencesTo(storyboard, storyboard.scenes[index].id);
       if (referrers.length) return c.json({ error: `Scène ciblée par : ${referrers.join(', ')}. Modifiez-les avant de la supprimer.` }, 409);
       const next = { ...storyboard, scenes: storyboard.scenes.filter((_, i) => i !== index) };
-      writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(next, null, 2));
+      await saveStoryboard(job, next);
       return c.json({ scenes: next.scenes });
     } catch (err) {
       return fail(c, err);
@@ -677,7 +681,7 @@ export function createApp({
         return c.json({ error: 'Ordre des scènes invalide.' }, 400);
       const byId = new Map(storyboard.scenes.map((s) => [s.id, s]));
       const next = { ...storyboard, scenes: ids.map((id) => byId.get(id)) };
-      writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(next, null, 2));
+      await saveStoryboard(job, next);
       return c.json({ scenes: next.scenes });
     } catch (err) {
       return fail(c, err);
@@ -905,6 +909,44 @@ export function createApp({
     }
   });
 
+  // Écrit le storyboard du job et rafraîchit son archive d'historique (sinon la réouverture verrait une maquette périmée).
+  const saveStoryboard = async (job, next) => {
+    writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(next, null, 2));
+    await historyStore
+      .updateArchive(job.account, job.id, { storyboard: next })
+      .catch((err) => console.error('[storyboard] historique impossible :', err.message));
+  };
+
+  // Étape courante : l'état réel du job, avec l'étape choisie par l'utilisateur si elle est atteignable.
+  const etapeDuJob = (job) => {
+    const storyboard = readStoryboard(job.id);
+    const max = etapeMax({ status: job.status, storyboard, frozen: isFrozen(job.dir) });
+    return resolveEtape({ max, stored: readProgression(job.dir) });
+  };
+
+  // Enregistre l'étape dans le job et dans son archive (si elle existe).
+  const setEtape = async (job, etape) => {
+    writeProgression(job.dir, etape);
+    await historyStore
+      .updateArchive(job.account, job.id, { etape })
+      .catch((err) => console.error('[storyboard] historique impossible :', err.message));
+  };
+
+  // Enregistre l'étape où se trouve l'utilisateur (design, timeline, video). Refusée si elle n'est pas encore atteignable.
+  api.put('/jobs/:id/etape', async (c) => {
+    try {
+      const job = ownJob(c);
+      const body = await readBody(c);
+      if (!ETAPES_PILOTABLES.includes(body.etape)) return c.json({ error: 'Étape invalide.' }, 400);
+      const max = etapeMax({ status: job.status, storyboard: readStoryboard(job.id), frozen: isFrozen(job.dir) });
+      if (resolveEtape({ max, stored: body.etape }) !== body.etape) return c.json({ error: 'Étape non atteignable.' }, 409);
+      await setEtape(job, body.etape);
+      return c.json({ etape: body.etape });
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+
   // Un job appartient au compte GitHub qui l'a créé : un autre compte obtient « introuvable ».
   api.get('/jobs/:id', (c) => {
     try {
@@ -918,6 +960,7 @@ export function createApp({
         error: state.error,
         storyboard: readStoryboard(job.id),
         frozen: isFrozen(job.dir),
+        etape: etapeDuJob(job),
       });
     } catch (err) {
       return fail(c, err, 400);
@@ -1051,9 +1094,11 @@ export function createApp({
         const entry = await historyStore.readArchive(account, id);
         if (!entry) return c.json({ error: 'Entrée introuvable.' }, 404);
         restoreJob({ id, account, status: entry.meta.status, dir: jobsDir, script: entry.meta.script, storyboard: entry.storyboard });
+        const restored = getJob(id);
+        if (readProgression(restored.dir) === undefined && entry.meta.etape) writeProgression(restored.dir, entry.meta.etape);
       }
       const job = ownJob(c);
-      return c.json({ id: job.id, status: job.status });
+      return c.json({ id: job.id, status: job.status, etape: etapeDuJob(job) });
     } catch (err) {
       return fail(c, err, 400);
     }
