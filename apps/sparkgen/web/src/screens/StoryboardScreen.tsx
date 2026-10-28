@@ -245,17 +245,12 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
       {cancelButton}
     </div>
   );
-  const mockupsButton = finished && !frozen && ready === 0 && (
-    <button type="button" onClick={() => void startMockups()}>
-      Générer les maquettes
-    </button>
-  );
-  const viewBar = (
+  const mockupsPending = finished && !frozen && ready === 0;
+  const viewBar = frozen ? (
     <div className="view-bar">
-      {mockupsButton && <div className="view-actions">{mockupsButton}</div>}
-      {frozen && <div className="view-actions"><p className="muted small">Storyboard figé : la vidéo a été lancée.</p></div>}
+      <div className="view-actions"><p className="muted small">Storyboard figé : la vidéo a été lancée.</p></div>
     </div>
-  );
+  ) : null;
 
   return (
     <div>
@@ -270,6 +265,7 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
         linkable={!frozen}
         generating={!finished}
         statusSlot={!finished ? progress : undefined}
+        mockups={mockupsPending ? { onStart: () => void startMockups() } : undefined}
         video={finished && job?.status === 'done' ? { frozen, onVideo } : undefined}
         renderPreview={(scene) => <SceneMedia scene={scene} generating={!finished} />}
         onGenerate={(id) => void generateMockup(id)}

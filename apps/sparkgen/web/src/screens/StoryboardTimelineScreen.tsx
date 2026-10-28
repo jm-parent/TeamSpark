@@ -146,6 +146,7 @@ export function StoryboardTimelineScreen({
   onGenerate,
   onChanged,
   video,
+  mockups,
 }: {
   jobId: string;
   storyboard: Storyboard;
@@ -161,6 +162,8 @@ export function StoryboardTimelineScreen({
   onChanged: () => void;
   // Bouton « Générer la vidéo » (absent tant que le storyboard n'est pas terminé).
   video?: { frozen: boolean; onVideo: () => void };
+  // Premières maquettes : proposées une fois le design validé, tant qu'aucune maquette n'existe.
+  mockups?: { onStart: () => void };
 }) {
   const scenes = storyboard.scenes;
   const sorties = storyboard.sorties ?? [];
@@ -169,6 +172,8 @@ export function StoryboardTimelineScreen({
   // Positions déplacées pas encore relues depuis le serveur ; vidées dès que le storyboard change.
   const [overrides, setOverrides] = useState<Record<string, Position>>({});
   const [gesture, setGesture] = useState<Gesture | null>(null);
+  // Le toast revient à chaque arrivée sur la timeline, « Plus tard » le ferme pour cette visite.
+  const [toastOpen, setToastOpen] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Modifications non enregistrées du formulaire de la scène sélectionnée.
   const [sceneDirty, setSceneDirty] = useState(false);
@@ -613,7 +618,6 @@ export function StoryboardTimelineScreen({
 
   return (
     <section className="panel tl-screen">
-      {statusSlot && <div className="tl-toolbar">{statusSlot}</div>}
       {generating && <p className="muted small">Génération des maquettes en cours : vous pouvez modifier, ajouter et supprimer les scènes dès maintenant.</p>}
       {!linkable && <p className="muted small">Lecture seule : le storyboard est figé.</p>}
       {error && <p className="alert" role="alert">{error}</p>}
@@ -632,6 +636,34 @@ export function StoryboardTimelineScreen({
           onPointerUp={view.viewportProps.onPointerUp}
           onPointerCancel={view.viewportProps.onPointerCancel}
         >
+          {(mockups || statusSlot) && (
+            <div className="tl-top-dock" onPointerDown={(e) => e.stopPropagation()}>
+              {mockups && (
+                <button type="button" onClick={mockups.onStart}>
+                  Générer les maquettes
+                </button>
+              )}
+              {statusSlot}
+            </div>
+          )}
+          {mockups && toastOpen && (
+            <div className="tl-toast" role="status" onPointerDown={(e) => e.stopPropagation()}>
+              <p><strong>Générer les maquettes ?</strong></p>
+              <p className="muted small">C’est la première étape utile : elles montrent le rendu de chaque scène.</p>
+              <div className="tl-toast-actions">
+                <button type="button" className="secondary" onClick={() => setToastOpen(false)}>Plus tard</button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setToastOpen(false);
+                    mockups.onStart();
+                  }}
+                >
+                  Oui
+                </button>
+              </div>
+            </div>
+          )}
           <div className="tl-control-bar" onPointerDown={(e) => e.stopPropagation()}>
             <CanvasZoomControls
               className="canvas-toolbar"
