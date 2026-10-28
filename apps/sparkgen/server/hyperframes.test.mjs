@@ -71,3 +71,11 @@ test('HyperFrames : le prompt impose les durées, l\'ordre et le dossier de sort
   assert.ok(prompt.includes(join(skillPath, 'SKILL.md')));
   assert.match(prompt, /Pas de voix/);
 });
+
+test('HyperFrames : le thème et son design dirigent le style de la vidéo', () => {
+  const theme = { nom: 'Océan', ambiance: 'calme', couleurs: ['#0a2540', '#ffd166'], design: { typographie: 'serif', densite: 'aeree' } };
+  const prompt = hyperframesPrompt({ jobDir, scenes: [{ titre: 'A', duree: 5 }], theme, skillPath });
+  assert.match(prompt, /thème « Océan », calme, couleurs #0a2540, #ffd166, /);
+  assert.match(prompt, /Respecte ces couleurs/);
+  assert.doesNotMatch(hyperframesPrompt({ jobDir, scenes: [{ titre: 'A', duree: 5 }], skillPath }), /Respecte ces couleurs/);
+});

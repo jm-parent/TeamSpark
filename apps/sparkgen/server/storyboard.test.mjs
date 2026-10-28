@@ -1,11 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isPalette, validateStoryboard } from './storyboard.mjs';
+import { isPalette, themeErrors, validateStoryboard } from './storyboard.mjs';
 import { scene, storyboard } from './storyboard.fixture.mjs';
 
 test('un storyboard v2 valide est accepté, avec ou sans html', () => {
   assert.equal(validateStoryboard(storyboard()).ok, true);
   assert.equal(validateStoryboard(storyboard([scene('s1', { html: '<div></div>' })])).ok, true);
+});
+
+test('le design du thème est optionnel, mais ses champs sont fermés', () => {
+  const withDesign = (design) => ({ ...storyboard(), theme: { ...storyboard().theme, design } });
+  assert.equal(themeErrors(storyboard().theme).length, 0);
+  assert.equal(validateStoryboard(withDesign({ typographie: 'serif', formes: 'arrondies', mouvement: 'ludique', densite: 'aeree' })).ok, true);
+  assert.equal(validateStoryboard(withDesign({ typographie: 'serif' })).ok, true);
+  assert.equal(validateStoryboard(withDesign({ typographie: 'comic' })).ok, false);
+  assert.equal(validateStoryboard(withDesign({ couleur: 'rouge' })).ok, false);
+  assert.equal(validateStoryboard(withDesign('serif')).ok, false);
+  assert.match(themeErrors({ ...storyboard().theme, design: { densite: 'vide' } }).join(), /densite/);
 });
 
 test('chaque règle violée est signalée', () => {

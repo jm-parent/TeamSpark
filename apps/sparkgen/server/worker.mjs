@@ -223,7 +223,7 @@ async function runHyperframes({ jobDir, ask, emit }) {
   const startedAt = new Date(started).toISOString();
   emit({ type: 'log', text: 'HyperFrames : montage de la vidéo à partir des scènes' });
   try {
-    const reply = await ask(hyperframesPrompt({ jobDir, scenes: storyboard.scenes, skillPath }), 'hyperframes');
+    const reply = await ask(hyperframesPrompt({ jobDir, scenes: storyboard.scenes, theme: storyboard.theme, skillPath }), 'hyperframes');
     const produced = join(jobDir, HF_OUTPUT, HF_MP4);
     if (!existsSync(produced) || statSync(produced).size === 0) {
       const why = String(reply ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
@@ -309,11 +309,11 @@ export function createSdkAsk({ token, jobDir, agent = false, timeoutMs = Number(
     });
   };
   return {
-    ask: async (prompt, label = 'ask') => {
+    ask: async (prompt, label = 'ask', attachments = []) => {
       step = label;
       if (!session) await start();
       const started = Date.now();
-      const response = await session.sendAndWait({ prompt }, timeoutMs);
+      const response = await session.sendAndWait({ prompt, ...(attachments.length && { attachments }) }, timeoutMs);
       onTiming({ step: label, durationMs: Date.now() - started });
       return response?.data?.content ?? '';
     },

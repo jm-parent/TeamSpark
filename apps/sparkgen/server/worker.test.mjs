@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildImproveScriptPrompt, buildPlanPrompt, buildSceneHtmlPrompt } from './prompts.mjs';
+import { buildImproveScriptPrompt, buildPlanPrompt, buildSceneHtmlPrompt, parseThemeImportReply } from './prompts.mjs';
 import { extractJson, parsePlanReply, producePlan, runWorker, saveMockups } from './worker.mjs';
 import { scene, storyboard } from './storyboard.fixture.mjs';
 
@@ -187,4 +187,15 @@ describe('prompts', () => {
     assert.match(prompt, /Scène précédente : « Titre s1 »/);
     assert.match(prompt, /suivante : \(aucune\)/);
   });
+
+  test('la réponse d\'import de thème est validée : couleurs hex et design fermé', () => {
+    const ok = parseThemeImportReply('```json\n{"ambiance":"chaleureux","couleurs":["#AABBCC","#112233"],"design":{"formes":"arrondies","mouvement":null}}\n```');
+    assert.equal(ok.ok, true);
+    assert.deepEqual(ok.proposal.couleurs, ['#AABBCC', '#112233']);
+    assert.deepEqual(ok.proposal.design, { formes: 'arrondies' });
+    assert.equal(parseThemeImportReply('{"couleurs":["rouge"]}').ok, false);
+    assert.equal(parseThemeImportReply('{"couleurs":["#112233"],"design":{"formes":"ronde"}}').ok, false);
+    assert.equal(parseThemeImportReply('pas du json').ok, false);
+  });
 });
+

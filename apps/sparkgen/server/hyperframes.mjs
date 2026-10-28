@@ -1,6 +1,7 @@
 // Vidéo HyperFrames : une session agent suit le skill hyperframes (installé dans l'image de base) et monte la vidéo depuis les scènes.
 // La session Copilot a des outils, mais chaque demande de permission est filtrée ici : tout ce qui sort du job est refusé.
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { describeDesign } from './storyboard.mjs';
 
 export const HF_OUTPUT = 'hyperframes';
 export const HF_MP4 = 'hyperframes.mp4';
@@ -61,10 +62,12 @@ export function describeToolFailure(data) {
 }
 
 // Consigne envoyée à la session. Les durées et l'ordre des scènes sont imposés.
-export function hyperframesPrompt({ jobDir, scenes, skillPath }) {
+export function hyperframesPrompt({ jobDir, scenes, theme, skillPath }) {
   const outputDir = join(jobDir, HF_OUTPUT);
   const total = scenes.reduce((n, s) => n + s.duree, 0);
   const list = scenes.map((s, i) => `  ${i + 1}. ${s.titre} — ${s.duree} s`).join('\n');
+  const design = describeDesign(theme?.design);
+  const style = theme ? `- Style : thème « ${theme.nom} », ${theme.ambiance}, couleurs ${theme.couleurs.join(', ')}${design ? `, ${design}` : ''}. Respecte ces couleurs et ce design dans toute la vidéo.` : null;
   return `Tu es lancé en mode non interactif pour produire une vidéo de présentation à partir d'un storyboard existant. Personne ne répondra : ne demande aucune validation, ne lance pas de serveur de prévisualisation, n'attends aucune confirmation.
 
 Lis ${join(skillPath, 'SKILL.md')} (skill hyperframes) et suis son workflow : composition HTML, vérification, rendu MP4. Utilise la CLI \`npx hyperframes\`.
@@ -72,7 +75,7 @@ Lis ${join(skillPath, 'SKILL.md')} (skill hyperframes) et suis son workflow : co
 Contraintes :
 - Pas de voix, pas de musique, pas d'effets sonores : aucune piste audio.
 - Format paysage 1280x720.
-- Durées imposées : la vidéo reprend les scènes dans l'ordre, chacune durant exactement sa durée. Durée totale : ${total} s. Ne coupe pas, ne réordonne pas, ne fusionne pas et n'ajoute pas de scène.
+${style ? `${style}\n` : ''}- Durées imposées : la vidéo reprend les scènes dans l'ordre, chacune durant exactement sa durée. Durée totale : ${total} s. Ne coupe pas, ne réordonne pas, ne fusionne pas et n'ajoute pas de scène.
 - Source : le storyboard est dans ${join(jobDir, 'storyboard.json')}. Chaque scène a un titre, une description, une animation et un html (maquette finie, 1280x720). Reprends le contenu des maquettes et les textes tels quels, dans la langue d'origine (français). N'invente aucune affirmation absente du storyboard.
 - Scènes :
 ${list}

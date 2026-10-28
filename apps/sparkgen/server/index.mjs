@@ -10,7 +10,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { requireSession } from '@sparks/auth';
 import { activeJobId, cancelJob, createJob, endJob, getJob, isActiveJob, readRequest, readStoryboard, reopenJob, restoreJob } from './jobs.mjs';
 import { STORYBOARD_LIMITS, validateStoryboard } from './storyboard.mjs';
-import { buildImproveScriptPrompt, buildRefineScenePrompt, parseRefinedScene } from './prompts.mjs';
+import { buildImproveScriptPrompt, buildRefineScenePrompt, buildThemeImportPrompt, parseRefinedScene, parseThemeImportReply } from './prompts.mjs';
 import { createSdkAsk, writeAtomic } from './worker.mjs';
 import { killTree, startWorker as defaultStartWorker } from './runner.mjs';
 import { averagesOf, buildRecord, byLogin, createUsageStore, summarizeUsage, toCsv, totalsOf } from './usage.mjs';
@@ -25,6 +25,13 @@ const here = dirname(fileURLToPath(import.meta.url));
 const WEB_DIST = fileURLToPath(new URL('../web/dist', import.meta.url));
 
 const MAX_BODY_BYTES = 100_000;
+// Import de thème : jusqu'à IMPORT_IMAGES_MAX images, déjà réduites côté navigateur (base64 inclus).
+const IMPORT_BODY_BYTES = 13_000_000;
+const IMPORT_IMAGES_MAX = 6;
+const IMPORT_IMAGE_BYTES = 1_500_000;
+const IMPORT_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+const THEME_COLORS_MAX = 6;
 // Une maquette par scène, l'une après l'autre : le délai couvre le plan puis jusqu'à 12 maquettes.
 const WORKER_TIMEOUT_MS = 20 * 60_000;
 // Capture image par image : une vidéo de 6 minutes compte près de 9 000 images.
@@ -102,12 +109,19 @@ const stripFence = (text) => {
 };
 
 // Appel IA synchrone dans un dossier temporaire (le SDK y range son état), supprimé ensuite.
-async function defaultImprove({ token, prompt, dir, onUsage }) {
+async function defaultImprove({ token, prompt, dir, onUsage, images = [] }) {
   mkdirSync(dir, { recursive: true });
   const work = mkdtempSync(join(dir, 'improve-'));
   const sdk = createSdkAsk({ token, jobDir: work, onUsage });
   try {
-    return await sdk.ask(prompt, 'improve');
+    const attachments = images.map((img, i) => {
+      const ext = img.mime.split('/')[1].replace('jpeg', 'jpg');
+      const displayName = `image-${i + 1}.${ext}`;
+      const path = join(work, displayName);
+      writeFileSync(path, img.buf);
+      return { type: 'file', path, displayName };
+    });
+    return await sdk.ask(prompt, 'improve', attachments);
   } finally {
     await sdk.stop();
     rmSync(work, { recursive: true, force: true });
@@ -200,7 +214,7 @@ export function createApp({
 
   // Appel d'amélioration (script ou description) : un seul à la fois par compte, consommation archivée (kind 'improve').
   // Renvoie le texte nettoyé (vide si le modèle n'a rien répondu) ; lève une erreur si l'appel échoue.
-  async function improve({ account, login, token, prompt, max }) {
+  async function improve({ account, login, token, prompt, max, images = [] }) {
     improving.add(account);
     const events = [];
     let status = 'error';
@@ -209,6 +223,7 @@ export function createApp({
       const reply = await improveScript({
         token,
         prompt,
+        images,
         dir: jobsDir,
         onUsage: (u) => {
           events.push(u);
@@ -361,10 +376,10 @@ export function createApp({
   // La connexion GitHub est faite par l'app `sparks` ; ici on ne lit que le cookie de session partagé.
   app.use('/api/*', requireSession);
 
-  api.use(
-    '*',
-    bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: 'Requête trop volumineuse.' }, 413) }),
-  );
+  const tooLarge = (c) => c.json({ error: 'Requête trop volumineuse.' }, 413);
+  const limitJson = bodyLimit({ maxSize: MAX_BODY_BYTES, onError: tooLarge });
+  const limitImport = bodyLimit({ maxSize: IMPORT_BODY_BYTES, onError: tooLarge });
+  api.use('*', (c, next) => (c.req.path.endsWith('/theme/import') ? limitImport(c, next) : limitJson(c, next)));
 
   // Accès à StoryBoard : administrateurs et comptes sur la liste blanche. Seules les routes de demande d'invitation restent ouvertes.
   const OPEN_ROUTES = new Set(['/api/sparkgen/access', '/api/sparkgen/beta-request']);
@@ -493,6 +508,70 @@ export function createApp({
       if (!checked.ok) return c.json({ error: checked.errors.slice(0, 5).join(' ') }, 400);
       writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(next, null, 2));
       return c.json({ scene });
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+
+  // Thème (couleurs, ambiance, design). Autorisé pendant une génération : le worker ne réécrit que les maquettes.
+  // `design: null` retire le design ; sans lui le design reste tel quel.
+  api.patch('/jobs/:id/theme', async (c) => {
+    try {
+      const job = ownJob(c);
+      if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
+      const body = await readBody(c);
+      const storyboard = readStoryboard(job.id);
+      if (!storyboard?.theme) return c.json({ error: 'Storyboard introuvable.' }, 404);
+      const theme = { ...storyboard.theme };
+      if (body.nom !== undefined) theme.nom = body.nom;
+      if (body.ambiance !== undefined) theme.ambiance = body.ambiance;
+      if (body.couleurs !== undefined) {
+        const valid = Array.isArray(body.couleurs) && body.couleurs.length >= 1 && body.couleurs.length <= THEME_COLORS_MAX
+          && body.couleurs.every((k) => typeof k === 'string' && HEX_COLOR.test(k));
+        if (!valid) return c.json({ error: `Couleurs : de 1 à ${THEME_COLORS_MAX} codes hexadécimaux (#rrggbb).` }, 400);
+        theme.couleurs = body.couleurs;
+      }
+      if (body.design === null) delete theme.design;
+      else if (body.design !== undefined) theme.design = body.design;
+      const next = { ...storyboard, theme };
+      const checked = validateStoryboard(next);
+      if (!checked.ok) return c.json({ error: checked.errors.slice(0, 5).join(' ') }, 400);
+      writeAtomic(join(job.dir, 'storyboard.json'), JSON.stringify(next, null, 2));
+      return c.json({ theme });
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+
+  // Analyse d'images (captures, diapositives, PDF ou PPTX rendus côté navigateur) pour proposer couleurs et design.
+  // Ne modifie rien : la proposition est enregistrée par PATCH après confirmation de l'utilisateur.
+  api.post('/jobs/:id/theme/import', async (c) => {
+    try {
+      ownJob(c);
+      const { account, login, token } = c.get('user');
+      if (improving.has(account)) return c.json({ error: 'Amélioration déjà en cours.' }, 409);
+      const body = await readBody(c);
+      if (!Array.isArray(body.images) || body.images.length === 0) return c.json({ error: 'Aucune image à analyser.' }, 400);
+      if (body.images.length > IMPORT_IMAGES_MAX) return c.json({ error: `${IMPORT_IMAGES_MAX} images au plus.` }, 400);
+      const images = [];
+      for (const img of body.images) {
+        if (!isPlainObject(img) || !IMPORT_MIMES.has(img.mime) || typeof img.data !== 'string') {
+          return c.json({ error: 'Image invalide (PNG, JPEG ou WebP).' }, 400);
+        }
+        const buf = Buffer.from(img.data, 'base64');
+        if (buf.length === 0 || buf.length > IMPORT_IMAGE_BYTES) return c.json({ error: 'Image trop volumineuse.' }, 400);
+        images.push({ mime: img.mime, buf });
+      }
+      const hints = Array.isArray(body.hints) ? body.hints.filter((h) => typeof h === 'string' && HEX_COLOR.test(h)).slice(0, THEME_COLORS_MAX * 2) : [];
+      let reply;
+      try {
+        reply = await improve({ account, login, token, prompt: buildThemeImportPrompt({ hints }), max: 4000, images });
+      } catch {
+        return c.json({ error: 'Analyse impossible.' }, 502);
+      }
+      const parsed = parseThemeImportReply(reply);
+      if (!parsed.ok) return c.json({ error: 'Réponse du modèle illisible.' }, 502);
+      return c.json({ proposal: parsed.proposal });
     } catch (err) {
       return fail(c, err);
     }

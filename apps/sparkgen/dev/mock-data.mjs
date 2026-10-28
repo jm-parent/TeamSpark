@@ -32,6 +32,7 @@ export function mockStoryboard(script = MOCK_SCRIPT) {
       nom: 'Nuit TeamSpark',
       couleurs: ['#1e293b', '#7c3aed', '#0ea5e9'],
       ambiance: 'sobre et moderne',
+      design: { typographie: 'sans', formes: 'arrondies', mouvement: 'dynamique', densite: 'aeree' },
     },
     scenes: scenes.map((s, i) => ({ ...s, html: sceneHtml(s.titre, palette[i]) })),
   };

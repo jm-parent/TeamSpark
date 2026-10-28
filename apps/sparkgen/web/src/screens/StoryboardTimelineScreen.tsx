@@ -4,6 +4,7 @@ import { ScenePreview } from '../components/ScenePreview.tsx';
 import { Mascot } from '../mascot/Mascot.tsx';
 import { useCanvasView } from '../useCanvasView.ts';
 import { SceneDetails } from '../components/SceneDetails.tsx';
+import { ThemeDialog } from '../components/ThemeDialog.tsx';
 import { confirmSceneSwitch, neighbourSceneId } from '../sceneNavigation.ts';
 import {
   deleteScene,
@@ -634,6 +635,7 @@ export function StoryboardTimelineScreen({
               onRecenter={view.recenter}
             />
             <div className="canvas-toolbar tl-control-actions">
+              <ThemeDialog jobId={jobId} theme={storyboard.theme} disabled={!editable} onChanged={onChanged} />
               <button
                 type="button"
                 aria-pressed={previews}

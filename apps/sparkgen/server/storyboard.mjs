@@ -23,12 +23,46 @@ const isPosition = (v) => isObject(v) && Number.isFinite(v.x) && Number.isFinite
 export const isPalette = (v) =>
   Array.isArray(v) && v.length <= STORYBOARD_LIMITS.paletteMax && v.every((c) => typeof c === 'string' && HEX_COLOR.test(c));
 
+// Design du thème : chaque champ est optionnel et ne prend que les valeurs listées ici (libellés pour l'interface et les prompts).
+export const DESIGN_OPTIONS = {
+  typographie: { sans: 'sans-serif moderne', serif: 'serif éditorial', mono: 'monospace technique', display: 'display expressive' },
+  formes: { arrondies: 'formes arrondies', angulaires: 'formes angulaires', organiques: 'formes organiques' },
+  mouvement: { sobre: 'mouvement sobre', dynamique: 'mouvement dynamique', ludique: 'mouvement ludique', cinematique: 'mouvement cinématographique' },
+  densite: { aeree: 'mise en page aérée', equilibree: 'mise en page équilibrée', dense: 'mise en page dense' },
+};
+
+// Phrase décrivant le design pour les prompts, ou null s'il n'est pas défini.
+export function describeDesign(design) {
+  if (!isObject(design)) return null;
+  const parts = Object.keys(DESIGN_OPTIONS)
+    .filter((key) => design[key] !== undefined)
+    .map((key) => DESIGN_OPTIONS[key][design[key]]);
+  return parts.length ? parts.join(', ') : null;
+}
+
+function validateDesign(design, errors) {
+  if (design === undefined) return;
+  if (!isObject(design)) return errors.push('theme.design doit être un objet.');
+  for (const key of Object.keys(design)) {
+    if (!(key in DESIGN_OPTIONS)) errors.push(`theme.design : champ inconnu « ${key} ».`);
+    else if (!(design[key] in DESIGN_OPTIONS[key])) errors.push(`theme.design.${key} : valeur non reconnue.`);
+  }
+}
+
 function validateTheme(theme, errors) {
   if (!isObject(theme)) return errors.push('theme doit être un objet.');
   if (!nonEmpty(theme.nom)) errors.push('theme.nom obligatoire.');
   if (!nonEmpty(theme.ambiance)) errors.push('theme.ambiance obligatoire.');
   if (!Array.isArray(theme.couleurs) || theme.couleurs.length < 1 || theme.couleurs.length > 6 || !theme.couleurs.every(nonEmpty))
     errors.push('theme.couleurs doit contenir de 1 à 6 couleurs.');
+  validateDesign(theme.design, errors);
+}
+
+// Erreurs d'un thème complet (nom, ambiance, couleurs, design) ; liste vide si valide.
+export function themeErrors(theme) {
+  const errors = [];
+  validateTheme(theme, errors);
+  return errors;
 }
 
 function validateScene(scene, i, ids, errors) {

@@ -1,10 +1,12 @@
 // StoryBoard est servi sous /gen/ derrière le gateway Sparks, qui retire le préfixe avant d'atteindre l'API.
+import type { ThemeDesign } from './design.ts';
+
 const BASE = `${import.meta.env?.BASE_URL ?? '/'}api/sparkgen`;
 
 // Miroir de STORYBOARD_LIMITS.scriptMax (server/storyboard.mjs) : le serveur reste la référence.
 export const SCRIPT_MAX = 8000;
 
-export type Theme = { nom: string; couleurs: string[]; ambiance: string };
+export type Theme = { nom: string; couleurs: string[]; ambiance: string; design?: ThemeDesign };
 
 export type Position = { x: number; y: number };
 
@@ -182,6 +184,41 @@ export const updateScene = (jobId: string, sceneId: string, changes: SceneChange
       body: JSON.stringify(changes),
     },
     'Modification de la scène impossible.',
+  );
+
+export type ThemeChanges = {
+  nom?: string;
+  ambiance?: string;
+  couleurs?: string[];
+  // null supprime le design.
+  design?: ThemeDesign | null;
+};
+
+export type ThemeImageInput = { mime: 'image/jpeg'; data: string };
+
+export type ThemeProposal = { nom?: string; ambiance?: string; couleurs?: string[]; design?: ThemeDesign };
+
+export const updateTheme = (jobId: string, changes: ThemeChanges) =>
+  request<{ theme: Theme }>(
+    `/jobs/${encodeURIComponent(jobId)}/theme`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(changes),
+    },
+    'Modification du thème impossible.',
+  );
+
+// Ne sauvegarde rien : renvoie une proposition de thème à relire avant enregistrement.
+export const importTheme = (jobId: string, images: ThemeImageInput[], hints: string[]) =>
+  request<{ proposal: ThemeProposal }>(
+    `/jobs/${encodeURIComponent(jobId)}/theme/import`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ images, hints }),
+    },
+    'Analyse du design impossible.',
   );
 
 // Insère une scène vide à la position `index` (0 à n, n = en fin de liste).
