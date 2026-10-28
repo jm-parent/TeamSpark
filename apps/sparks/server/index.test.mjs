@@ -86,22 +86,6 @@ test('Gen : la page et son API sont relayées à tout compte connecté ; l’acc
   assert.equal((await ok.json()).path, '/api/x');
 });
 
-test('Gen : un non-admin peut demander l’accès bêta et atteindre les routes d’accès (Gen répond 403 au besoin)', async () => {
-  const member = createApp({
-    env: { STUDIO_URL: 'http://studio.internal:3001', GEN_URL: 'http://gen.internal:3002' },
-    fetchImpl: (req) => (new URL(req.url).pathname === '/api/me' ? Response.json({ admin: false }) : fakeUpstream(req)),
-    serveFront: false,
-  });
-  seen.length = 0;
-  const request = await member.request('http://sparks.test/gen/api/sparkgen/beta-request', { method: 'POST', headers: { cookie } });
-  assert.equal(request.status, 200);
-  assert.equal(seen[0].path, '/api/sparkgen/beta-request');
-
-  const list = await member.request('http://sparks.test/gen/api/sparkgen/beta-requests', { headers: { cookie } });
-  assert.equal(list.status, 200);
-  assert.equal(seen.at(-1).path, '/api/sparkgen/beta-requests');
-});
-
 test('/auth/login redirige vers GitHub et refuse un « next » externe', async () => {
   process.env.GITHUB_CLIENT_ID = 'cid';
   process.env.PUBLIC_URL = 'https://sparks.test';

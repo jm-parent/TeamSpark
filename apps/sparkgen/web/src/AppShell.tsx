@@ -2,8 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import AccountMenu, { type Account } from '@sparks/ui/AccountMenu';
 import AppHeader from '@sparks/ui/AppHeader';
-import { getAccess, getJob, type Access, type HistoryItem, openHistory } from './api.ts';
-import { BetaGate } from './screens/BetaGate.tsx';
+import { getJob, type HistoryItem, openHistory } from './api.ts';
 import { DemoTour } from './screens/DemoTour.tsx';
 import { GenTutorial, hasSeenTutorial, markTutorialSeen } from './screens/GenTutorial.tsx';
 import { cheminJob, ecranDuJob, newSessionId, type EcranJob } from './paths.ts';
@@ -52,12 +51,6 @@ export function AppShell() {
   // Tutoriel affiché à la première arrivée, puis rejouable depuis le menu de profil.
   const [tutorialOpen, setTutorialOpen] = useState(() => !hasSeenTutorial());
   const me = useMe();
-  // Accès (administrateur, liste blanche, demande en cours) : sans accès autorisé, la popup bêta bloque l'écran.
-  const [access, setAccess] = useState<Access>();
-  useEffect(() => {
-    getAccess().then(setAccess).catch(() => {});
-  }, []);
-
   const onJob = pathname.startsWith('/jobs/');
   const jobId = onJob ? pathname.split('/')[2] : '';
   const etapeCourante = !onJob ? 0 : /\/video$/.test(pathname) ? 3 : /\/design$/.test(pathname) ? 1 : 2;
@@ -165,17 +158,6 @@ export function AppShell() {
                       Statistiques de consommation
                     </button>
                   )}
-                  {me.admin && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        close();
-                        navigate('/demandes');
-                      }}
-                    >
-                      Demandes d'accès
-                    </button>
-                  )}
                 </>
               )}
             />
@@ -186,13 +168,6 @@ export function AppShell() {
         {tutorialOpen ? <GenTutorial onDone={closeTutorial} /> : <Outlet context={context} />}
       </main>
       {demo && !tutorialOpen && <DemoTour key={demo.id} demoId={demo.id} setScript={setScript} onExit={endDemo} />}
-      {access && !access.allowed && (
-        <BetaGate
-          request={access.request}
-          onSent={(r) => setAccess((a) => a && { ...a, request: r })}
-          onBack={() => window.location.assign('/')}
-        />
-      )}
       <div className="version">v{__APP_VERSION__}</div>
     </>
   );

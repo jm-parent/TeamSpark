@@ -38,7 +38,7 @@ export function createApp({ env = process.env, fetchImpl, serveFront = true } = 
     return c.json({ login, name, admin: await isAdmin(c) });
   });
 
-  // Gen : la page et son API restent ouvertes aux comptes connectés ; l'accès (administrateurs et liste blanche) est contrôlé par Gen lui-même.
+  // Gen : la page et son API sont ouvertes à tout compte connecté ; seules les statistiques restent réservées aux administrateurs (contrôle côté Gen).
   app.use('/gen', requireSession);
   app.use('/gen/*', requireSession);
 

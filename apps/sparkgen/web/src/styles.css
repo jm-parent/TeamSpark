@@ -58,15 +58,6 @@ body {
   margin-bottom: 0;
 }
 
-.tl-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
 /* Vignette de maquette dans un nœud : hauteur fixe, le rendu est mis à l'échelle par ScenePreview. Les hauteurs sont calculées dans StoryboardTimelineScreen.tsx (THUMB_H, THUMB_PAD_B). */
 .tl-thumb {
   position: relative;
@@ -437,11 +428,6 @@ body {
 .tl-panel-title {
   margin: 0;
   font-size: 1rem;
-}
-
-.tl-panel-sub {
-  margin: 8px 0 0;
-  font-size: 0.85rem;
 }
 
 /* Sorties d'une scène interactive : une ligne par choix, puis l'ajout en pied. */
@@ -1883,9 +1869,6 @@ button.secondary.danger {
 }
 
 @media (max-width: 600px) {
-  .bar-start {
-    flex-wrap: wrap;
-  }
   .bar .crumb {
     flex-wrap: wrap;
     margin-left: 0;
@@ -2171,22 +2154,6 @@ button.secondary.danger {
 
 .preview.selected {
   border-color: var(--accent);
-}
-
-.preview-hit {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.preview-hit:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -6px;
 }
 
 .preview-frame {
@@ -2510,17 +2477,6 @@ button.secondary.danger {
   }
 }
 
-.duration-badge {
-  position: absolute;
-  right: 10px;
-  bottom: 6px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.65);
-}
-
 .dot {
   width: 10px;
   height: 10px;
@@ -2564,8 +2520,7 @@ button.secondary.danger {
 
 .field-row,
 .apply-row,
-.regenerate-row,
-.palette-row {
+.regenerate-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -2584,23 +2539,6 @@ button.secondary.danger {
   flex-direction: column;
   align-items: flex-start;
   gap: 0.35rem;
-}
-
-.palette-row {
-  margin: 6px 0;
-}
-
-.palette-row input[type='color'] {
-  width: 40px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  background: none;
-  cursor: pointer;
-}
-
-.palette-add {
-  margin-top: 4px;
 }
 
 .modal.refine-modal {
@@ -3049,20 +2987,6 @@ button.secondary.danger {
   animation: storyboard-pulse 1.2s ease-in-out infinite;
 }
 
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: grid;
-  place-items: center;
-  background: rgb(0 0 0 / 45%);
-}
-
-.modal-backdrop.blurred {
-  background: rgb(0 0 0 / 30%);
-  backdrop-filter: blur(8px);
-}
-
 .modal {
   width: min(420px, calc(100vw - 32px));
   padding: 20px;
@@ -3407,42 +3331,3 @@ button.secondary.danger {
   border-radius: 6px;
 }
 
-.beta-field {
-  display: grid;
-  gap: 4px;
-  margin-top: 12px;
-}
-
-.access-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-
-.access-table th,
-.access-table td {
-  padding: 8px 10px;
-  text-align: left;
-  vertical-align: top;
-  border-bottom: 1px solid var(--hairline);
-}
-
-.access-table th {
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.access-message {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.access-table .badge,
-.access-table td > button {
-  white-space: nowrap;
-}
-
-.access-table td > button {
-  padding: 4px 10px;
-  font-size: 13px;
-}

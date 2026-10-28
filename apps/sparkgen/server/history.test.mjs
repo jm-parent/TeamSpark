@@ -39,7 +39,6 @@ const makeApp = (overrides = {}) =>
     startWorker: finishing,
     usageStore: createUsageStore({ dir: usageDir }),
     historyStore,
-    accessStore: { isAllowed: async () => true },
     admins: new Set(),
     ...overrides,
   });

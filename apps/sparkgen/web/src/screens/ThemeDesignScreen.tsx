@@ -46,7 +46,7 @@ export function ThemeDesignScreen({
     return (
       <section className="panel theme-design theme-design-custom">
         <h2>Personnaliser le thème</h2>
-        <p className="muted">Ce thème guide la génération de toutes les maquettes. Ajustez-le puis validez pour passer à la timeline.</p>
+        <p className="muted">Ajustez le thème puis validez pour passer à la timeline.</p>
         <ThemeForm
           jobId={jobId}
           theme={theme}
@@ -111,7 +111,7 @@ function DetectDesign({ jobId, onBack, onChoose }: { jobId: string; onBack: () =
   return (
     <section className="panel theme-design">
       <h2>Détecter le design</h2>
-      <p className="muted">Importez des captures, un PDF ou un PPTX. Le design détecté sera appliqué au thème.</p>
+      <p className="muted">Le design détecté sera appliqué au thème.</p>
       {error && <p className="alert" role="alert">{error}</p>}
       <div
         className={`theme-dropzone design-dropzone${dragging ? ' is-dragging' : ''}`}

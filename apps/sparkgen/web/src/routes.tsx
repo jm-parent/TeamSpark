@@ -8,7 +8,6 @@ import { StoryboardScreen } from './screens/StoryboardScreen.tsx';
 import { VideoScreen } from './screens/VideoScreen.tsx';
 import { HistoryScreen } from './screens/HistoryScreen.tsx';
 import { AdminStatsScreen } from './screens/AdminStatsScreen.tsx';
-import { AccessRequestsScreen } from './screens/AccessRequestsScreen.tsx';
 
 const useShell = () => useOutletContext<ShellContext>();
 
@@ -73,11 +72,6 @@ function AdminStatsRoute() {
   return <AdminStatsScreen onBack={() => navigate('/')} />;
 }
 
-function AccessRequestsRoute() {
-  const navigate = useNavigate();
-  return <AccessRequestsScreen onBack={() => navigate('/')} />;
-}
-
 // Un lien sans étape (/jobs/:id) : le serveur indique l'étape à ouvrir.
 function JobRoute() {
   const { jobId = '' } = useParams();
@@ -114,7 +108,6 @@ export const router = createBrowserRouter(
         { path: '/', element: <ScriptRoute /> },
         { path: '/historique', element: <HistoryRoute /> },
         { path: '/statistiques', element: <AdminStatsRoute /> },
-        { path: '/demandes', element: <AccessRequestsRoute /> },
         { path: '/jobs/:jobId', element: <JobRoute /> },
         { path: '/jobs/:jobId/design', element: <StoryboardRoute ecran="design" /> },
         { path: '/jobs/:jobId/timeline', element: <StoryboardRoute ecran="timeline" /> },
