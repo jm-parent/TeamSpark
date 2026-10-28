@@ -1,18 +1,32 @@
 import { useRef, useState } from 'react';
 import { errorMessage, importTheme, updateTheme, type Theme, type ThemeChanges, type ThemeProposal } from '../api.ts';
+
 import { DESIGN_FIELDS, type DesignField, type ThemeDesign } from '../design.ts';
 
 // Miroir de THEME_COLORS_MAX et IMPORT_IMAGES_MAX (server/index.mjs) : le serveur reste la référence.
-const COLORS_MAX = 6;
-const IMAGES_MAX = 6;
+export const COLORS_MAX = 6;
+export const IMAGES_MAX = 6;
 const FALLBACK_COLOR = '#888888';
-const IMPORT_ACCEPT = 'image/png,image/jpeg,image/webp,application/pdf,.pptx';
+export const IMPORT_ACCEPT = 'image/png,image/jpeg,image/webp,application/pdf,.pptx';
 
 const FIELD_KEYS = Object.keys(DESIGN_FIELDS) as DesignField[];
 
-function isImportable(file: File): boolean {
+export function isImportable(file: File): boolean {
   const name = file.name.toLowerCase();
   return IMPORT_ACCEPT.split(',').some((t) => (t.startsWith('.') ? name.endsWith(t) : file.type === t));
+}
+
+// Analyse les fichiers importés et renvoie la proposition du serveur (sans rien enregistrer).
+export async function analyseThemeFiles(jobId: string, files: File[]): Promise<ThemeProposal> {
+  // Chargé à la demande : pdf.js ne pèse pas dans le bundle initial.
+  const { prepareThemeImport } = await import('../themeImport.ts');
+  const prepared = await prepareThemeImport(files);
+  if (prepared.images.length > IMAGES_MAX) {
+    throw new Error(`Trop de pages ou d’images : ${IMAGES_MAX} maximum au total.`);
+  }
+  if (!prepared.images.length && !prepared.hints.length) throw new Error('Aucune donnée exploitable dans ces fichiers.');
+  const { proposal } = await importTheme(jobId, prepared.images, prepared.hints);
+  return proposal;
 }
 
 function cleanDesign(design: ThemeDesign): ThemeDesign | undefined {
@@ -67,15 +81,7 @@ export function ThemeForm({
     setBusy('import');
     setError(null);
     try {
-      // Chargé à la demande : pdf.js ne pèse pas dans le bundle initial.
-      const { prepareThemeImport } = await import('../themeImport.ts');
-      const prepared = await prepareThemeImport(files);
-      if (prepared.images.length > IMAGES_MAX) {
-        throw new Error(`Trop de pages ou d’images : ${IMAGES_MAX} maximum au total.`);
-      }
-      if (!prepared.images.length && !prepared.hints.length) throw new Error('Aucune donnée exploitable dans ces fichiers.');
-      const { proposal: result } = await importTheme(jobId, prepared.images, prepared.hints);
-      setProposal(result);
+      setProposal(await analyseThemeFiles(jobId, files));
     } catch (e) {
       setError(errorMessage(e));
     } finally {

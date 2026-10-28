@@ -9,6 +9,7 @@ import { HistoryScreen } from './screens/HistoryScreen.tsx';
 import { AdminStatsScreen } from './screens/AdminStatsScreen.tsx';
 import { AccessRequestsScreen } from './screens/AccessRequestsScreen.tsx';
 import { BetaGate } from './screens/BetaGate.tsx';
+import { GenTutorial, hasSeenTutorial, markTutorialSeen } from './screens/GenTutorial.tsx';
 
 type View = 'script' | 'history' | 'stats' | 'requests';
 
@@ -45,6 +46,9 @@ export function App() {
   // Écran vidéo (récapitulatif, rendu, résultat) affiché à la place du storyboard pour le même job.
   const [video, setVideo] = useState(initial.job !== null && initial.video);
   const [view, setView] = useState<View>('script');
+  // Tutoriel affiché à la première arrivée, puis rejouable depuis le menu de profil.
+  const [tutorialOpen, setTutorialOpen] = useState(() => !hasSeenTutorial());
+
   // Génération en cours sur le compte, proposée depuis l'écran Script pour y revenir.
   const [activeJob, setActiveJob] = useState<HistoryItem | null>(null);
   const me = useMe();
@@ -77,6 +81,16 @@ export function App() {
     setJobId(null);
     setVideo(false);
     setView(next);
+  };
+
+  const closeTutorial = () => {
+    markTutorialSeen();
+    setTutorialOpen(false);
+  };
+
+  const replayTutorial = () => {
+    show('script');
+    setTutorialOpen(true);
   };
 
   // Quitter l'édition ne touche pas à la génération : elle continue, et se reprend depuis l'écran Script ou l'historique.
@@ -141,6 +155,15 @@ export function App() {
                     type="button"
                     onClick={() => {
                       close();
+                      replayTutorial();
+                    }}
+                  >
+                    Revoir le tutoriel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      close();
                       show('history');
                     }}
                   >
@@ -174,8 +197,10 @@ export function App() {
           )
         }
       />
-      <main className={jobId ? 'app wide' : 'app'}>
-        {jobId && video ? (
+      <main className={jobId && !tutorialOpen ? 'app wide' : 'app'}>
+        {tutorialOpen ? (
+          <GenTutorial onDone={closeTutorial} />
+        ) : jobId && video ? (
           <VideoScreen key={`video-${jobId}`} jobId={jobId} onBack={() => setVideo(false)} />
         ) : jobId ? (
           <StoryboardScreen key={jobId} jobId={jobId} onLeave={leaveStoryboard} onVideo={() => setVideo(true)} />
