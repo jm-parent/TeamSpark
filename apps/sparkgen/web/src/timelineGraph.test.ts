@@ -10,6 +10,7 @@ import {
   listPaths,
   removeOutputChanges,
   switchTypeChanges,
+  videoIssues,
 } from './timelineGraph.ts';
 import type { Scene } from './api.ts';
 
@@ -128,6 +129,43 @@ test('retirer le lien d’une sortie interactive la laisse non reliée', () => {
 test('relier la sortie d’une scène classique la règle en explicite', () => {
   assert.deepEqual(linkSceneChanges(scene('a'), 'suivant', 'c'), { suivant: 'c' });
   assert.deepEqual(linkSceneChanges(scene('a'), 'suivant', null), { suivant: null });
+});
+
+test('la vidéo est prête avec une fin et des maquettes ; sinon elle indique ce qui manque', () => {
+  const ok = { scenes: [scene('a', { html: '<p/>', suivant: 'b' }), scene('b', { html: '<p/>', suivant: null })], sorties: [] };
+  assert.deepEqual(videoIssues(ok), []);
+  assert.deepEqual(videoIssues({ scenes: [], sorties: [] }), ['au moins une scène']);
+  assert.deepEqual(
+    videoIssues({ scenes: [scene('a', { html: '<p/>', suivant: 'b' }), scene('b', { html: '<p/>', suivant: 'a' })], sorties: [] }),
+    ['une fin ou un choix sur chaque boucle', 'une scène de fin'],
+  );
+  assert.deepEqual(
+    videoIssues({ scenes: [scene('a', { suivant: 'b' }), scene('b', { html: '<p/>', suivant: null })], sorties: [] }),
+    ['une maquette pour « a »'],
+  );
+});
+
+test('un choix non relié bloque la vidéo ; une boucle passant par un choix est permise', () => {
+  const choixOk = { scenes: [scene('q', { html: '<p/>', type: 'interactive', choix: [{ libelle: 'A', cible: 'f' }, { libelle: 'B', cible: 'f' }] })], sorties: [{ id: 'f', titre: 'Fin' }] };
+  const choixVide = { scenes: [scene('q', { html: '<p/>', type: 'interactive', choix: [{ libelle: 'A', cible: null }, { libelle: 'B', cible: 'f' }] })], sorties: [{ id: 'f', titre: 'Fin' }] };
+  assert.deepEqual(videoIssues(choixOk), []);
+  assert.deepEqual(videoIssues(choixVide), ['tous les choix reliés']);
+  const boucle = {
+    scenes: [
+      scene('a', { html: '<p/>', suivant: 'q' }),
+      scene('q', { html: '<p/>', type: 'interactive', choix: [{ libelle: 'Encore', cible: 'a' }, { libelle: 'Fin', cible: 'f' }] }),
+    ],
+    sorties: [{ id: 'f', titre: 'Fin' }],
+  };
+  assert.deepEqual(videoIssues(boucle), []);
+});
+
+test('une sortie est une fin, et une scène qui est une fin sans maquette n’est pas rouge', () => {
+  assert.deepEqual(
+    videoIssues({ scenes: [scene('a', { html: '<p/>', suivant: 'f' })], sorties: [{ id: 'f', titre: 'Fin' }] }),
+    [],
+  );
+  assert.deepEqual(videoIssues({ scenes: [scene('a', { suivant: null })], sorties: [] }), []);
 });
 
 test('relier une fin change seulement cette fin', () => {

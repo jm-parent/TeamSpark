@@ -52,6 +52,28 @@ export const buildTimelineNodes = (storyboard: Pick<Storyboard, 'scenes' | 'sort
 export const isFinNode = (n: TimelineNode): boolean =>
   n.kind === 'sortie' || (!n.interactive && n.outputs.every((o) => o.target === null));
 
+// Ce qui empêche la génération vidéo (liste vide = prête). Mêmes règles que le serveur (`planStory`) : tout choix relié, pas de boucle sans choix,
+// une fin, et aucune scène rouge (hors fin, sans maquette).
+export const videoIssues = (storyboard: Pick<Storyboard, 'scenes' | 'sorties'>): string[] => {
+  if (storyboard.scenes.length === 0) return ['au moins une scène'];
+  const nodes = buildTimelineNodes(storyboard);
+  const paths = listPaths(storyboard);
+  const interactiveIds = new Set(nodes.filter((n) => n.kind === 'scene' && n.interactive).map((n) => n.id));
+  const issues: string[] = [];
+  if (paths.some((p) => p.end === 'non relié')) issues.push('tous les choix reliés');
+  const boucleSansChoix = paths.some((p) => {
+    if (p.end !== 'boucle') return false;
+    const last = p.steps[p.steps.length - 1].id;
+    const start = p.steps.findIndex((s) => s.id === last);
+    return !p.steps.slice(start, -1).some((s) => interactiveIds.has(s.id));
+  });
+  if (boucleSansChoix) issues.push('une fin ou un choix sur chaque boucle');
+  if (!nodes.some((n) => isFinNode(n))) issues.push('une scène de fin');
+  const sansMaquette = nodes.flatMap((n) => (n.kind === 'scene' && !isFinNode(n) && !n.scene.html ? [n.scene.titre] : []));
+  if (sansMaquette.length > 0) issues.push(`une maquette pour ${sansMaquette.map((t) => `« ${t} »`).join(', ')}`);
+  return issues;
+};
+
 export type PathStep = { id: string; titre: string; choix?: string };
 // `fin` : atteint une fin. `non relié` : un choix sans cible. `boucle` : retour sur une scène déjà vue.
 export type StoryPath = { steps: PathStep[]; end: 'fin' | 'non relié' | 'boucle'; choixNonRelie?: string };

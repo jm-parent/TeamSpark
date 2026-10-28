@@ -28,6 +28,7 @@ import {
   linkSortie,
   removeOutputChanges,
   switchTypeChanges,
+  videoIssues,
   type TimelineNode,
 } from '../timelineGraph.ts';
 
@@ -144,6 +145,7 @@ export function StoryboardTimelineScreen({
   renderPreview,
   onGenerate,
   onChanged,
+  video,
 }: {
   jobId: string;
   storyboard: Storyboard;
@@ -157,9 +159,13 @@ export function StoryboardTimelineScreen({
   renderPreview: (scene: Scene) => ReactNode;
   onGenerate: (sceneId: string) => void;
   onChanged: () => void;
+  // Bouton « Générer la vidéo » (absent tant que le storyboard n'est pas terminé).
+  video?: { frozen: boolean; onVideo: () => void };
 }) {
   const scenes = storyboard.scenes;
   const sorties = storyboard.sorties ?? [];
+  const issues = videoIssues(storyboard);
+  const videoReady = issues.length === 0;
   // Positions déplacées pas encore relues depuis le serveur ; vidées dès que le storyboard change.
   const [overrides, setOverrides] = useState<Record<string, Position>>({});
   const [gesture, setGesture] = useState<Gesture | null>(null);
@@ -669,11 +675,26 @@ export function StoryboardTimelineScreen({
             <span><i className="tl-swatch tl-swatch-interactive" /> Interaction</span>
             <span><i className="tl-swatch tl-swatch-sortie" /> Fin</span>
           </div>
-          <div className="tl-theme-colors" role="img" aria-label={`Couleurs du thème ${storyboard.theme.nom}`} title={storyboard.theme.nom}>
-            {storyboard.theme.couleurs.slice(0, 3).map((c) => (
-              <i key={c} className="theme-chip" style={{ background: c }} title={c} />
-            ))}
-          </div>
+          {video && (
+            <div className="tl-video-dock" onPointerDown={(e) => e.stopPropagation()}>
+              <span
+                className="tl-video-tip"
+                title={video.frozen || videoReady ? undefined : `Pour générer la vidéo, il manque : ${issues.join(' ; ')}.`}
+              >
+                <button
+                  type="button"
+                  className={`video-btn${videoReady && !video.frozen ? ' is-ready' : ''}`}
+                  onClick={video.onVideo}
+                  disabled={!video.frozen && !videoReady}
+                >
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+                    <path d="M8 5.5v13l10.5-6.5z" />
+                  </svg>
+                  {video.frozen ? 'Voir la vidéo' : 'Générer la vidéo'}
+                </button>
+              </span>
+            </div>
+          )}
           <div
             className="tl-canvas"
             ref={canvasRef}

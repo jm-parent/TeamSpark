@@ -66,6 +66,9 @@ export function ThemeDialog({
         onClick={open}
       >
         Thème
+        {theme.couleurs.slice(0, 3).map((c) => (
+          <i key={c} className="theme-trigger-chip" style={{ background: c }} />
+        ))}
       </button>
 
       {createPortal(
