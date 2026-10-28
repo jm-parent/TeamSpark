@@ -100,7 +100,6 @@ function DetectDesign({ jobId, theme, onBack, onValidated }: { jobId: string; th
 
   return (
     <section className="panel theme-design">
-      <BackButton onClick={onBack} />
       <h2>Détecter le design</h2>
       <p className="muted">Importez des captures, un PDF ou un PPTX. Le design détecté est appliqué et validé directement.</p>
       {error && <p className="alert" role="alert">{error}</p>}
@@ -153,7 +152,10 @@ function DetectDesign({ jobId, theme, onBack, onValidated }: { jobId: string; th
           }}
         />
       </div>
-      <div className="modal-actions">
+      <div className="design-actions">
+        <button type="button" className="secondary" onClick={onBack} disabled={busy}>
+          Annuler
+        </button>
         <button type="button" disabled={!files.length || busy} onClick={() => void detect()}>
           {busy ? 'Détection…' : 'Détecter et valider'}
         </button>

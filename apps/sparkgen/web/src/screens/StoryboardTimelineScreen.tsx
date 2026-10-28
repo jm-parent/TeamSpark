@@ -669,6 +669,11 @@ export function StoryboardTimelineScreen({
             <span><i className="tl-swatch tl-swatch-interactive" /> Interaction</span>
             <span><i className="tl-swatch tl-swatch-sortie" /> Fin</span>
           </div>
+          <div className="tl-theme-colors" role="img" aria-label={`Couleurs du thème ${storyboard.theme.nom}`} title={storyboard.theme.nom}>
+            {storyboard.theme.couleurs.slice(0, 3).map((c) => (
+              <i key={c} className="theme-chip" style={{ background: c }} title={c} />
+            ))}
+          </div>
           <div
             className="tl-canvas"
             ref={canvasRef}

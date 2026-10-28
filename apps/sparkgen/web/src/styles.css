@@ -120,6 +120,23 @@ body {
   font-size: 0.85rem;
 }
 
+.tl-theme-colors {
+  position: absolute;
+  z-index: 2;
+  left: 8px;
+  bottom: 8px;
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  background: var(--panel);
+  border-radius: 6px;
+}
+
+.tl-theme-colors .theme-chip {
+  width: 16px;
+  height: 16px;
+}
+
 .tl-swatch {
   display: inline-block;
   width: 10px;
@@ -2647,6 +2664,13 @@ button.secondary.danger {
 }
 
 .design-dropzone {
+  margin-top: 16px;
+}
+
+.design-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
   margin-top: 16px;
 }
 
