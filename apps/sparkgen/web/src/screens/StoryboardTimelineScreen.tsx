@@ -635,7 +635,7 @@ export function StoryboardTimelineScreen({
               onRecenter={view.recenter}
             />
             <div className="canvas-toolbar tl-control-actions">
-              <ThemeDialog jobId={jobId} theme={storyboard.theme} disabled={!editable} onChanged={onChanged} />
+              <ThemeDialog jobId={jobId} theme={storyboard.theme} disabled={!editable} hasMockups={storyboard.scenes.some((s) => !!s.html)} onChanged={onChanged} />
               <button
                 type="button"
                 aria-pressed={previews}

@@ -255,6 +255,13 @@ export const regenerateScene = (jobId: string, sceneId: string) =>
     'Régénération de la maquette impossible.',
   );
 
+export const regenerateMockups = (jobId: string) =>
+  request<{ status: Job['status'] }>(
+    `/jobs/${encodeURIComponent(jobId)}/mockups/regenerate`,
+    { method: 'POST' },
+    'Régénération des maquettes impossible.',
+  );
+
 // Propose une description affinée sans la sauver : l'utilisateur la valide ensuite. Une scène interactive reçoit aussi les libellés des choix proposés.
 export const refineScene = (jobId: string, sceneId: string, description: string) =>
   request<{ description: string; duree?: number; choix?: string[] }>(

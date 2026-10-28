@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   errorMessage,
   importTheme,
+  regenerateMockups,
   updateTheme,
   type Theme,
   type ThemeChanges,
@@ -17,6 +19,11 @@ const IMPORT_ACCEPT = 'image/png,image/jpeg,image/webp,application/pdf,.pptx';
 
 const FIELD_KEYS = Object.keys(DESIGN_FIELDS) as DesignField[];
 
+function isImportable(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return IMPORT_ACCEPT.split(',').some((t) => (t.startsWith('.') ? name.endsWith(t) : file.type === t));
+}
+
 function cleanDesign(design: ThemeDesign): ThemeDesign | undefined {
   const kept = Object.fromEntries(Object.entries(design).filter(([, v]) => v)) as ThemeDesign;
   return Object.keys(kept).length ? kept : undefined;
@@ -26,11 +33,13 @@ export function ThemeDialog({
   jobId,
   theme,
   disabled,
+  hasMockups,
   onChanged,
 }: {
   jobId: string;
   theme: Theme;
   disabled: boolean;
+  hasMockups: boolean;
   onChanged: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -39,10 +48,14 @@ export function ThemeDialog({
   const [couleurs, setCouleurs] = useState<string[]>(theme.couleurs);
   const [design, setDesign] = useState<ThemeDesign>(theme.design ?? {});
   const [files, setFiles] = useState<File[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [proposal, setProposal] = useState<ThemeProposal | null>(null);
   const [replaceColors, setReplaceColors] = useState(true);
-  const [busy, setBusy] = useState<'import' | 'save' | null>(null);
+  const [busy, setBusy] = useState<'import' | 'save' | 'regen' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Après un enregistrement qui change le thème : proposer de régénérer les maquettes.
+  const [confirmRegen, setConfirmRegen] = useState(false);
 
   function reset() {
     setNom(theme.nom);
@@ -53,6 +66,7 @@ export function ThemeDialog({
     setProposal(null);
     setReplaceColors(true);
     setError(null);
+    setConfirmRegen(false);
   }
 
   // Le formulaire repart du thème courant à chaque ouverture.
@@ -72,6 +86,14 @@ export function ThemeDialog({
     if (replaceColors && proposal.couleurs?.length) setCouleurs(proposal.couleurs.slice(0, COLORS_MAX));
     if (proposal.design) setDesign({ ...design, ...proposal.design });
     setProposal(null);
+  }
+
+  function addFiles(list: FileList | File[]) {
+    const all = Array.from(list);
+    const ok = all.filter(isImportable);
+    setFiles(ok);
+    setProposal(null);
+    setError(ok.length < all.length ? 'Certains fichiers ne sont pas acceptés (PNG, JPEG, WebP, PDF, PPTX).' : null);
   }
 
   async function analyse() {
@@ -103,8 +125,25 @@ export function ThemeDialog({
       couleurs,
       design: cleanDesign(design) ?? null,
     };
+    const before: ThemeChanges = { nom: theme.nom, ambiance: theme.ambiance, couleurs: theme.couleurs, design: theme.design ?? null };
+    const themeChanged = JSON.stringify(before) !== JSON.stringify(changes);
     try {
       await updateTheme(jobId, changes);
+      onChanged();
+      if (hasMockups && themeChanged) setConfirmRegen(true);
+      else close();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function regenerateAll() {
+    setBusy('regen');
+    setError(null);
+    try {
+      await regenerateMockups(jobId);
       close();
       onChanged();
     } catch (e) {
@@ -120,6 +159,7 @@ export function ThemeDialog({
     <>
       <button
         type="button"
+        className="theme-trigger"
         aria-label="Modifier le thème"
         title={disabled ? 'Thème figé' : 'Modifier le thème'}
         disabled={disabled}
@@ -128,6 +168,7 @@ export function ThemeDialog({
         Thème
       </button>
 
+      {createPortal(
       <dialog ref={dialogRef} className="modal theme-modal" aria-labelledby="theme-title" onClose={reset}>
         <h3 id="theme-title">Thème et design</h3>
         <p className="muted small">Ces réglages guident la génération de toutes les vidéos.</p>
@@ -202,17 +243,55 @@ export function ThemeDialog({
           <p className="muted small">
             Images (PNG, JPEG, WebP), PDF (3 premières pages) ou PPTX (miniature de la 1re diapositive et couleurs du thème).
           </p>
-          <input
-            type="file"
-            multiple
-            accept={IMPORT_ACCEPT}
-            aria-label="Fichiers de design"
-            disabled={busy !== null}
-            onChange={(e) => {
-              setFiles(Array.from(e.target.files ?? []));
-              setProposal(null);
+          <div
+            className={`theme-dropzone${dragging ? ' is-dragging' : ''}`}
+            role="button"
+            tabIndex={busy !== null ? -1 : 0}
+            aria-disabled={busy !== null}
+            aria-label="Zone d’import : glissez vos fichiers ici ou cliquez pour choisir"
+            onClick={() => busy === null && fileInput.current?.click()}
+            onKeyDown={(e) => {
+              if ((e.key === 'Enter' || e.key === ' ') && busy === null) {
+                e.preventDefault();
+                fileInput.current?.click();
+              }
             }}
-          />
+            onDragOver={(e) => {
+              if (busy !== null) return;
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              if (busy === null) addFiles(e.dataTransfer.files);
+            }}
+          >
+            <strong>Glissez vos fichiers ici</strong>
+            <span className="muted small">ou cliquez pour choisir</span>
+            {files.length > 0 && (
+              <ul className="theme-dropzone-files">
+                {files.map((f) => (
+                  <li key={f.name + f.size}>{f.name}</li>
+                ))}
+              </ul>
+            )}
+            <input
+              ref={fileInput}
+              type="file"
+              multiple
+              accept={IMPORT_ACCEPT}
+              aria-label="Fichiers de design"
+              hidden
+              disabled={busy !== null}
+              onClick={(e) => e.stopPropagation()}
+              onChange={(e) => {
+                addFiles(e.target.files ?? []);
+                e.target.value = '';
+              }}
+            />
+          </div>
           <div className="modal-actions">
             <button type="button" className="secondary" disabled={!files.length || busy !== null} onClick={() => void analyse()}>
               {busy === 'import' ? 'Analyse…' : 'Analyser'}
@@ -241,15 +320,32 @@ export function ThemeDialog({
           )}
         </section>
 
-        <div className="modal-actions">
-          <button type="button" className="secondary" onClick={close} disabled={busy !== null}>
-            Annuler
-          </button>
-          <button type="button" disabled={!canSave} onClick={() => void save()}>
-            {busy === 'save' ? 'Enregistrement…' : 'Enregistrer'}
-          </button>
-        </div>
-      </dialog>
+        {confirmRegen ? (
+          <div className="theme-proposal">
+            <p>Thème enregistré. Régénérer les maquettes avec ce thème ?</p>
+            <p className="muted small">Les maquettes actuelles restent affichées jusqu’au remplacement de chacune.</p>
+            <div className="modal-actions">
+              <button type="button" className="secondary" onClick={close} disabled={busy !== null}>
+                Garder les maquettes
+              </button>
+              <button type="button" disabled={busy !== null} onClick={() => void regenerateAll()}>
+                {busy === 'regen' ? 'Lancement…' : 'Régénérer les maquettes'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="modal-actions">
+            <button type="button" className="secondary" onClick={close} disabled={busy !== null}>
+              Annuler
+            </button>
+            <button type="button" disabled={!canSave} onClick={() => void save()}>
+              {busy === 'save' ? 'Enregistrement…' : 'Enregistrer'}
+            </button>
+          </div>
+        )}
+      </dialog>,
+      document.body,
+      )}
     </>
   );
 }

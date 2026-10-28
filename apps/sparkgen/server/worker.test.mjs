@@ -122,6 +122,21 @@ describe('runWorker', () => {
   });
 });
 
+describe('régénération de toutes les maquettes', () => {
+  test('réécrit chaque maquette avec le thème courant', async () => {
+    const dir = jobWithScript();
+    const sb = { ...storyboard(), theme: { ...storyboard().theme, nom: 'Aurore' }, scenes: storyboard().scenes.map((s) => ({ ...s, html: '<p>ancien</p>' })) };
+    writeFileSync(join(dir, 'storyboard.json'), JSON.stringify(sb));
+    const prompts = [];
+    const events = [];
+    await runWorker({ mode: 'mockups', jobDir: dir, ask: async (p) => (prompts.push(p), '<div>Neuf</div>'), emit: (e) => events.push(e) });
+    assert.equal(prompts.length, 2);
+    assert.ok(prompts.every((p) => /Thème : Aurore/.test(p)));
+    assert.deepEqual(read(dir).scenes.map((s) => s.html), ['<div>Neuf</div>', '<div>Neuf</div>']);
+    assert.equal(events.at(-1).type, 'done');
+  });
+});
+
 describe('régénération d’une scène', () => {
   const withHtml = () => ({ ...storyboard(), scenes: storyboard().scenes.map((s) => ({ ...s, html: `<p>${s.id}</p>` })) });
   const sceneJob = (sceneId) => {

@@ -164,6 +164,15 @@ async function runScene({ jobDir, ask, emit }) {
   emit({ type: 'done' });
 }
 
+// Régénère toutes les maquettes d'un storyboard existant (après un changement de thème).
+async function runMockups({ jobDir, ask, emit }) {
+  const path = join(jobDir, FILE);
+  const storyboard = readJson(path);
+  if (!Array.isArray(storyboard?.scenes) || storyboard.scenes.length === 0) throw new Error('Storyboard introuvable.');
+  await produceMockups({ ask, storyboard, save: saveMockups(path), emit });
+  emit({ type: 'done' });
+}
+
 // Le storyboard est figé au lancement (video.json existe déjà) : le rendu ne fait que lire les maquettes.
 async function runRender({ jobDir, emit }) {
   const storyboard = readJson(join(jobDir, FILE));
@@ -246,6 +255,7 @@ export async function runWorker({ mode, jobDir, token = '', ask, emit = defaultE
     const dir = resolve(jobDir);
     if (mode === 'storyboard') await runStoryboard({ jobDir: dir, ask, emit });
     else if (mode === 'scene') await runScene({ jobDir: dir, ask, emit });
+    else if (mode === 'mockups') await runMockups({ jobDir: dir, ask, emit });
     else if (mode === 'render') await runRender({ jobDir: dir, emit });
     else if (mode === 'hyperframes') await runHyperframes({ jobDir: dir, ask, emit });
     else if (mode === 'interactive') await runInteractive({ jobDir: dir, emit });

@@ -669,6 +669,28 @@ export function createApp({
     }
   });
 
+  // Régénère toutes les maquettes (après un changement de thème). Les maquettes existantes restent jusqu'à remplacement.
+  api.post('/jobs/:id/mockups/regenerate', (c) => {
+    const { account, login, token } = c.get('user');
+    try {
+      const job = ownJob(c);
+      if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
+      const storyboard = readStoryboard(job.id);
+      if (!storyboard?.scenes?.length) return c.json({ error: 'Storyboard introuvable.' }, 404);
+      const reopened = reopenJob(job.id);
+      try {
+        states.delete(job.id);
+        launch({ mode: 'mockups', kind: 'maquette', job, account, login, token, scenes: () => storyboard.scenes.length });
+      } catch (err) {
+        endJob(job.id, 'error');
+        throw err;
+      }
+      return c.json({ status: reopened.status }, 202);
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+
   // Régénère seulement la maquette HTML d'une scène : le job terminé est remis en file, les autres scènes sont conservées.
   api.post('/jobs/:id/scenes/:sceneId/regenerate', (c) => {
     const { account, login, token } = c.get('user');

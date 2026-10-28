@@ -131,10 +131,12 @@ export function buildRefineScenePrompt({ storyboard, index, description }) {
     DATA_RULE,
     '',
     themeLine(theme),
+    ...(scene.palette?.length ? [`Couleurs imposées pour cette scène, prioritaires sur celles du thème : ${scene.palette.map(fence).join(', ')}.`] : []),
     `Scène « ${fence(scene.titre)} », ${scene.duree} secondes.`,
     `<description>\n${fence(description)}\n</description>`,
     '',
     'Réécris la description : plus précise sur ce que l’on voit (éléments, disposition, mouvements, texte affiché), en français, dans le même esprit. Ne change pas le sujet et n’ajoute pas de scène.',
+    'Le thème est imposé : la description réécrite doit situer chaque élément dans ses couleurs, son ambiance et son design (formes, typographie, mouvement, densité) et ne doit jamais les contredire.',
     `Recommande la durée de la scène (entier de ${STORYBOARD_LIMITS.sceneMin} à ${STORYBOARD_LIMITS.sceneMax} secondes) selon ce que la description réécrite demande à voir ou à lire. Garde la durée actuelle si elle convient.`,
   ];
   const format = [
