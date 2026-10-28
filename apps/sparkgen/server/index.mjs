@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { requireSession } from '@sparks/auth';
 import { activeJobId, cancelJob, createJob, DEMO_JOB_ID, endJob, getJob, isActiveJob, isDemoJob, readRequest, readStoryboard, registerDemoJob, reopenJob, restoreJob } from './jobs.mjs';
+import { seedDemo } from './demo/seed.mjs';
 import { STORYBOARD_LIMITS, validateStoryboard } from './storyboard.mjs';
 import { buildImproveScriptPrompt, buildRefineScenePrompt, buildThemeImportPrompt, parseRefinedScene, parseThemeImportReply } from './prompts.mjs';
 import { createSdkAsk, writeAtomic } from './worker.mjs';
@@ -1130,4 +1131,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const port = Number(process.env.SPARKGEN_PORT) || 3002;
   serve({ fetch: createApp().fetch, port });
   console.log(`StoryBoard API : http://localhost:${port}/api/sparkgen`);
+  // Sans effet si la démo existe déjà ; la route /demo la déclare dès que les fichiers sont là.
+  seedDemo({ log: (text) => console.log(text) })
+    .then((dir) => console.log(`Démo prête : ${dir}`))
+    .catch((err) => console.error(`Démo indisponible : ${err.message}`));
 }
