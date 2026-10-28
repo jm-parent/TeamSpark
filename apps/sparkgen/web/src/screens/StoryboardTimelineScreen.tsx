@@ -27,6 +27,7 @@ import {
   linkSceneChanges,
   linkSortie,
   removeOutputChanges,
+  scenesSansEntree,
   switchTypeChanges,
   videoIssues,
   type TimelineNode,
@@ -169,11 +170,21 @@ export function StoryboardTimelineScreen({
   const sorties = storyboard.sorties ?? [];
   const issues = videoIssues(storyboard);
   const videoReady = issues.length === 0;
+  const sansEntree = new Set(scenesSansEntree(storyboard));
   // Positions déplacées pas encore relues depuis le serveur ; vidées dès que le storyboard change.
   const [overrides, setOverrides] = useState<Record<string, Position>>({});
   const [gesture, setGesture] = useState<Gesture | null>(null);
   // Le toast revient à chaque arrivée sur la timeline, « Plus tard » le ferme pour cette visite.
   const [toastOpen, setToastOpen] = useState(true);
+  const [toastLeaving, setToastLeaving] = useState(false);
+  // Le toast reste monté le temps de sa sortie animée ; le délai de secours couvre le mode mouvement réduit.
+  const closeToast = () => {
+    setToastLeaving(true);
+    window.setTimeout(() => {
+      setToastOpen(false);
+      setToastLeaving(false);
+    }, 200);
+  };
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Modifications non enregistrées du formulaire de la scène sélectionnée.
   const [sceneDirty, setSceneDirty] = useState(false);
@@ -647,15 +658,15 @@ export function StoryboardTimelineScreen({
             </div>
           )}
           {mockups && toastOpen && (
-            <div className="tl-toast" role="status" onPointerDown={(e) => e.stopPropagation()}>
+            <div className={`tl-toast${toastLeaving ? ' is-leaving' : ''}`} role="status" onPointerDown={(e) => e.stopPropagation()}>
               <p><strong>Générer les maquettes ?</strong></p>
               <p className="muted small">C’est la première étape utile : elles montrent le rendu de chaque scène.</p>
               <div className="tl-toast-actions">
-                <button type="button" className="secondary" onClick={() => setToastOpen(false)}>Plus tard</button>
+                <button type="button" className="secondary" onClick={closeToast}>Plus tard</button>
                 <button
                   type="button"
                   onClick={() => {
-                    setToastOpen(false);
+                    closeToast();
                     mockups.onStart();
                   }}
                 >
@@ -748,7 +759,7 @@ export function StoryboardTimelineScreen({
             </svg>
 
             {nodes.map((n) => {
-              const variant = n.kind === 'sortie' || isFinNode(n) ? 'tl-sortie' : !n.scene.html ? 'tl-empty' : n.interactive ? 'tl-interactive' : 'tl-classic';
+              const variant = n.kind === 'sortie' || isFinNode(n) ? 'tl-sortie' : !n.scene.html || sansEntree.has(n.id) ? 'tl-empty' : n.interactive ? 'tl-interactive' : 'tl-classic';
               const cls = ['tl-node', variant, selectedId === n.id && 'tl-selected', opening === n.id && 'tl-opening'].filter(Boolean).join(' ');
               const title = n.kind === 'scene' ? n.scene.titre : n.sortie.titre;
               const kind = n.kind === 'sortie' || isFinNode(n) ? KIND_LABEL.sortie : n.interactive ? KIND_LABEL.interactive : KIND_LABEL.classic;

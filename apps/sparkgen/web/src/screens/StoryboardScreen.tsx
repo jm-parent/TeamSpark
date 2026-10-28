@@ -190,12 +190,14 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
 
   if (finished && job.status !== 'done' && !storyboard) {
     return (
-      <section className="panel">
-        <Mascot signal={mascotSignal} />
-        <p className="alert" role="alert">
-          {job.status === 'cancelled' ? 'Génération annulée.' : (job.error ?? 'La génération a échoué.')}
-        </p>
-      </section>
+      <div key="failed" className="sb-view">
+        <section className="panel">
+          <Mascot signal={mascotSignal} />
+          <p className="alert" role="alert">
+            {job.status === 'cancelled' ? 'Génération annulée.' : (job.error ?? 'La génération a échoué.')}
+          </p>
+        </section>
+      </div>
     );
   }
 
@@ -203,34 +205,40 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
   const designOpen = !frozen && !pendingDesign && (storyboard ? storyboard.themeValidated === false : !finished);
   if (designOpen) {
     return (
-      <ThemeDesignScreen
-        jobId={jobId}
-        theme={storyboard?.theme ?? EMPTY_THEME}
-        generating={!finished}
-        notice={actionError}
-        onChoose={chooseDesign}
-      />
+      <div key="design" className="sb-view">
+        <ThemeDesignScreen
+          jobId={jobId}
+          theme={storyboard?.theme ?? EMPTY_THEME}
+          generating={!finished}
+          notice={actionError}
+          onChoose={chooseDesign}
+        />
+      </div>
     );
   }
 
   if (!storyboard) {
     return (
-      <section className="panel">
-        <Mascot signal={mascotSignal} />
-        <StoryboardWaiting
-          logText={lastLog && 'text' in lastLog ? lastLog.text : undefined}
-          error={error ?? undefined}
-          action={cancelButton}
-        />
-      </section>
+      <div key="waiting" className="sb-view">
+        <section className="panel">
+          <Mascot signal={mascotSignal} />
+          <StoryboardWaiting
+            logText={lastLog && 'text' in lastLog ? lastLog.text : undefined}
+            error={error ?? undefined}
+            action={cancelButton}
+          />
+        </section>
+      </div>
     );
   }
 
   if (pendingDesign) {
     return (
-      <section className="panel">
-        <p className="muted" role="status">Application du design…</p>
-      </section>
+      <div key="applying" className="sb-view">
+        <section className="panel">
+          <p className="muted" role="status">Application du design…</p>
+        </section>
+      </div>
     );
   }
 
@@ -253,7 +261,7 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
   ) : null;
 
   return (
-    <div>
+    <div key="timeline" className="sb-view">
       {viewBar}
       {job?.status === 'error' && <p className="alert" role="alert">{job.error ?? 'La génération a échoué.'}</p>}
       {job?.status === 'cancelled' && <p className="alert" role="alert">Génération annulée : les maquettes restantes ne seront pas créées.</p>}

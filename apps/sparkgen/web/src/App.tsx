@@ -201,7 +201,9 @@ export function App() {
         {tutorialOpen ? (
           <GenTutorial onDone={closeTutorial} />
         ) : jobId && video ? (
-          <VideoScreen key={`video-${jobId}`} jobId={jobId} onBack={() => setVideo(false)} />
+          <div key={`video-${jobId}`} className="sb-view">
+            <VideoScreen key={`video-${jobId}`} jobId={jobId} onBack={() => setVideo(false)} />
+          </div>
         ) : jobId ? (
           <StoryboardScreen key={jobId} jobId={jobId} onLeave={leaveStoryboard} onVideo={() => setVideo(true)} />
         ) : view === 'history' ? (

@@ -9,6 +9,7 @@ import {
   linkSortie,
   listPaths,
   removeOutputChanges,
+  scenesSansEntree,
   switchTypeChanges,
   videoIssues,
 } from './timelineGraph.ts';
@@ -158,6 +159,21 @@ test('un choix non relié bloque la vidéo ; une boucle passant par un choix est
     sorties: [{ id: 'f', titre: 'Fin' }],
   };
   assert.deepEqual(videoIssues(boucle), []);
+});
+
+test('une scène sans lien entrant (hors la première) est rouge et bloque la vidéo', () => {
+  const orpheline = {
+    scenes: [scene('a', { html: '<p/>', suivant: 'f' }), scene('b', { html: '<p/>', suivant: 'f', titre: 'Bénéfices' })],
+    sorties: [{ id: 'f', titre: 'Fin' }],
+  };
+  assert.deepEqual(scenesSansEntree(orpheline), ['b']);
+  assert.deepEqual(videoIssues(orpheline), ['un lien entrant pour « Bénéfices »']);
+  const liee = {
+    scenes: [scene('a', { html: '<p/>', suivant: 'b' }), scene('b', { html: '<p/>', suivant: 'f', titre: 'Bénéfices' })],
+    sorties: [{ id: 'f', titre: 'Fin' }],
+  };
+  assert.deepEqual(scenesSansEntree(liee), []);
+  assert.deepEqual(videoIssues(liee), []);
 });
 
 test('une sortie est une fin, et une scène qui est une fin sans maquette n’est pas rouge', () => {

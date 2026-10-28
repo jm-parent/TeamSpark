@@ -52,8 +52,15 @@ export const buildTimelineNodes = (storyboard: Pick<Storyboard, 'scenes' | 'sort
 export const isFinNode = (n: TimelineNode): boolean =>
   n.kind === 'sortie' || (!n.interactive && n.outputs.every((o) => o.target === null));
 
+// Scènes (hors la première, qui est l'entrée) qu'aucun lien n'atteint : elles ne feront jamais partie de l'histoire.
+export const scenesSansEntree = (storyboard: Pick<Storyboard, 'scenes' | 'sorties'>): string[] => {
+  if (storyboard.scenes.length === 0) return [];
+  const linked = new Set(buildTimelineNodes(storyboard).flatMap((n) => n.outputs.flatMap((o) => (o.target ? [o.target] : []))));
+  return storyboard.scenes.slice(1).filter((s) => !linked.has(s.id)).map((s) => s.id);
+};
+
 // Ce qui empêche la génération vidéo (liste vide = prête). Mêmes règles que le serveur (`planStory`) : tout choix relié, pas de boucle sans choix,
-// une fin, et aucune scène rouge (hors fin, sans maquette).
+// une fin, et aucune scène rouge (hors fin, sans maquette, ou sans lien entrant).
 export const videoIssues = (storyboard: Pick<Storyboard, 'scenes' | 'sorties'>): string[] => {
   if (storyboard.scenes.length === 0) return ['au moins une scène'];
   const nodes = buildTimelineNodes(storyboard);
@@ -69,6 +76,9 @@ export const videoIssues = (storyboard: Pick<Storyboard, 'scenes' | 'sorties'>):
   });
   if (boucleSansChoix) issues.push('une fin ou un choix sur chaque boucle');
   if (!nodes.some((n) => isFinNode(n))) issues.push('une scène de fin');
+  const titres = new Map(storyboard.scenes.map((s) => [s.id, s.titre]));
+  const sansEntree = scenesSansEntree(storyboard).map((id) => `« ${titres.get(id)} »`);
+  if (sansEntree.length > 0) issues.push(`un lien entrant pour ${sansEntree.join(', ')}`);
   const sansMaquette = nodes.flatMap((n) => (n.kind === 'scene' && !isFinNode(n) && !n.scene.html ? [n.scene.titre] : []));
   if (sansMaquette.length > 0) issues.push(`une maquette pour ${sansMaquette.map((t) => `« ${t} »`).join(', ')}`);
   return issues;
