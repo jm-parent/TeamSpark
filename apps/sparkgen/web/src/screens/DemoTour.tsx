@@ -26,6 +26,7 @@ export function DemoTour({ demoId, setScript, onExit }: Props) {
   const [mascotRect, setMascotRect] = useState<DOMRect | null>(null);
   const [chip, setChip] = useState(false);
   const [pressing, setPressing] = useState(false);
+  const [typing, setTyping] = useState(false);
   const scriptRef = useRef('');
   const beat = BEATS[index];
 
@@ -38,17 +39,17 @@ export function DemoTour({ demoId, setScript, onExit }: Props) {
       .catch(() => setLoadError('La démonstration est indisponible pour le moment.'));
   }, [demoId]);
 
-  // Chaque passage joue son animation puis passe au suivant, sauf s'il attend « Continuer ».
+  // Chaque passage joue son animation ; le passage suivant ne vient qu'au clic sur « Suivant ».
   useEffect(() => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const timers: number[] = [];
     let interval = 0;
     const after = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms));
-    const next = () => setIndex((i) => i + 1);
-    const wait = beat.wait;
 
     setPressing(false);
+    setTyping(false);
     if (beat.kind === 'open') navigate(cheminJob(demoId, 'video'));
+    if (beat.kind === 'goto' && beat.page) navigate(cheminJob(demoId, beat.page));
     if (beat.kind === 'press') after(700, () => setPressing(true));
     if (beat.kind === 'drop') after(700, () => setChip(true));
 
@@ -57,20 +58,18 @@ export function DemoTour({ demoId, setScript, onExit }: Props) {
       setScript('');
       if (reduce) {
         setScript(full);
-        after(wait ?? 0, next);
       } else {
         let n = 0;
+        setTyping(true);
         interval = window.setInterval(() => {
           n = Math.min(full.length, n + TYPE_STEP);
           setScript(full.slice(0, n));
           if (n === full.length) {
             window.clearInterval(interval);
-            after(wait ?? 0, next);
+            setTyping(false);
           }
         }, TYPE_MS);
       }
-    } else if (wait !== undefined && !beat.manual) {
-      after(wait, next);
     }
 
     return () => {
@@ -194,11 +193,14 @@ export function DemoTour({ demoId, setScript, onExit }: Props) {
 
       {beat.kind !== 'end' && (
         <div className="tour-bar" role="group" aria-label="Commandes de la démonstration">
-          {beat.manual && (
-            <button type="button" autoFocus onClick={() => setIndex((i) => i + 1)} disabled={beat.kind === 'intro' && !ready}>
-              {beat.kind === 'intro' ? 'Commencer' : 'Continuer'}
-            </button>
-          )}
+          <button
+            type="button"
+            autoFocus
+            onClick={() => setIndex((i) => i + 1)}
+            disabled={typing || (beat.kind === 'intro' && !ready)}
+          >
+            {beat.kind === 'intro' ? 'Commencer' : 'Suivant'}
+          </button>
           <button type="button" className="secondary" onClick={() => onExit(false)}>
             Quitter la démo
           </button>

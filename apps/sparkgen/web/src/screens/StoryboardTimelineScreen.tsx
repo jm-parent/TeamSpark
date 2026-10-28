@@ -635,6 +635,7 @@ export function StoryboardTimelineScreen({
       <div className="tl-body">
         <div
           ref={view.viewportRef}
+          data-tour="timeline-canvas"
           hidden={editingScene !== null}
           className={`tl-viewport${view.dragging ? ' is-dragging' : ''}`}
           onPointerDown={(e) => {
@@ -674,7 +675,7 @@ export function StoryboardTimelineScreen({
               </div>
             </div>
           )}
-          <div className="tl-control-bar" onPointerDown={(e) => e.stopPropagation()}>
+          <div className="tl-control-bar" data-tour="timeline-controls" onPointerDown={(e) => e.stopPropagation()}>
             <CanvasZoomControls
               className="canvas-toolbar"
               zoom={zoom}
@@ -712,7 +713,7 @@ export function StoryboardTimelineScreen({
               )}
             </div>
           </div>
-          <div className="tl-legend" aria-label="Légende">
+          <div className="tl-legend" data-tour="timeline-legend" aria-label="Légende">
             <span><i className="tl-swatch tl-swatch-classic" /> Scène</span>
             <span><i className="tl-swatch tl-swatch-interactive" /> Interaction</span>
             <span><i className="tl-swatch tl-swatch-sortie" /> Fin</span>
@@ -725,6 +726,7 @@ export function StoryboardTimelineScreen({
               >
                 <button
                   type="button"
+                  data-tour="timeline-video"
                   className={`video-btn${videoReady && !video.frozen ? ' is-ready' : ''}`}
                   onClick={video.onVideo}
                   disabled={!video.frozen && !videoReady}
@@ -910,7 +912,7 @@ export function StoryboardTimelineScreen({
           </div>
         )}
 
-        <aside className="tl-panel" aria-label="Détails de la sélection">
+        <aside className="tl-panel" data-tour="timeline-panel" aria-label="Détails de la sélection">
           {selected ? (
             <>
               {selected.kind === 'sortie' && <h3 className="tl-panel-title">{selected.sortie.titre}</h3>}
