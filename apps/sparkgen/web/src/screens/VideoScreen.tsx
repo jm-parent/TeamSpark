@@ -11,7 +11,9 @@ import {
   getVideo,
   hyperframesFileUrl,
   interactiveFileUrl,
+  startHyperframes,
   startInteractive,
+  startVideo,
   videoFileUrl,
   type HyperframesEvent,
   type HyperframesState,
@@ -76,7 +78,7 @@ function formatDuration(ms: number): string {
 }
 
 // Storyboard interactif : un MP4 par segment, lecteur HTML et zip. Gère son propre état et son polling.
-function InteractiveBlock({ jobId, primary = false, onBack }: { jobId: string; primary?: boolean; onBack?: () => void }) {
+function InteractiveBlock({ jobId, primary = false }: { jobId: string; primary?: boolean }) {
   const [state, setState] = useState<InteractiveState | null>(null);
   const [planned, setPlanned] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -116,8 +118,10 @@ function InteractiveBlock({ jobId, primary = false, onBack }: { jobId: string; p
 
   return (
     <div className="interactive-block">
-      {!rendering && planned !== null && (
-        <p className="muted small">{planned} segment{planned > 1 ? 's' : ''} à rendre</p>
+      {!rendering && state?.status !== 'done' && planned !== null && (
+        <p className="muted small">
+          {planned} segment{planned > 1 ? 's' : ''} à rendre. Le zip contient le lecteur HTML et les vidéos des segments.
+        </p>
       )}
       {rendering && (
         <p className="muted small" role="status">
@@ -127,31 +131,32 @@ function InteractiveBlock({ jobId, primary = false, onBack }: { jobId: string; p
       )}
       {state?.status === 'error' && <p className="alert" role="alert">{state.error ?? 'La génération a échoué.'}</p>}
       {state?.status === 'done' && (
-        <>
-          <p className="muted small">
-            {state.segments} segment(s){state.durationMs !== undefined ? ` · ${formatDuration(state.durationMs)}` : ''}
-          </p>
-          <div className="actions">
-            <a className="button" href={interactiveFileUrl(jobId)} download>
-              Télécharger le zip
-            </a>
-          </div>
-        </>
+        <p className="muted small">
+          {state.segments} segment(s){state.durationMs !== undefined ? ` · ${formatDuration(state.durationMs)}` : ''}
+        </p>
       )}
       {error && <p className="alert" role="alert">{error}</p>}
       <div className="actions">
-        <button type="button" className={primary ? undefined : 'secondary'} onClick={launch} disabled={busy || rendering}>
-          {state?.status === 'done'
-            ? 'Régénérer le storyboard interactif'
-            : state?.status === 'error'
-              ? 'Relancer le storyboard interactif'
-              : 'Générer le storyboard interactif'}
-        </button>
-        {onBack && (
-          <button type="button" className="secondary" onClick={onBack}>
-            Retour au storyboard
-          </button>
+        {state?.status === 'done' && (
+          <a className="button" data-tour="zip" href={interactiveFileUrl(jobId)} download>
+            Télécharger le zip
+          </a>
         )}
+        <button
+          type="button"
+          className={primary && state?.status !== 'done' ? undefined : 'secondary'}
+          onClick={launch}
+          disabled={busy || rendering}
+          data-tour="regen"
+        >
+          {busy
+            ? 'Lancement…'
+            : state?.status === 'done'
+              ? 'Régénérer le storyboard interactif'
+              : state?.status === 'error'
+                ? 'Relancer le storyboard interactif'
+                : 'Générer le storyboard interactif'}
+        </button>
       </div>
     </div>
   );
@@ -164,6 +169,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   const [hfStatus, setHfStatus] = useState<HyperframesStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [recapView, setRecapView] = useState<'arbre' | 'liste' | 'chemins'>('arbre');
+  const [launching, setLaunching] = useState<'video' | 'hf' | null>(null);
 
   useEffect(() => {
     getJob(jobId).then(setJob).catch((e) => setError(errorMessage(e)));
@@ -181,6 +187,32 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
     }, POLL_MS);
     return () => clearInterval(id);
   }, [jobId, rendering, hfRendering]);
+
+  const launch = async () => {
+    setLaunching('video');
+    setError(null);
+    try {
+      await startVideo(jobId);
+      setStatus(await getVideo(jobId));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setLaunching(null);
+    }
+  };
+
+  const launchHyperframes = async () => {
+    setLaunching('hf');
+    setError(null);
+    try {
+      await startHyperframes(jobId);
+      setHfStatus(await getHyperframes(jobId));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setLaunching(null);
+    }
+  };
 
   if (!job?.storyboard || !status || !hfStatus) {
     return (
@@ -200,6 +232,10 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   const hfDone = hf?.status === 'done';
   const hfBusy = hf?.status === 'rendering';
   const videoDone = video?.status === 'done';
+  const videoRendering = video?.status === 'rendering';
+  const frames = video?.frames ?? 0;
+  const frame = Math.min(video?.frame ?? 0, frames);
+  const percent = frames ? Math.round((frame / frames) * 100) : 0;
   const videoSignal: MascotSignal =
     hfBusy || video?.status === 'rendering'
       ? 'working'
@@ -210,7 +246,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
           : 'idle';
 
   // Résultat HyperFrames (seul, ou en complément de la vidéo directe si elle est prête).
-  const hfSection = hfDone && (
+  const hfSection = (linkClass: string) => hfDone && (
     <>
       <h3>Vidéo HyperFrames</h3>
       <dl className="video-stats">
@@ -223,7 +259,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
       </dl>
       <p className="muted small">Vidéo composée avec HyperFrames à partir des scènes, sans voix ni musique.</p>
       <div className="actions">
-        <a className="button" href={hyperframesFileUrl(jobId)} download>
+        <a className={linkClass} href={hyperframesFileUrl(jobId)} download>
           Télécharger la vidéo HyperFrames
         </a>
       </div>
@@ -248,7 +284,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
       <section className="panel">
         <Mascot signal={videoSignal} />
         <h2>Vidéo HyperFrames prête</h2>
-        {hfSection}
+        {hfSection('button')}
         <div className="actions">
           <button type="button" className="secondary" onClick={onBack}>
             Retour au storyboard
@@ -260,50 +296,37 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
 
   if (video?.status === 'done') {
     return (
-      <section className="panel">
+      <section className="panel ready-panel">
         <Mascot signal={videoSignal} />
         <h2>Vidéo prête</h2>
-        <dl className="video-stats">
-          <dt>Durée de la vidéo</dt>
-          <dd>{seconds(totalSeconds)}</dd>
-          <dt>Temps de rendu</dt>
-          <dd>{video.durationMs !== undefined ? formatDuration(video.durationMs) : '–'}</dd>
-          <dt>Coût de la génération</dt>
-          <dd>{aiu(status.usage.aiu)} AIU</dd>
-          <dt>Appels au modèle</dt>
-          <dd>{count(status.usage.calls)}</dd>
-          <dt>Tokens (entrée / sortie)</dt>
-          <dd>
-            {count(status.usage.inputTokens)} / {count(status.usage.outputTokens)}
-          </dd>
-        </dl>
-        <p className="muted small">Le rendu de la vidéo n'utilise pas d'IA : le coût correspond au storyboard et aux maquettes.</p>
-        {hfSection}
-        <InteractiveBlock jobId={jobId} />
+        <p className="muted small">
+          {storyboard.scenes.length} scène(s) · {seconds(totalSeconds)}
+          {video.durationMs !== undefined ? ` · rendue en ${formatDuration(video.durationMs)}` : ''} · coût {aiu(status.usage.aiu)} AIU
+        </p>
+        <div className="ready-hero">
+          <InteractiveBlock jobId={jobId} primary />
+        </div>
         <div className="actions">
-          <a className="button" href={videoFileUrl(jobId)} download>
+          <a className="button secondary" href={videoFileUrl(jobId)} download>
             Télécharger la vidéo
           </a>
           <button type="button" className="secondary" onClick={onBack}>
             Retour au storyboard
           </button>
         </div>
-      </section>
-    );
-  }
-
-  if (video?.status === 'rendering') {
-    const frames = video.frames ?? 0;
-    const frame = Math.min(video.frame ?? 0, frames);
-    return (
-      <section className="panel">
-        <Mascot signal={videoSignal} />
-        <h2>Génération de la vidéo</h2>
-        <progress max={frames || 1} value={frame} aria-label="Avancement du rendu" />
-        <p className="muted small" role="status">
-          Image {count(frame)} / {count(frames)}
-        </p>
-        <p className="muted small">Le rendu peut prendre plusieurs minutes. Vous pouvez quitter cet écran : il continue.</p>
+        {hfSection('button secondary')}
+        <details className="ready-details">
+          <summary>Détails de la génération</summary>
+          <dl className="video-stats">
+            <dt>Appels au modèle</dt>
+            <dd>{count(status.usage.calls)}</dd>
+            <dt>Tokens (entrée / sortie)</dt>
+            <dd>
+              {count(status.usage.inputTokens)} / {count(status.usage.outputTokens)}
+            </dd>
+          </dl>
+          <p className="muted small">Le rendu de la vidéo n'utilise pas d'IA : le coût correspond au storyboard et aux maquettes.</p>
+        </details>
       </section>
     );
   }
@@ -322,6 +345,22 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
           {storyboard.scenes.length} scène(s) · {seconds(totalSeconds)}. Le storyboard sera figé au lancement.
         </p>
       )}
+      {videoRendering ? (
+        <div className="recap-progress">
+          <div className="meter-head">
+            <div>
+              <b>Avancement global</b>
+              <small role="status">{frames ? `Image ${count(frame)} sur ${count(frames)} en cours` : 'Préparation du rendu…'}</small>
+            </div>
+            <strong>{percent}%</strong>
+          </div>
+          <div className="meter" role="progressbar" aria-label="Avancement du rendu" aria-valuemin={0} aria-valuemax={frames || 1} aria-valuenow={frame}>
+            <i style={{ width: `${percent}%` }} />
+          </div>
+          <p className="muted small">Le rendu peut prendre plusieurs minutes. Vous pouvez quitter cet écran : il continue.</p>
+        </div>
+      ) : (
+      <>
       <div className="recap-tabs" role="tablist" aria-label="Affichage du récapitulatif" onKeyDown={(e) => {
         if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
         e.preventDefault();
@@ -409,6 +448,8 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
       </ol>
        )}
       </div>
+      </>
+      )}
       {error && <p className="alert" role="alert">{error}</p>}
       {hf?.status === 'error' && (
         <p className="alert" role="alert">
@@ -416,7 +457,26 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
         </p>
       )}
       {hf && <HyperframesDetails hyperframes={hf} events={hfStatus.events} />}
-      <InteractiveBlock jobId={jobId} primary onBack={onBack} />
+      <InteractiveBlock jobId={jobId} />
+      <div className="actions recap-actions">
+        <button type="button" onClick={launch} disabled={launching !== null || videoRendering}>
+          {launching === 'video'
+            ? 'Lancement…'
+            : video?.status === 'error'
+              ? 'Relancer la génération de la vidéo'
+              : 'Lancer la génération de la vidéo'}
+        </button>
+        <button type="button" className="secondary" onClick={launchHyperframes} disabled={launching !== null}>
+          {launching === 'hf'
+            ? 'Lancement…'
+            : hf?.status === 'error'
+              ? 'Relancer avec HyperFrames'
+              : 'Générer avec HyperFrames'}
+        </button>
+        <button type="button" className="secondary recap-back" onClick={onBack}>
+          Retour au storyboard
+        </button>
+      </div>
     </section>
   );
 }

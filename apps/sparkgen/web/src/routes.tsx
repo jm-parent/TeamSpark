@@ -15,7 +15,7 @@ const useShell = () => useOutletContext<ShellContext>();
 function ScriptRoute() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { script, setScript, sessionId, setSessionId, openItem } = useShell();
+  const { script, setScript, sessionId, setSessionId, openItem, startDemo } = useShell();
   const [activeJob, setActiveJob] = useState<HistoryItem | null>(null);
   const legacyJob = params.get('job');
 
@@ -56,6 +56,7 @@ function ScriptRoute() {
           setSessionId(newSessionId());
           navigate(`/jobs/${encodeURIComponent(id)}`);
         }}
+        onDemo={startDemo}
       />
     </>
   );

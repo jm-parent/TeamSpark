@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { createBranchingExampleStoryboard, createExampleStoryboard, createStoryboard, errorMessage, improveScript, SCRIPT_MAX, saveDraft } from '../api.ts';
+import { useEffect, useRef, useState } from 'react';
+import { createBranchingExampleStoryboard, createExampleStoryboard, createStoryboard, errorMessage, getDemo, improveScript, SCRIPT_MAX, saveDraft } from '../api.ts';
 import { Mascot } from '../mascot/Mascot.tsx';
 import { TEMPLATES } from '../templates.ts';
 
@@ -11,14 +11,22 @@ type Props = {
   sessionId: string;
   onScript: (script: string) => void;
   onCreated: (jobId: string) => void;
+  onDemo: (demoId: string) => void;
 };
 
-export function ScriptScreen({ script, sessionId, onScript, onCreated }: Props) {
+export function ScriptScreen({ script, sessionId, onScript, onCreated, onDemo }: Props) {
   const [previous, setPrevious] = useState<string | null>(null);
   const [improving, setImproving] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [demoId, setDemoId] = useState<string | null>(null);
   const draftTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    getDemo()
+      .then((d) => setDemoId(d.available ? d.id : null))
+      .catch(() => {});
+  }, []);
 
   const busy = improving || creating;
   const empty = script.trim() === '';
@@ -84,6 +92,7 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated }: Props) 
   };
 
   return (
+    <>
     <section className="panel script">
       <h2>Votre script</h2>
       <Mascot signal={busy ? 'ai' : error ? 'error' : 'idle'} />
@@ -111,6 +120,7 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated }: Props) 
         <span className="sr-only">Script</span>
         <textarea
           className="script-field"
+          data-tour="script-field"
           rows={14}
           maxLength={SCRIPT_MAX}
           value={script}
@@ -135,10 +145,19 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated }: Props) 
           </button>
         )}
         <span className="spacer" />
-        <button type="button" disabled={busy || empty} onClick={next}>
+        <button type="button" data-tour="script-suivant" disabled={busy || empty} onClick={next}>
           {creating ? 'Création…' : 'Suivant →'}
         </button>
       </div>
     </section>
+    {demoId && (
+      <div className="demo-entry">
+        <p className="muted small">Démonstration guidée : elle rejoue le parcours sur une vidéo déjà préparée, sans consommer de tokens.</p>
+        <button type="button" className="secondary" disabled={busy} onClick={() => onDemo(demoId)}>
+          Lancer la démonstration
+        </button>
+      </div>
+    )}
+    </>
   );
 }

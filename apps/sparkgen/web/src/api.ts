@@ -162,6 +162,7 @@ export const openHistory = (id: string) =>
   );
 
 export const getJob = (id: string) => request<Job>(`/jobs/${id}`, {}, 'Lecture du job impossible.');
+export const getDemo = () => request<{ available: boolean; id: string }>('/demo', {}, 'Démo indisponible.');
 
 export const cancelJob = (id: string) =>
   request<{ status: Job['status'] }>(`/jobs/${id}/cancel`, { method: 'POST' }, 'Annulation impossible.');

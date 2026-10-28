@@ -4,6 +4,7 @@ import AccountMenu, { type Account } from '@sparks/ui/AccountMenu';
 import AppHeader from '@sparks/ui/AppHeader';
 import { getAccess, getJob, type Access, type HistoryItem, openHistory } from './api.ts';
 import { BetaGate } from './screens/BetaGate.tsx';
+import { DemoTour } from './screens/DemoTour.tsx';
 import { GenTutorial, hasSeenTutorial, markTutorialSeen } from './screens/GenTutorial.tsx';
 import { cheminJob, ecranDuJob, newSessionId, type EcranJob } from './paths.ts';
 
@@ -22,6 +23,7 @@ export type ShellContext = {
   sessionId: string;
   setSessionId: (id: string) => void;
   openItem: (item: HistoryItem) => Promise<void>;
+  startDemo: (demoId: string) => void;
 };
 
 // Identité et rôle viennent du gateway Sparks ; sans session, on passe par la connexion unique.
@@ -45,6 +47,8 @@ export function AppShell() {
   // Le script et la session vivent ici : « Modifier le script » retrouve le texte, et l'historique peut le reprendre.
   const [script, setScript] = useState('');
   const [sessionId, setSessionId] = useState(newSessionId);
+  // Démo guidée : le script de l'utilisateur est rendu à la sortie.
+  const [demo, setDemo] = useState<{ id: string; original: string } | null>(null);
   // Tutoriel affiché à la première arrivée, puis rejouable depuis le menu de profil.
   const [tutorialOpen, setTutorialOpen] = useState(() => !hasSeenTutorial());
   const me = useMe();
@@ -91,7 +95,15 @@ export function AppShell() {
     navigate(cheminJob(item.id, ecranDuJob(etape)));
   };
 
-  const context: ShellContext = { script, setScript, sessionId, setSessionId, openItem };
+  const startDemo = (demoId: string) => setDemo({ id: demoId, original: script });
+
+  const endDemo = (toScript: boolean) => {
+    if (demo) setScript(demo.original);
+    setDemo(null);
+    if (toScript) navigate('/');
+  };
+
+  const context: ShellContext = { script, setScript, sessionId, setSessionId, openItem, startDemo };
 
   return (
     <>
@@ -173,6 +185,7 @@ export function AppShell() {
       <main className={onJob && !tutorialOpen ? 'app wide' : 'app'}>
         {tutorialOpen ? <GenTutorial onDone={closeTutorial} /> : <Outlet context={context} />}
       </main>
+      {demo && !tutorialOpen && <DemoTour key={demo.id} demoId={demo.id} setScript={setScript} onExit={endDemo} />}
       {access && !access.allowed && (
         <BetaGate
           request={access.request}

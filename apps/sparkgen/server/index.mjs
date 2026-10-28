@@ -8,7 +8,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { requireSession } from '@sparks/auth';
-import { activeJobId, cancelJob, createJob, endJob, getJob, isActiveJob, readRequest, readStoryboard, reopenJob, restoreJob } from './jobs.mjs';
+import { activeJobId, cancelJob, createJob, DEMO_JOB_ID, endJob, getJob, isActiveJob, isDemoJob, readRequest, readStoryboard, registerDemoJob, reopenJob, restoreJob } from './jobs.mjs';
 import { STORYBOARD_LIMITS, validateStoryboard } from './storyboard.mjs';
 import { buildImproveScriptPrompt, buildRefineScenePrompt, buildThemeImportPrompt, parseRefinedScene, parseThemeImportReply } from './prompts.mjs';
 import { createSdkAsk, writeAtomic } from './worker.mjs';
@@ -176,6 +176,7 @@ export function createApp({
   // Durées des appels IA réussis d'un job en cours, par étape, archivées à la fin du job.
   const timingEvents = new Map();
   const isAdmin = (login) => admins.has(String(login ?? '').toLowerCase());
+  registerDemoJob(jobsDir);
 
   const cancel = (jobId) => {
     if (!cancelJob(jobId)) return;
@@ -333,6 +334,12 @@ export function createApp({
   function ownJob(c) {
     const job = getJob(c.req.param('id'));
     if (job.account !== c.get('user').account) throw new Error('Job introuvable.');
+    return job;
+  }
+  // Lecture seule : le job de démo est visible de tous les comptes, mais jamais modifiable par eux.
+  function readableJob(c) {
+    const job = getJob(c.req.param('id'));
+    if (job.account !== c.get('user').account && !isDemoJob(job)) throw new Error('Job introuvable.');
     return job;
   }
 
@@ -757,7 +764,7 @@ export function createApp({
   // État du rendu et coût de la génération (appels de modèle du job : storyboard et maquettes, sans HyperFrames).
   api.get('/jobs/:id/video', (c) => {
     try {
-      const job = ownJob(c);
+      const job = readableJob(c);
       return c.json({
         video: readVideo(job.dir),
         usage: summarizeUsage(readUsageEvents(job.dir).filter((e) => e.step !== 'hyperframes')),
@@ -769,7 +776,7 @@ export function createApp({
 
   api.get('/jobs/:id/video/file', (c) => {
     try {
-      const job = ownJob(c);
+      const job = readableJob(c);
       if (readVideo(job.dir)?.status !== 'done') return c.json({ error: 'Vidéo indisponible.' }, 404);
       return c.body(readFileSync(videoFile(job.dir)), 200, {
         'Content-Type': 'video/mp4',
@@ -828,7 +835,7 @@ export function createApp({
 
   api.get('/jobs/:id/interactive', (c) => {
     try {
-      const job = ownJob(c);
+      const job = readableJob(c);
       return c.json({ interactive: readInteractive(job.dir), segments: plannedSegments(readStoryboard(job.id)) });
     } catch (err) {
       return fail(c, err, 400);
@@ -838,7 +845,7 @@ export function createApp({
   // Paquet zip : index.html (lecteur), story.json (manifeste) et les segments MP4.
   api.get('/jobs/:id/interactive/file', (c) => {
     try {
-      const job = ownJob(c);
+      const job = readableJob(c);
       if (readInteractive(job.dir)?.status !== 'done') return c.json({ error: 'Storyboard interactif indisponible.' }, 404);
       return c.body(readFileSync(join(job.dir, INTERACTIVE_ZIP)), 200, {
         'Content-Type': 'application/zip',
@@ -852,7 +859,7 @@ export function createApp({
   // État de HyperFrames, journal et coût des appels HyperFrames.
   api.get('/jobs/:id/hyperframes', (c) => {
     try {
-      const job = ownJob(c);
+      const job = readableJob(c);
       return c.json({
         hyperframes: readHyperframes(job.dir),
         events: states.get(job.id)?.events ?? [],
@@ -865,7 +872,7 @@ export function createApp({
 
   api.get('/jobs/:id/hyperframes/file', (c) => {
     try {
-      const job = ownJob(c);
+      const job = readableJob(c);
       if (readHyperframes(job.dir)?.status !== 'done') return c.json({ error: 'Vidéo HyperFrames indisponible.' }, 404);
       return c.body(readFileSync(join(job.dir, HF_MP4)), 200, {
         'Content-Type': 'video/mp4',
@@ -947,11 +954,13 @@ export function createApp({
     }
   });
 
-  // Un job appartient au compte GitHub qui l'a créé : un autre compte obtient « introuvable ».
+  // Présence du job de démo (préparé par `npm run demo:seed`) : son id permet d'ouvrir la visite guidée.
+  api.get('/demo', (c) => c.json({ available: registerDemoJob(jobsDir), id: DEMO_JOB_ID }));
+
+  // Un job appartient au compte GitHub qui l'a créé : un autre compte obtient « introuvable ». Le job de démo fait exception (lecture seule).
   api.get('/jobs/:id', (c) => {
     try {
-      const job = getJob(c.req.param('id'));
-      if (job.account !== c.get('user').account) throw new Error('Job introuvable.');
+      const job = readableJob(c);
       const state = states.get(job.id) ?? { events: [], error: null };
       return c.json({
         id: job.id,

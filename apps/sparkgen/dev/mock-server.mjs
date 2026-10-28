@@ -10,6 +10,7 @@ import { COOKIE, SESSION_MS, seal } from '@sparks/auth';
 import { createApp } from '../server/index.mjs';
 import { createSessions } from '../server/sessions.mjs';
 import { restoreJob, endJob } from '../server/jobs.mjs';
+import { seedDemo } from '../server/demo/seed.mjs';
 import { frameCount, readVideo, videoFile, writeVideo } from '../server/video.mjs';
 import { MOCK_USER, MOCK_SCRIPT, mockStoryboard, mockRichStoryboard, mockPlan, sceneHtml } from './mock-data.mjs';
 
@@ -90,6 +91,9 @@ function renderPlaceholder(jobId, jobDir, onEvent, onEnd) {
 }
 
 const fakeImprove = async () => `${MOCK_SCRIPT} (version améliorée par le mock)`;
+
+// Démo guidée : son job doit exister avant createApp, qui l'enregistre en lecture seule.
+await seedDemo({ jobsDir: JOBS, log: (text) => log(`démo : ${text}`) }).catch((err) => log(`démo sans vidéo : ${err.message}`));
 
 const historyStore = createSessions({ dir: HISTORY });
 const api = createApp({
