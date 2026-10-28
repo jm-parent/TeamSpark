@@ -2603,6 +2603,10 @@ button.secondary.danger {
   margin: 8px 0 0;
 }
 
+.theme-design-custom .modal-actions {
+  justify-content: space-between;
+}
+
 .modal-actions {
   display: flex;
   justify-content: flex-end;
@@ -2657,10 +2661,6 @@ button.secondary.danger {
 .design-card .muted {
   font-size: 14px;
   line-height: 1.5;
-}
-
-.design-back {
-  margin-bottom: 12px;
 }
 
 .design-dropzone {

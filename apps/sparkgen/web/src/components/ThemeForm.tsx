@@ -40,13 +40,19 @@ export function ThemeForm({
   theme,
   submitLabel,
   onSubmitted,
+  onSave,
   onCancel,
+  withImport = true,
 }: {
   jobId: string;
   theme: Theme;
   submitLabel: string;
-  onSubmitted: (changed: boolean) => void | Promise<void>;
+  onSubmitted?: (changed: boolean) => void | Promise<void>;
+  // Remplace l'enregistrement direct : le thème n'existe pas encore côté serveur.
+  onSave?: (changes: ThemeChanges) => Promise<void>;
   onCancel?: () => void;
+  // Bloc d'import de design (fichiers → proposition) ; masqué quand le thème est saisi à la main.
+  withImport?: boolean;
 }) {
   const [nom, setNom] = useState(theme.nom);
   const [ambiance, setAmbiance] = useState(theme.ambiance);
@@ -101,8 +107,12 @@ export function ThemeForm({
     const before: ThemeChanges = { nom: theme.nom, ambiance: theme.ambiance, couleurs: theme.couleurs, design: theme.design ?? null };
     const changed = JSON.stringify(before) !== JSON.stringify(changes);
     try {
-      if (changed) await updateTheme(jobId, changes);
-      await onSubmitted(changed);
+      if (onSave) {
+        await onSave(changes);
+      } else {
+        if (changed) await updateTheme(jobId, changes);
+        await onSubmitted?.(changed);
+      }
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -179,6 +189,7 @@ export function ThemeForm({
         );
       })}
 
+      {withImport && (
       <section className="theme-import">
         <h4>Importer un design</h4>
         <p className="muted small">
@@ -260,6 +271,7 @@ export function ThemeForm({
           </div>
         )}
       </section>
+      )}
 
       <div className="modal-actions">
         {onCancel && (

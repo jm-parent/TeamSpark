@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { regenerateMockups, regenerateScene, type Scene } from '../api.ts';
+import { errorMessage, regenerateMockups, regenerateScene, updateTheme, validateTheme, type Scene, type Theme } from '../api.ts';
 import { ScenePreview } from '../components/ScenePreview.tsx';
 import { Mascot } from '../mascot/Mascot.tsx';
 import type { MascotSignal } from '../mascot/mood.ts';
 import { StoryboardWaiting } from './StoryboardWaiting.tsx';
 import { StoryboardTimelineScreen } from './StoryboardTimelineScreen.tsx';
-import { ThemeDesignScreen } from './ThemeDesignScreen.tsx';
+import { ThemeDesignScreen, designChanges, type DesignChoice } from './ThemeDesignScreen.tsx';
 import { useJob } from '../useJob.ts';
 
 
@@ -110,11 +110,16 @@ function SceneMedia({ scene, generating }: { scene: Scene; generating: boolean }
   );
 }
 
+const EMPTY_THEME: Theme = { nom: '', couleurs: [], ambiance: '' };
+
 export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; onLeave: () => void; onVideo: () => void }) {
   // Incrémenté après chaque modification : relance la lecture du job (une régénération le repasse en cours).
   const [refreshKey, setRefreshKey] = useState(0);
   const { job, error } = useJob(jobId, refreshKey);
   const [actionError, setActionError] = useState<string | null>(null);
+  // Choix de design fait pendant la rédaction du storyboard : appliqué dès qu'il existe.
+  const [pendingDesign, setPendingDesign] = useState<DesignChoice | null>(null);
+  const applyingDesign = useRef(false);
   const storyboard = job?.storyboard;
   const finished = !!job && job.status !== 'queued' && job.status !== 'running';
   // Une fois la vidéo lancée, le storyboard est figé : l'édition est désactivée.
@@ -156,6 +161,32 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
       setActionError(e instanceof Error ? e.message : 'Lancement des maquettes impossible.');
     }
   };
+  // Le choix est mémorisé ici, puis appliqué par l'effet ci-dessous quand le storyboard est disponible.
+  const chooseDesign = async (choice: DesignChoice) => {
+    setActionError(null);
+    setPendingDesign(choice);
+  };
+  useEffect(() => {
+    if (!pendingDesign || !storyboard) return;
+    if (storyboard.themeValidated !== false) {
+      setPendingDesign(null);
+      return;
+    }
+    if (applyingDesign.current) return;
+    applyingDesign.current = true;
+    void (async () => {
+      try {
+        await updateTheme(jobId, designChanges(storyboard.theme, pendingDesign));
+        await validateTheme(jobId);
+        setRefreshKey((k) => k + 1);
+      } catch (e) {
+        setActionError(errorMessage(e));
+        setPendingDesign(null);
+      } finally {
+        applyingDesign.current = false;
+      }
+    })();
+  }, [pendingDesign, storyboard, jobId]);
 
   if (finished && job.status !== 'done' && !storyboard) {
     return (
@@ -165,6 +196,20 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
           {job.status === 'cancelled' ? 'Génération annulée.' : (job.error ?? 'La génération a échoué.')}
         </p>
       </section>
+    );
+  }
+
+  // Écran Design dès la validation du script : le storyboard se rédige en arrière-plan.
+  const designOpen = !frozen && !pendingDesign && (storyboard ? storyboard.themeValidated === false : !finished);
+  if (designOpen) {
+    return (
+      <ThemeDesignScreen
+        jobId={jobId}
+        theme={storyboard?.theme ?? EMPTY_THEME}
+        generating={!finished}
+        notice={actionError}
+        onChoose={chooseDesign}
+      />
     );
   }
 
@@ -181,13 +226,11 @@ export function StoryboardScreen({ jobId, onLeave, onVideo }: { jobId: string; o
     );
   }
 
-  if (finished && !frozen && storyboard.themeValidated === false) {
+  if (pendingDesign) {
     return (
-      <ThemeDesignScreen
-        jobId={jobId}
-        theme={storyboard.theme}
-        onValidated={() => setRefreshKey((k) => k + 1)}
-      />
+      <section className="panel">
+        <p className="muted" role="status">Application du design…</p>
+      </section>
     );
   }
 

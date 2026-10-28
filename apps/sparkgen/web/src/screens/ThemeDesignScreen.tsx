@@ -1,31 +1,59 @@
 import { useRef, useState } from 'react';
-import { errorMessage, updateTheme, validateTheme, type Theme, type ThemeChanges } from '../api.ts';
+import { errorMessage, type Theme, type ThemeChanges, type ThemeProposal } from '../api.ts';
 import { COLORS_MAX, IMPORT_ACCEPT, ThemeForm, analyseThemeFiles, isImportable } from '../components/ThemeForm.tsx';
 
 type Mode = 'choice' | 'upload' | 'custom';
 
-// Écran entre le script validé et la timeline : aucune maquette n'est générée tant que le design n'est pas validé.
-export function ThemeDesignScreen({ jobId, theme, onValidated }: { jobId: string; theme: Theme; onValidated: () => void }) {
+// Choix de design, appliqué au storyboard dès qu'il existe (il peut encore être en cours de rédaction).
+export type DesignChoice = { kind: 'detect'; proposal: ThemeProposal } | { kind: 'custom'; changes: ThemeChanges };
+
+// La détection complète le thème existant sans l'écraser à vide.
+export function designChanges(theme: Theme, choice: DesignChoice): ThemeChanges {
+  if (choice.kind === 'custom') return choice.changes;
+  const { proposal } = choice;
+  const design = Object.fromEntries(
+    Object.entries({ ...theme.design, ...proposal.design }).filter(([, v]) => v),
+  ) as ThemeChanges['design'];
+  return {
+    nom: proposal.nom ?? theme.nom,
+    ambiance: proposal.ambiance ?? theme.ambiance,
+    couleurs: proposal.couleurs?.length ? proposal.couleurs.slice(0, COLORS_MAX) : theme.couleurs,
+    design: design && Object.keys(design).length ? design : null,
+  };
+}
+
+// Entre le script validé et la timeline. `generating` : le storyboard se rédige encore en arrière-plan.
+export function ThemeDesignScreen({
+  jobId,
+  theme,
+  generating,
+  notice,
+  onChoose,
+}: {
+  jobId: string;
+  theme: Theme;
+  generating: boolean;
+  notice?: string | null;
+  onChoose: (choice: DesignChoice) => Promise<void>;
+}) {
   const [mode, setMode] = useState<Mode>('choice');
 
   if (mode === 'upload') {
-    return <DetectDesign jobId={jobId} theme={theme} onBack={() => setMode('choice')} onValidated={onValidated} />;
+    return <DetectDesign jobId={jobId} onBack={() => setMode('choice')} onChoose={onChoose} />;
   }
 
   if (mode === 'custom') {
     return (
-      <section className="panel theme-design">
-        <BackButton onClick={() => setMode('choice')} />
+      <section className="panel theme-design theme-design-custom">
         <h2>Personnaliser le thème</h2>
         <p className="muted">Ce thème guide la génération de toutes les maquettes. Ajustez-le puis validez pour passer à la timeline.</p>
         <ThemeForm
           jobId={jobId}
           theme={theme}
           submitLabel="Valider le design"
-          onSubmitted={async () => {
-            await validateTheme(jobId);
-            onValidated();
-          }}
+          withImport={false}
+          onCancel={() => setMode('choice')}
+          onSave={(changes) => onChoose({ kind: 'custom', changes })}
         />
       </section>
     );
@@ -35,6 +63,8 @@ export function ThemeDesignScreen({ jobId, theme, onValidated }: { jobId: string
     <section className="panel theme-design">
       <h2>Définir le design</h2>
       <p className="muted">Ce thème guide la génération de toutes les maquettes. Choisissez comment le définir.</p>
+      {generating && <p className="muted small" role="status">Le storyboard se rédige en arrière-plan.</p>}
+      {notice && <p className="alert" role="alert">{notice}</p>}
       <div className="design-choices">
         <button type="button" className="design-card" onClick={() => setMode('upload')}>
           <strong>Détecter depuis un fichier</strong>
@@ -49,16 +79,7 @@ export function ThemeDesignScreen({ jobId, theme, onValidated }: { jobId: string
   );
 }
 
-function BackButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button type="button" className="secondary design-back" onClick={onClick}>
-      ← Retour
-    </button>
-  );
-}
-
-// Détection par fichier : l'analyse est appliquée au thème, puis le design est validé sans relecture.
-function DetectDesign({ jobId, theme, onBack, onValidated }: { jobId: string; theme: Theme; onBack: () => void; onValidated: () => void }) {
+function DetectDesign({ jobId, onBack, onChoose }: { jobId: string; onBack: () => void; onChoose: (choice: DesignChoice) => Promise<void> }) {
   const [files, setFiles] = useState<File[]>([]);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -80,18 +101,7 @@ function DetectDesign({ jobId, theme, onBack, onValidated }: { jobId: string; th
       if (!proposal.nom && !proposal.ambiance && !proposal.couleurs?.length && !proposal.design) {
         throw new Error('Aucun design détecté dans ces fichiers.');
       }
-      const design = Object.fromEntries(
-        Object.entries({ ...theme.design, ...proposal.design }).filter(([, v]) => v),
-      ) as ThemeChanges['design'];
-      const changes: ThemeChanges = {
-        nom: proposal.nom ?? theme.nom,
-        ambiance: proposal.ambiance ?? theme.ambiance,
-        couleurs: proposal.couleurs?.length ? proposal.couleurs.slice(0, COLORS_MAX) : theme.couleurs,
-        design: design && Object.keys(design).length ? design : null,
-      };
-      await updateTheme(jobId, changes);
-      await validateTheme(jobId);
-      onValidated();
+      await onChoose({ kind: 'detect', proposal });
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);
@@ -101,7 +111,7 @@ function DetectDesign({ jobId, theme, onBack, onValidated }: { jobId: string; th
   return (
     <section className="panel theme-design">
       <h2>Détecter le design</h2>
-      <p className="muted">Importez des captures, un PDF ou un PPTX. Le design détecté est appliqué et validé directement.</p>
+      <p className="muted">Importez des captures, un PDF ou un PPTX. Le design détecté sera appliqué au thème.</p>
       {error && <p className="alert" role="alert">{error}</p>}
       <div
         className={`theme-dropzone design-dropzone${dragging ? ' is-dragging' : ''}`}
@@ -157,7 +167,7 @@ function DetectDesign({ jobId, theme, onBack, onValidated }: { jobId: string; th
           Annuler
         </button>
         <button type="button" disabled={!files.length || busy} onClick={() => void detect()}>
-          {busy ? 'Détection…' : 'Détecter et valider'}
+          {busy ? 'Détection…' : 'Détecter et continuer'}
         </button>
       </div>
     </section>
