@@ -629,7 +629,6 @@ export function StoryboardTimelineScreen({
 
   return (
     <section className="panel tl-screen">
-      {generating && <p className="muted small">Génération des maquettes en cours : vous pouvez modifier, ajouter et supprimer les scènes dès maintenant.</p>}
       {!linkable && <p className="muted small">Lecture seule : le storyboard est figé.</p>}
       {error && <p className="alert" role="alert">{error}</p>}
 
