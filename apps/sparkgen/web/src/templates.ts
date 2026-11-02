@@ -2,11 +2,6 @@
 // une ligne « Thème : … » puis une ligne par scène « Scène N (durée) : titre — ce qui se passe. Animation : … ».
 export type Template = { id: string; label: string; description: string; script: string };
 
-// Nombre de scènes d'un script : une ligne « Scène N (durée) : … » par scène.
-export function countScenes(script: string): number {
-  return script.split('\n').filter((ligne) => /^Scène \d+ \(/.test(ligne)).length;
-}
-
 export const TEMPLATES: Template[] = [
   {
     id: 'lancement',

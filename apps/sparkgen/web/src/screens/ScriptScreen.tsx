@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createStoryboard, errorMessage, improveScript, SCRIPT_MAX, saveDraft } from '../api.ts';
 import { Button } from '@sparks/ui/Button';
 import { Textarea } from '@sparks/ui/Textarea';
@@ -6,11 +6,13 @@ import { Dialog } from '@sparks/ui/Dialog';
 import { Badge } from '@sparks/ui/Badge';
 import { Card } from '@sparks/ui/MagellanCard';
 import { Heading } from '@sparks/ui/Heading';
-import { countScenes, TEMPLATES } from '../templates.ts';
+import { TEMPLATES } from '../templates.ts';
 import { useNotify } from '../notify.tsx';
 
 // Délai entre la dernière frappe et l'enregistrement du brouillon.
 const DRAFT_DELAY_MS = 800;
+// Durée de l'écriture d'un modèle dans l'éditeur, quelle que soit sa longueur.
+const DUREE_ECRITURE_MS = 1100;
 
 // Une forme par modèle, repérée par son identifiant dans templates.ts.
 const FORMES_MODELE: Record<string, ReactNode> = {
@@ -71,9 +73,13 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated }: Props) 
   // Modèle en attente de confirmation : un script déjà saisi n'est remplacé qu'après accord.
   const [modelePropose, setModelePropose] = useState<{ label: string; script: string } | null>(null);
   const draftTimer = useRef<number | undefined>(undefined);
+  // Modèle en cours d'écriture : son texte se révèle dans l'éditeur avant d'être enregistré.
+  const [ecriture, setEcriture] = useState<{ texte: string; ecrit: number } | null>(null);
+  const editeur = useRef<HTMLTextAreaElement>(null);
 
-  const busy = improving || creating;
+  const busy = improving || creating || ecriture !== null;
   const empty = script.trim() === '';
+  const affiche = ecriture ? ecriture.texte.slice(0, ecriture.ecrit) : script;
 
   // Un brouillon par session : seule la saisie le déclenche, jamais l'ouverture d'un script existant.
   const autosave = (text: string) => {
@@ -87,12 +93,49 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated }: Props) 
     autosave(next);
   };
 
+  // Lance l'écriture du modèle ; les préférences « réduire les animations » insèrent le texte d'un coup.
+  const ecrire = (texte: string) => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      edit(texte);
+      return;
+    }
+    editeur.current?.focus();
+    setEcriture({ texte, ecrit: 0 });
+  };
+
+  // Le texte s'écrit caractère par caractère ; le script n'est enregistré qu'une fois l'écriture terminée.
+  useEffect(() => {
+    if (ecriture === null) return;
+    const { texte } = ecriture;
+    const debut = performance.now();
+    let image = 0;
+    const avancer = (instant: number) => {
+      const avancement = Math.min(1, (instant - debut) / DUREE_ECRITURE_MS);
+      if (avancement < 1) {
+        setEcriture({ texte, ecrit: Math.floor(texte.length * avancement) });
+        image = requestAnimationFrame(avancer);
+      } else {
+        setEcriture(null);
+        edit(texte);
+      }
+    };
+    image = requestAnimationFrame(avancer);
+    return () => cancelAnimationFrame(image);
+  }, [ecriture?.texte]);
+
+  // Suit la fin du texte écrit pour que la frappe reste visible dans la zone de défilement.
+  useEffect(() => {
+    const zone = editeur.current;
+    if (ecriture && zone) zone.scrollTop = zone.scrollHeight;
+  }, [ecriture?.ecrit]);
+
   const useTemplate = (modele: { label: string; script: string }) => {
-    if (!empty && script !== modele.script) {
+    if (script === modele.script) return;
+    if (!empty) {
       setModelePropose(modele);
       return;
     }
-    edit(modele.script);
+    ecrire(modele.script);
   };
 
   const improve = async () => {
@@ -159,9 +202,8 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated }: Props) 
                   <span className="model-card-icone" aria-hidden="true">
                     <IconeModele id={t.id} />
                   </span>
-                  <span className="model-card-meta">{countScenes(t.script)} scènes</span>
+                  <span className="model-card-titre">{t.label}</span>
                 </span>
-                <span className="model-card-titre">{t.label}</span>
                 <span className="model-card-description">{t.description}</span>
               </button>
             ))}
@@ -185,18 +227,20 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated }: Props) 
           <label className="script-editeur">
             <span className="sr-only">Script</span>
             <Textarea
+              ref={editeur}
               className="script-field"
               data-tour="script-field"
               rows={14}
               maxLength={SCRIPT_MAX}
-              value={script}
-              disabled={busy}
+              value={affiche}
+              disabled={improving || creating}
+              readOnly={ecriture !== null}
               onChange={(e) => edit(e.target.value)}
               placeholder="Thème : …&#10;Scène 1 (8 s) : Titre — ce qui se passe. Animation : …"
             />
           </label>
           <p className="muted small counter">
-            {script.length} / {SCRIPT_MAX} caractères
+            {affiche.length} / {SCRIPT_MAX} caractères
           </p>
         </Card.Body>
         <Card.Footer className="actions">
@@ -236,7 +280,7 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated }: Props) 
             type="button"
             onClick={() => {
               if (modelePropose !== null) {
-                edit(modelePropose.script);
+                ecrire(modelePropose.script);
               }
               setModelePropose(null);
             }}
