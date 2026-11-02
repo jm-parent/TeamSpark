@@ -6,7 +6,8 @@ import { useCanvasView } from '../useCanvasView.ts';
 import { SceneDetails } from '../components/SceneDetails.tsx';
 import { ThemeDialog } from '../components/ThemeDialog.tsx';
 import { Button } from '@sparks/ui/Button';
-import { confirmSceneSwitch, neighbourSceneId } from '../sceneNavigation.ts';
+import { ConfirmationDialog } from '@sparks/ui/ConfirmationDialog';
+import { neighbourSceneId } from '../sceneNavigation.ts';
 import {
   deleteScene,
   errorMessage,
@@ -63,6 +64,7 @@ type Menu = { id: string; x: number; y: number };
 type LinkMenu = { fromId: string; outputKey: string; x: number; y: number };
 
 type MenuItem = { key: string; label: string; disabled?: boolean; danger?: boolean; onSelect: () => void };
+type Confirmation = { title: string; description?: string; confirmLabel: string; cancelLabel: string; onConfirm: () => void };
 
 const thumbHeight = (collapsed: boolean) =>
   THUMB_TOGGLE_H + (collapsed ? 0 : THUMB_H + THUMB_PAD_B);
@@ -189,6 +191,8 @@ export function StoryboardTimelineScreen({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Modifications non enregistrées du formulaire de la scène sélectionnée.
   const [sceneDirty, setSceneDirty] = useState(false);
+  // Action en attente de confirmation (quitter une scène modifiée, supprimer une scène ou une fin).
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [linkMenu, setLinkMenu] = useState<LinkMenu | null>(null);
   // Édition : l'aperçu remplace le canevas, le panneau de droite reste celui de la timeline.
@@ -324,11 +328,25 @@ export function StoryboardTimelineScreen({
   }, [menu, linkMenu]);
 
   // Change la sélection ; une scène aux modifications non enregistrées demande confirmation avant d'être quittée.
-  const select = (id: string): boolean => {
-    if (id !== selectedId && !confirmSceneSwitch(sceneDirty, () => window.confirm('Des modifications ne sont pas enregistrées. Quitter cette scène ?'))) return false;
+  // Quand la confirmation est demandée, la sélection ne change qu'après accord : l'appelant doit alors s'arrêter.
+  const commitSelect = (id: string) => {
     setSceneDirty(false);
     setSelectedId(id);
     if (!scenes.some((s) => s.id === id)) setEditing(false);
+  };
+
+  const select = (id: string): boolean => {
+    if (id !== selectedId && sceneDirty) {
+      setConfirmation({
+        title: 'Quitter cette scène ?',
+        description: 'Des modifications ne sont pas enregistrées.',
+        confirmLabel: 'Quitter',
+        cancelLabel: 'Rester',
+        onConfirm: () => commitSelect(id),
+      });
+      return false;
+    }
+    commitSelect(id);
     return true;
   };
 
@@ -439,12 +457,20 @@ export function StoryboardTimelineScreen({
   const removeNode = (n: TimelineNode) => {
     setMenu(null);
     if (n.kind === 'scene') {
-      if (!window.confirm('Supprimer cette scène ?')) return;
-      void run(() => deleteScene(jobId, n.id)).then(() => setSelectedId((id) => (id === n.id ? null : id)));
+      setConfirmation({
+        title: 'Supprimer cette scène ?',
+        confirmLabel: 'Supprimer',
+        cancelLabel: 'Annuler',
+        onConfirm: () => void run(() => deleteScene(jobId, n.id)).then(() => setSelectedId((id) => (id === n.id ? null : id))),
+      });
       return;
     }
-    if (!window.confirm('Supprimer cette fin ?')) return;
-    void run(() => updateSorties(jobId, sorties.filter((s) => s.id !== n.id)));
+    setConfirmation({
+      title: 'Supprimer cette fin ?',
+      confirmLabel: 'Supprimer',
+      cancelLabel: 'Annuler',
+      onConfirm: () => void run(() => updateSorties(jobId, sorties.filter((s) => s.id !== n.id))),
+    });
   };
 
   const moveScene = (sceneId: string, delta: number) => {
@@ -943,6 +969,20 @@ export function StoryboardTimelineScreen({
           )}
         </aside>
       </div>
+      {confirmation && (
+        <ConfirmationDialog
+          open
+          title={confirmation.title}
+          description={confirmation.description}
+          confirmLabel={confirmation.confirmLabel}
+          cancelLabel={confirmation.cancelLabel}
+          dismissible
+          onConfirm={confirmation.onConfirm}
+          onOpenChange={(ouvert) => {
+            if (!ouvert) setConfirmation(null);
+          }}
+        />
+      )}
     </section>
   );
 }

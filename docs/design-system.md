@@ -44,6 +44,7 @@ Les applications importent les composants DS par des fichiers de re-export dans 
 | `@sparks/ui/IconButton` | Boutons icône seule. Toujours un `aria-label`. |
 | `@sparks/ui/Input` | Champs texte. Prop `invalid`. |
 | `@sparks/ui/Textarea` | Zones de texte. Prop `invalid`. |
+| `@sparks/ui/ConfirmationDialog` | Confirmation modale (remplace `window.confirm`). Props `open`, `title`, `description`, `confirmLabel`, `cancelLabel`, `onConfirm`, `onOpenChange`, `dismissible`. Le bouton de confirmation est en apparence `danger`. |
 
 Points de vigilance :
 - Le `Button` DS met `type="button"` par défaut. Dans un `<form>`, passer `type="submit"` explicitement.

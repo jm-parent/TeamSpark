@@ -1,18 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { confirmSceneSwitch, moveSceneId, neighbourSceneId } from './sceneNavigation.ts';
+import { moveSceneId, neighbourSceneId } from './sceneNavigation.ts';
 
 const ids = ['a', 'b', 'c'];
-
-test('changer de scène sans modification ne demande pas de confirmation', () => {
-  assert.equal(confirmSceneSwitch(false, () => false), true);
-});
-
-test('changer de scène avec modifications demande confirmation', () => {
-  let asked = 0;
-  assert.equal(confirmSceneSwitch(true, () => { asked++; return false; }), false);
-  assert.equal(asked, 1);
-});
 
 test('la scène voisine suit l’ordre du storyboard', () => {
   assert.equal(neighbourSceneId(ids, 'b', 1), 'c');

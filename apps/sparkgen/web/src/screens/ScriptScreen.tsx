@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createBranchingExampleStoryboard, createExampleStoryboard, createStoryboard, errorMessage, getDemo, improveScript, SCRIPT_MAX, saveDraft } from '../api.ts';
 import { Button } from '@sparks/ui/Button';
 import { Textarea } from '@sparks/ui/Textarea';
+import { ConfirmationDialog } from '@sparks/ui/ConfirmationDialog';
 import { countScenes, TEMPLATES } from '../templates.ts';
 
 // Délai entre la dernière frappe et l'enregistrement du brouillon.
@@ -56,6 +57,8 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated, onDemo }:
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [demoId, setDemoId] = useState<string | null>(null);
+  // Modèle en attente de confirmation : un script déjà saisi n'est remplacé qu'après accord.
+  const [modelePropose, setModelePropose] = useState<string | null>(null);
   const draftTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -80,7 +83,10 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated, onDemo }:
   };
 
   const useTemplate = (text: string) => {
-    if (!empty && script !== text && !window.confirm('Remplacer le script actuel par ce modèle ?')) return;
+    if (!empty && script !== text) {
+      setModelePropose(text);
+      return;
+    }
     edit(text);
     setError(null);
   };
@@ -206,6 +212,23 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated, onDemo }:
         </Button>
       </div>
     </section>
+    <ConfirmationDialog
+      open={modelePropose !== null}
+      title="Remplacer le script actuel ?"
+      description="Le texte en cours sera remplacé par ce modèle."
+      confirmLabel="Remplacer"
+      cancelLabel="Annuler"
+      dismissible
+      onConfirm={() => {
+        if (modelePropose !== null) {
+          edit(modelePropose);
+          setError(null);
+        }
+      }}
+      onOpenChange={(ouvert) => {
+        if (!ouvert) setModelePropose(null);
+      }}
+    />
     </>
   );
 }
