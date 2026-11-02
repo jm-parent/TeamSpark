@@ -8,6 +8,7 @@ import { StoryboardScreen } from './screens/StoryboardScreen.tsx';
 import { VideoScreen } from './screens/VideoScreen.tsx';
 import { HistoryScreen } from './screens/HistoryScreen.tsx';
 import { AdminStatsScreen } from './screens/AdminStatsScreen.tsx';
+import { Button } from '@sparks/ui/Button';
 
 const useShell = () => useOutletContext<ShellContext>();
 
@@ -41,9 +42,9 @@ function ScriptRoute() {
             Une génération est en cours : <strong>{activeJob.title}</strong>
           </p>
           <div className="actions">
-            <button type="button" onClick={() => openItem(activeJob)}>
+            <Button onClick={() => openItem(activeJob)}>
               Reprendre la génération
-            </button>
+            </Button>
           </div>
         </section>
       )}

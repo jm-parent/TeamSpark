@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { errorMessage, importTheme, updateTheme, type Theme, type ThemeChanges, type ThemeProposal } from '../api.ts';
 
 import { DESIGN_FIELDS, type DesignField, type ThemeDesign } from '../design.ts';
+import { Button } from '@sparks/ui/Button';
+import { Input } from '@sparks/ui/Input';
 
 // Miroir de THEME_COLORS_MAX et IMPORT_IMAGES_MAX (server/index.mjs) : le serveur reste la référence.
 export const COLORS_MAX = 6;
@@ -128,11 +130,11 @@ export function ThemeForm({
 
       <label className="field">
         <span>Nom</span>
-        <input value={nom} maxLength={80} onChange={(e) => setNom(e.target.value)} />
+        <Input value={nom} maxLength={80} onChange={(e) => setNom(e.target.value)} />
       </label>
       <label className="field">
         <span>Ambiance</span>
-        <input value={ambiance} maxLength={300} onChange={(e) => setAmbiance(e.target.value)} />
+        <Input value={ambiance} maxLength={300} onChange={(e) => setAmbiance(e.target.value)} />
       </label>
 
       <fieldset className="theme-colors">
@@ -146,21 +148,20 @@ export function ThemeForm({
                 value={c}
                 onChange={(e) => setCouleurs(couleurs.map((x, j) => (j === i ? e.target.value : x)))}
               />
-              <button
-                type="button"
-                className="secondary"
+              <Button
+                appearance="secondary"
                 aria-label={`Retirer la couleur ${i + 1}`}
                 disabled={couleurs.length <= 1}
                 onClick={() => setCouleurs(couleurs.filter((_, j) => j !== i))}
               >
                 ×
-              </button>
+              </Button>
             </span>
           ))}
           {couleurs.length < COLORS_MAX && (
-            <button type="button" className="secondary" onClick={() => setCouleurs([...couleurs, FALLBACK_COLOR])}>
+            <Button appearance="secondary" onClick={() => setCouleurs([...couleurs, FALLBACK_COLOR])}>
               Ajouter une couleur
-            </button>
+            </Button>
           )}
         </div>
       </fieldset>
@@ -245,9 +246,9 @@ export function ThemeForm({
           />
         </div>
         <div className="modal-actions">
-          <button type="button" className="secondary" disabled={!files.length || busy !== null} onClick={() => void analyse()}>
+          <Button appearance="secondary" disabled={!files.length || busy !== null} onClick={() => void analyse()}>
             {busy === 'import' ? 'Analyse…' : 'Analyser'}
-          </button>
+          </Button>
         </div>
 
         {proposal && (
@@ -265,8 +266,8 @@ export function ThemeForm({
               Remplacer les couleurs actuelles par celles de la proposition
             </label>
             <div className="modal-actions">
-              <button type="button" className="secondary" onClick={() => setProposal(null)}>Ignorer</button>
-              <button type="button" onClick={applyProposal}>Appliquer au formulaire</button>
+              <Button appearance="secondary" onClick={() => setProposal(null)}>Ignorer</Button>
+              <Button onClick={applyProposal}>Appliquer au formulaire</Button>
             </div>
           </div>
         )}
@@ -275,13 +276,13 @@ export function ThemeForm({
 
       <div className="modal-actions">
         {onCancel && (
-          <button type="button" className="secondary" onClick={onCancel} disabled={busy !== null}>
+          <Button appearance="secondary" onClick={onCancel} disabled={busy !== null}>
             Annuler
-          </button>
+          </Button>
         )}
-        <button type="button" disabled={!canSave} onClick={() => void save()}>
+        <Button disabled={!canSave} onClick={() => void save()}>
           {busy === 'save' ? 'Enregistrement…' : submitLabel}
-        </button>
+        </Button>
       </div>
     </div>
   );

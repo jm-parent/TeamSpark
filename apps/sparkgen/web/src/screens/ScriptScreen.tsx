@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createBranchingExampleStoryboard, createExampleStoryboard, createStoryboard, errorMessage, getDemo, improveScript, SCRIPT_MAX, saveDraft } from '../api.ts';
 import { Button } from '@sparks/ui/Button';
+import { Textarea } from '@sparks/ui/Textarea';
 import { Mascot } from '../mascot/Mascot.tsx';
 import { TEMPLATES } from '../templates.ts';
 
@@ -119,7 +120,7 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated, onDemo }:
 
       <label>
         <span className="sr-only">Script</span>
-        <textarea
+        <Textarea
           className="script-field"
           data-tour="script-field"
           rows={14}

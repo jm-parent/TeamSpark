@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { errorMessage, regenerateMockups, type Theme } from '../api.ts';
 import { ThemeForm } from './ThemeForm.tsx';
+import { Button } from '@sparks/ui/Button';
 
 export function ThemeDialog({
   jobId,
@@ -83,12 +84,12 @@ export function ThemeDialog({
               <p>Thème enregistré. Régénérer les maquettes avec ce thème ?</p>
               <p className="muted small">Les maquettes actuelles restent affichées jusqu’au remplacement de chacune.</p>
               <div className="modal-actions">
-                <button type="button" className="secondary" onClick={close} disabled={busy}>
+                <Button appearance="secondary" onClick={close} disabled={busy}>
                   Garder les maquettes
-                </button>
-                <button type="button" disabled={busy} onClick={() => void regenerateAll()}>
+                </Button>
+                <Button disabled={busy} onClick={() => void regenerateAll()}>
                   {busy ? 'Lancement…' : 'Régénérer les maquettes'}
-                </button>
+                </Button>
               </div>
             </div>
           </>

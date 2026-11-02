@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { errorMessage, type Theme, type ThemeChanges, type ThemeProposal } from '../api.ts';
 import { COLORS_MAX, IMPORT_ACCEPT, ThemeForm, analyseThemeFiles, isImportable } from '../components/ThemeForm.tsx';
+import { Button } from '@sparks/ui/Button';
 
 type Mode = 'choice' | 'upload' | 'custom';
 
@@ -163,12 +164,12 @@ function DetectDesign({ jobId, onBack, onChoose }: { jobId: string; onBack: () =
         />
       </div>
       <div className="design-actions">
-        <button type="button" className="secondary" onClick={onBack} disabled={busy}>
+        <Button appearance="secondary" onClick={onBack} disabled={busy}>
           Annuler
-        </button>
-        <button type="button" disabled={!files.length || busy} onClick={() => void detect()}>
+        </Button>
+        <Button disabled={!files.length || busy} onClick={() => void detect()}>
           {busy ? 'Détection…' : 'Détecter et continuer'}
-        </button>
+        </Button>
       </div>
     </section>
   );

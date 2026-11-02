@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Card from '@sparks/ui/Card';
+import { Button } from '@sparks/ui/Button';
+import { Textarea } from '@sparks/ui/Textarea';
 import {
   errorMessage,
   refineScene,
@@ -248,7 +250,7 @@ export function SceneDetails({
             Description / Prompt visuel
           </label>
         </div>
-        <textarea
+        <Textarea
           id="scene-description"
           className="scene-description"
           rows={5}
@@ -261,9 +263,9 @@ export function SceneDetails({
           }}
         />
         <div className="field-row">
-          <button
-            type="button"
-            className="secondary refine-button"
+          <Button
+            appearance="secondary"
+            className="refine-button"
             disabled={busy !== null || refining || refineOpen || description.trim().length === 0}
             onClick={refine}
           >
@@ -282,7 +284,7 @@ export function SceneDetails({
               <path d="M20 3v4M22 5h-4M4 17v2M5 18H3" />
             </svg>
             Affiner le prompt visuel
-          </button>
+          </Button>
         </div>
       </section>
 
@@ -315,22 +317,21 @@ export function SceneDetails({
 
       <div className="scene-footer">
         <div className="apply-row">
-          <button type="button" disabled={!canApply} onClick={apply}>
+          <Button appearance="secondary" disabled={!canApply} onClick={apply}>
             {busy === 'save' ? 'Enregistrement…' : 'Appliquer'}
-          </button>
+          </Button>
           <span role="status" className="muted small">{saveStatusLabel(dirty, editable)}</span>
         </div>
 
         <div className="regenerate-row">
-          <button
-            type="button"
-            className="secondary"
+          <Button
+            appearance="secondary"
             disabled={!canRegenerate}
             aria-describedby={regenerateReason ? 'regenerate-reason' : undefined}
             onClick={hasPreview ? () => setConfirming(true) : regenerate}
           >
             {hasPreview ? 'Régénérer la maquette' : 'Générer la maquette'}
-          </button>
+          </Button>
           {regenerateReason && (
             <p id="regenerate-reason" className="muted small m-0">{regenerateReason}</p>
           )}
@@ -394,7 +395,7 @@ export function SceneDetails({
                     </div>
                     <div className="refine-col refine-col-new">
                       <span className="refine-col-label">Proposé</span>
-                      <textarea
+                      <Textarea
                         className="refine-textarea"
                         rows={3}
                         aria-label="Description proposée"
@@ -500,23 +501,23 @@ export function SceneDetails({
             </span>
           </div>
           <div className="modal-actions">
-            <button type="button" className="secondary" onClick={closeRefinement} disabled={refinement?.saving}>
+            <Button appearance="secondary" onClick={closeRefinement} disabled={refinement?.saving}>
               Annuler
-            </button>
+            </Button>
             {refinement?.status === 'ready' && (
-              <button type="button" className="refine-validate" disabled={refinement.saving || !keptAny} onClick={confirmRefinement}>
+              <Button className="refine-validate" disabled={refinement.saving || !keptAny} onClick={confirmRefinement}>
                 <span>{refinement.saving ? 'Application…' : 'Valider les changements'}</span>
                 {!refinement.saving && (
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M14 5l7 7m0 0l-7 7m7-7H3" />
                   </svg>
                 )}
-              </button>
+              </Button>
             )}
             {refinement?.status === 'error' && (
-              <button type="button" disabled={refining} onClick={() => void refine()}>
+              <Button disabled={refining} onClick={() => void refine()}>
                 Réessayer
-              </button>
+              </Button>
             )}
           </div>
         </footer>
@@ -529,12 +530,12 @@ export function SceneDetails({
           conservés.
         </p>
         <div className="modal-actions">
-          <button type="button" className="secondary" autoFocus onClick={() => setConfirming(false)}>
+          <Button appearance="secondary" autoFocus onClick={() => setConfirming(false)}>
             Annuler
-          </button>
-          <button type="button" disabled={busy !== null} onClick={regenerate}>
+          </Button>
+          <Button disabled={busy !== null} onClick={regenerate}>
             {busy === 'regenerate' ? 'Lancement…' : 'Régénérer'}
-          </button>
+          </Button>
         </div>
       </dialog>
     </aside>

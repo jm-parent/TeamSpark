@@ -3,6 +3,7 @@ import { Mascot } from '../mascot/Mascot.tsx';
 import type { MascotSignal } from '../mascot/mood.ts';
 import { RecapTree } from '../components/RecapTree.tsx';
 import { RecapPaths } from '../components/RecapPaths.tsx';
+import { Button } from '@sparks/ui/Button';
 import {
   errorMessage,
   getHyperframes,
@@ -142,9 +143,8 @@ function InteractiveBlock({ jobId, primary = false }: { jobId: string; primary?:
             Télécharger le zip
           </a>
         )}
-        <button
-          type="button"
-          className={primary && state?.status !== 'done' ? undefined : 'secondary'}
+        <Button
+          appearance={primary && state?.status !== 'done' ? 'primary' : 'secondary'}
           onClick={launch}
           disabled={busy || rendering}
           data-tour="regen"
@@ -156,7 +156,7 @@ function InteractiveBlock({ jobId, primary = false }: { jobId: string; primary?:
               : state?.status === 'error'
                 ? 'Relancer le storyboard interactif'
                 : 'Générer le storyboard interactif'}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -218,9 +218,9 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
     return (
       <section className="panel">
         {error ? <p className="alert" role="alert">{error}</p> : <p>Chargement…</p>}
-        <button type="button" className="secondary" onClick={onBack}>
+        <Button appearance="secondary" onClick={onBack}>
           Retour au storyboard
-        </button>
+        </Button>
       </section>
     );
   }
@@ -286,9 +286,9 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
         <h2>Vidéo HyperFrames prête</h2>
         {hfSection('button')}
         <div className="actions">
-          <button type="button" className="secondary" onClick={onBack}>
+          <Button appearance="secondary" onClick={onBack}>
             Retour au storyboard
-          </button>
+          </Button>
         </div>
       </section>
     );
@@ -310,9 +310,9 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
           <a className="button secondary" href={videoFileUrl(jobId)} download>
             Télécharger la vidéo
           </a>
-          <button type="button" className="secondary" onClick={onBack}>
+          <Button appearance="secondary" onClick={onBack}>
             Retour au storyboard
-          </button>
+          </Button>
         </div>
         {hfSection('button secondary')}
         <details className="ready-details">
@@ -459,23 +459,23 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
       {hf && <HyperframesDetails hyperframes={hf} events={hfStatus.events} />}
       <InteractiveBlock jobId={jobId} />
       <div className="actions recap-actions">
-        <button type="button" onClick={launch} disabled={launching !== null || videoRendering}>
+        <Button onClick={launch} disabled={launching !== null || videoRendering}>
           {launching === 'video'
             ? 'Lancement…'
             : video?.status === 'error'
               ? 'Relancer la génération de la vidéo'
               : 'Lancer la génération de la vidéo'}
-        </button>
-        <button type="button" className="secondary" onClick={launchHyperframes} disabled={launching !== null}>
+        </Button>
+        <Button appearance="secondary" onClick={launchHyperframes} disabled={launching !== null}>
           {launching === 'hf'
             ? 'Lancement…'
             : hf?.status === 'error'
               ? 'Relancer avec HyperFrames'
               : 'Générer avec HyperFrames'}
-        </button>
-        <button type="button" className="secondary recap-back" onClick={onBack}>
+        </Button>
+        <Button appearance="secondary" className="recap-back" onClick={onBack}>
           Retour au storyboard
-        </button>
+        </Button>
       </div>
     </section>
   );

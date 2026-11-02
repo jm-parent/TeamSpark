@@ -4,6 +4,7 @@ import { getJob } from '../api.ts';
 import { BEATS, mascotSpot } from '../demoTour.ts';
 import { Mascot } from '../mascot/Mascot.tsx';
 import { cheminJob } from '../paths.ts';
+import { Button } from '@sparks/ui/Button';
 
 const TYPE_STEP = 3;
 const TYPE_MS = 28;
@@ -171,9 +172,9 @@ export function DemoTour({ demoId, setScript, onExit }: Props) {
             Déposez une image de référence, ou choisissez un fichier
           </div>
           {chip && <p className="tour-chip">meteo-reference.png</p>}
-          <button type="button" className="tour-ok" data-tour="design-ok" disabled={!chip}>
+          <Button className="tour-ok" data-tour="design-ok" disabled={!chip}>
             Utiliser ce design
-          </button>
+          </Button>
         </div>
       )}
 
@@ -181,29 +182,28 @@ export function DemoTour({ demoId, setScript, onExit }: Props) {
         <div className="tour-card" role="dialog" aria-label="Fin de la démonstration">
           <Mascot signal={beat.signal} inline message={beat.text} />
           <div className="tour-choice">
-            <button type="button" autoFocus onClick={() => onExit(true)}>
+            <Button autoFocus onClick={() => onExit(true)}>
               Oui, à moi de jouer
-            </button>
-            <button type="button" className="secondary" onClick={() => onExit(false)}>
+            </Button>
+            <Button appearance="secondary" onClick={() => onExit(false)}>
               Non, merci
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {beat.kind !== 'end' && (
         <div className="tour-bar" role="group" aria-label="Commandes de la démonstration">
-          <button
-            type="button"
+          <Button
             autoFocus
             onClick={() => setIndex((i) => i + 1)}
             disabled={typing || (beat.kind === 'intro' && !ready)}
           >
             {beat.kind === 'intro' ? 'Commencer' : 'Suivant'}
-          </button>
-          <button type="button" className="secondary" onClick={() => onExit(false)}>
+          </Button>
+          <Button appearance="secondary" onClick={() => onExit(false)}>
             Quitter la démo
-          </button>
+          </Button>
         </div>
       )}
     </>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from '@sparks/ui/Button';
 
 const TUTORIAL_KEY = 'sparkgen.tutorial.vu';
 
@@ -55,20 +56,20 @@ export function GenTutorial({ onDone }: { onDone: () => void }) {
       <p className="muted">{current.text}</p>
       <div className="actions gen-tutorial-actions">
         {step > 0 ? (
-          <button type="button" className="secondary" onClick={() => setStep(step - 1)}>
+          <Button appearance="secondary" onClick={() => setStep(step - 1)}>
             Précédent
-          </button>
+          </Button>
         ) : (
           <span />
         )}
         {last ? (
-          <button type="button" onClick={onDone}>
+          <Button onClick={onDone}>
             Commencer
-          </button>
+          </Button>
         ) : (
-          <button type="button" onClick={() => setStep(step + 1)}>
+          <Button onClick={() => setStep(step + 1)}>
             Suivant
-          </button>
+          </Button>
         )}
       </div>
     </section>

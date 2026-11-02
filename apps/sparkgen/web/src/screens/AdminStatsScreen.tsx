@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { adminCsvUrl, errorMessage, getAdminStats, type AdminAverages, type Average, type DayCount, type PlannedScenes } from '../api.ts';
+import { Button } from '@sparks/ui/Button';
 
 type Props = { onBack: () => void };
 
@@ -275,9 +276,9 @@ export function AdminStatsScreen({ onBack }: Props) {
         <a className="dash-link" href={adminCsvUrl} download>
           Exporter CSV
         </a>
-        <button type="button" className="secondary" onClick={onBack}>
+        <Button appearance="secondary" onClick={onBack}>
           ← Retour au script
-        </button>
+        </Button>
       </div>
       {error && <p className="alert" role="alert">{error}</p>}
       {!averages && !error && <p className="muted">Chargement…</p>}

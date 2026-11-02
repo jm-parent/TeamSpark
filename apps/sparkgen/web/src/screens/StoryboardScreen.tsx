@@ -9,6 +9,7 @@ import { StoryboardWaiting } from './StoryboardWaiting.tsx';
 import { StoryboardTimelineScreen } from './StoryboardTimelineScreen.tsx';
 import { ThemeDesignScreen, designChanges, type DesignChoice } from './ThemeDesignScreen.tsx';
 import { useJob } from '../useJob.ts';
+import { Button } from '@sparks/ui/Button';
 
 
 
@@ -140,9 +141,9 @@ export function StoryboardScreen({ jobId, step }: { jobId: string; step: 'design
 
   // Pendant la génération, l'annulation reste sur place ; la sortie passe par le fil d'ariane.
   const cancelButton = !finished ? (
-    <button type="button" className="secondary" onClick={() => navigate('/')}>
+    <Button appearance="secondary" onClick={() => navigate('/')}>
       Annuler la génération
-    </button>
+    </Button>
   ) : null;
   // Génère (ou régénère) la maquette d'une scène ; le suivi du job reprend via refreshKey.
   const generateMockup = async (sceneId: string) => {

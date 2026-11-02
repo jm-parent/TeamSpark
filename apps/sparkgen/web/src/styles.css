@@ -742,11 +742,6 @@ button {
   cursor: pointer;
 }
 
-button.secondary {
-  background: var(--raised);
-  color: var(--text);
-}
-
 button.chip {
   padding: 4px 12px;
   border-radius: 999px;
@@ -1801,7 +1796,7 @@ body.demo-running .mascot-walker:not(.mascot-inline) {
   color: var(--danger);
 }
 
-button.secondary.danger {
+.history-actions button.danger {
   color: var(--danger);
 }
 

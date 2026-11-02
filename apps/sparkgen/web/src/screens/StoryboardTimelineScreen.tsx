@@ -5,6 +5,7 @@ import { Mascot } from '../mascot/Mascot.tsx';
 import { useCanvasView } from '../useCanvasView.ts';
 import { SceneDetails } from '../components/SceneDetails.tsx';
 import { ThemeDialog } from '../components/ThemeDialog.tsx';
+import { Button } from '@sparks/ui/Button';
 import { confirmSceneSwitch, neighbourSceneId } from '../sceneNavigation.ts';
 import {
   deleteScene,
@@ -650,9 +651,9 @@ export function StoryboardTimelineScreen({
           {(mockups || statusSlot) && (
             <div className="tl-top-dock" onPointerDown={(e) => e.stopPropagation()}>
               {mockups && (
-                <button type="button" onClick={mockups.onStart}>
+                <Button onClick={mockups.onStart}>
                   Générer les maquettes
-                </button>
+                </Button>
               )}
               {statusSlot}
             </div>
@@ -662,16 +663,15 @@ export function StoryboardTimelineScreen({
               <p><strong>Générer les maquettes ?</strong></p>
               <p className="muted small">C’est la première étape utile : elles montrent le rendu de chaque scène.</p>
               <div className="tl-toast-actions">
-                <button type="button" className="secondary" onClick={closeToast}>Plus tard</button>
-                <button
-                  type="button"
+                <Button appearance="secondary" onClick={closeToast}>Plus tard</Button>
+                <Button
                   onClick={() => {
                     closeToast();
                     mockups.onStart();
                   }}
                 >
                   Oui
-                </button>
+                </Button>
               </div>
             </div>
           )}

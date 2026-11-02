@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { deleteHistory, errorMessage, getHistory, type HistoryItem, renameHistory } from '../api.ts';
+import { Button } from '@sparks/ui/Button';
+import { Input } from '@sparks/ui/Input';
 
 // Miroir de TITLE_MAX (server/sessions.mjs).
 const TITLE_MAX = 80;
@@ -124,7 +126,7 @@ export function HistoryScreen({ onBack, onOpen }: Props) {
             <li key={`${i.kind}-${i.id}`} className="history-item">
               <div className="history-main">
                 {editing && editing.id === i.id ? (
-                  <input
+                  <Input
                     className="history-rename"
                     aria-label="Titre"
                     autoFocus
@@ -154,27 +156,27 @@ export function HistoryScreen({ onBack, onOpen }: Props) {
               </div>
 
               <div className="history-actions">
-                <button type="button" disabled={busy} onClick={() => open(i)}>
+                <Button disabled={busy} onClick={() => open(i)}>
                   {ACTION_LABEL[i.kind]}
-                </button>
+                </Button>
                 {canEdit(i) && confirming !== i.id && (
                   <>
-                    <button type="button" className="secondary" disabled={busy} onClick={() => startRename(i)}>
+                    <Button appearance="secondary" disabled={busy} onClick={() => startRename(i)}>
                       Renommer
-                    </button>
-                    <button type="button" className="secondary danger" disabled={busy} onClick={() => setConfirming(i.id)}>
+                    </Button>
+                    <Button appearance="secondary" className="danger" disabled={busy} onClick={() => setConfirming(i.id)}>
                       Supprimer
-                    </button>
+                    </Button>
                   </>
                 )}
                 {confirming === i.id && (
                   <>
-                    <button type="button" className="secondary danger" disabled={busy} onClick={() => remove(i.id)}>
+                    <Button appearance="secondary" className="danger" disabled={busy} onClick={() => remove(i.id)}>
                       Confirmer
-                    </button>
-                    <button type="button" className="secondary" disabled={busy} onClick={() => setConfirming(null)}>
+                    </Button>
+                    <Button appearance="secondary" disabled={busy} onClick={() => setConfirming(null)}>
                       Annuler
-                    </button>
+                    </Button>
                   </>
                 )}
               </div>
@@ -184,9 +186,9 @@ export function HistoryScreen({ onBack, onOpen }: Props) {
       </ul>
 
       <div className="actions">
-        <button type="button" className="secondary" onClick={onBack}>
+        <Button appearance="secondary" onClick={onBack}>
           ← Retour
-        </button>
+        </Button>
       </div>
     </section>
   );
