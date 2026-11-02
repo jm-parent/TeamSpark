@@ -1,18 +1,32 @@
-import { useEffect, useRef, useState } from 'react';
-import { createBranchingExampleStoryboard, createExampleStoryboard, createStoryboard, errorMessage, getDemo, improveScript, SCRIPT_MAX, saveDraft } from '../api.ts';
+import { useRef, useState, type ReactNode } from 'react';
+import { createStoryboard, errorMessage, improveScript, SCRIPT_MAX, saveDraft } from '../api.ts';
 import { Button } from '@sparks/ui/Button';
 import { Textarea } from '@sparks/ui/Textarea';
 import { Dialog } from '@sparks/ui/Dialog';
+import { Badge } from '@sparks/ui/Badge';
+import { Card } from '@sparks/ui/MagellanCard';
+import { Heading } from '@sparks/ui/Heading';
 import { countScenes, TEMPLATES } from '../templates.ts';
+import { useNotify } from '../notify.tsx';
 
 // Délai entre la dernière frappe et l'enregistrement du brouillon.
 const DRAFT_DELAY_MS = 800;
 
-// Exemples générés côté serveur : ils n'ont pas de script local, donc pas de nombre de scènes affiché.
-const EXEMPLES = [
-  { id: 'meteo', label: 'Météo Live', description: 'Visualisation de données géolocalisées', badge: 'Interactif', create: createExampleStoryboard },
-  { id: 'embranchements', label: '2 Fins', description: 'Choix multiples et vidéo interactive', badge: 'Branching', create: createBranchingExampleStoryboard },
-];
+// Une forme par modèle, repérée par son identifiant dans templates.ts.
+const FORMES_MODELE: Record<string, ReactNode> = {
+  lancement: <path d="M12 2c3 2 5 6 5 10l-2 3h-6l-2-3c0-4 2-8 5-10zM12 9.5v.01M9 15l-2 4 3-1M15 15l2 4-3-1" />,
+  fonctionnalite: <path d="M13 2L4 14h7l-1 8 9-12h-7z" />,
+  equipe: <path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17 11a2.5 2.5 0 1 0 0-5M16 14c2.8 0 5 2.2 5 5" />,
+  tutoriel: <path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 5v16" />,
+};
+
+function IconeModele({ id }: { id: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      {FORMES_MODELE[id]}
+    </svg>
+  );
+}
 
 function IconeEtincelle() {
   return (
@@ -34,11 +48,10 @@ function IconeGrille() {
   );
 }
 
-function IconeLecture() {
+function IconeEditeur() {
   return (
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M10 8.5v7l5.5-3.5z" fill="currentColor" />
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 20h4L19 9l-4-4L4 16z" />
     </svg>
   );
 }
@@ -48,24 +61,16 @@ type Props = {
   sessionId: string;
   onScript: (script: string) => void;
   onCreated: (jobId: string) => void;
-  onDemo: (demoId: string) => void;
 };
 
-export function ScriptScreen({ script, sessionId, onScript, onCreated, onDemo }: Props) {
+export function ScriptScreen({ script, sessionId, onScript, onCreated }: Props) {
   const [previous, setPrevious] = useState<string | null>(null);
   const [improving, setImproving] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [demoId, setDemoId] = useState<string | null>(null);
+  const notify = useNotify();
   // Modèle en attente de confirmation : un script déjà saisi n'est remplacé qu'après accord.
   const [modelePropose, setModelePropose] = useState<{ label: string; script: string } | null>(null);
   const draftTimer = useRef<number | undefined>(undefined);
-
-  useEffect(() => {
-    getDemo()
-      .then((d) => setDemoId(d.available ? d.id : null))
-      .catch(() => {});
-  }, []);
 
   const busy = improving || creating;
   const empty = script.trim() === '';
@@ -88,19 +93,17 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated, onDemo }:
       return;
     }
     edit(modele.script);
-    setError(null);
   };
 
   const improve = async () => {
     setImproving(true);
-    setError(null);
     try {
       const { script: improved } = await improveScript(script);
       setPrevious(script);
       onScript(improved);
       autosave(improved);
     } catch (e) {
-      setError(errorMessage(e));
+      notify('error', errorMessage(e));
     } finally {
       setImproving(false);
     }
@@ -110,108 +113,111 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated, onDemo }:
     // Un brouillon en attente ferait réapparaître la session après la création.
     window.clearTimeout(draftTimer.current);
     setCreating(true);
-    setError(null);
     try {
       const { id } = await createStoryboard(script, sessionId);
       onCreated(id);
     } catch (e) {
-      setError(errorMessage(e));
+      notify('error', errorMessage(e));
       setCreating(false);
       autosave(script);
     }
   };
 
-  const loadExample = async (create: () => Promise<{ id: string }>) => {
-    setCreating(true);
-    setError(null);
-    try {
-      const { id } = await create();
-      onCreated(id);
-    } catch (e) {
-      setError(errorMessage(e));
-      setCreating(false);
-    }
-  };
-
   return (
-    <>
-    {demoId && (
-      <div className="demo-banner">
-        <span className="demo-banner-icon" aria-hidden="true"><IconeEtincelle /></span>
-        <div className="demo-banner-texte">
-          <p className="demo-banner-ligne">
-            <span className="demo-banner-badge">Nouveau sur Sparks ?</span>
-            <span className="muted small">Parcours instantané sans engagement</span>
-          </p>
-          <p className="demo-banner-message">
-            Testez le flux avec une vidéo pré-remplie, <strong>sans consommer de tokens.</strong>
-          </p>
-        </div>
-        <Button type="button" appearance="secondary" className="demo-banner-action" disabled={busy} onClick={() => onDemo(demoId)}>
-          Lancer la démo <IconeLecture />
-        </Button>
-      </div>
-    )}
-    <section className="panel script">
-      <h2>Votre script</h2>
-      <p className="muted">Structurez votre vidéo scène par scène ou sélectionnez un modèle prêt à l’emploi.</p>
+    <div className="script-ecran">
+      <header className="script-entete">
+        <Heading level={1} className="script-titre">
+          Rédiger votre script
+        </Heading>
+        <p className="muted script-description">
+          Décrivez la vidéo scène par scène ou partez d’un modèle prêt à l’emploi pour alimenter l’intelligence visuelle de Sparks.
+        </p>
+      </header>
 
-      <h3 className="models-title"><IconeGrille /> Modèles de structures vidéo</h3>
-      <div className="model-cards" role="group" aria-label="Modèles de structures vidéo">
-        {TEMPLATES.map((t) => (
-          <button key={t.id} type="button" className="model-card" disabled={busy} onClick={() => useTemplate(t)}>
-            <span className="model-card-head">
-              <span className="model-card-titre">{t.label}</span>
-              <span className="model-card-meta">{countScenes(t.script)} scènes</span>
+      <Card className="script-bloc">
+        <Card.Header>
+          <div className="script-bloc-titre">
+            <span className="script-bloc-icone" aria-hidden="true">
+              <IconeGrille />
             </span>
-            <span className="model-card-description">{t.description}</span>
-          </button>
-        ))}
-        {EXEMPLES.map((ex) => (
-          <button key={ex.id} type="button" className="model-card" disabled={busy} onClick={() => loadExample(ex.create)}>
-            <span className="model-card-head">
-              <span className="model-card-titre">{ex.label}</span>
-              <span className="model-card-badge">{ex.badge}</span>
+            <Heading level={2} size="small">
+              Partir d’un modèle
+            </Heading>
+            <Badge tone="info">MODÈLES RAPIDES</Badge>
+          </div>
+        </Card.Header>
+        <Card.Body>
+          <p className="muted small">Injectez une structure narrative prédéfinie.</p>
+          <div className="script-bloc-sous muted small">
+            <span>Sélection thématique recommandée</span>
+            <span>Préréglages prêts à l’emploi</span>
+          </div>
+          <div className="model-cards" role="group" aria-label="Modèles de structures vidéo">
+            {TEMPLATES.map((t) => (
+              <button key={t.id} type="button" className="model-card" disabled={busy} onClick={() => useTemplate(t)}>
+                <span className="model-card-head">
+                  <span className="model-card-icone" aria-hidden="true">
+                    <IconeModele id={t.id} />
+                  </span>
+                  <span className="model-card-meta">{countScenes(t.script)} scènes</span>
+                </span>
+                <span className="model-card-titre">{t.label}</span>
+                <span className="model-card-description">{t.description}</span>
+              </button>
+            ))}
+          </div>
+        </Card.Body>
+      </Card>
+
+      <Card className="script-bloc">
+        <Card.Header>
+          <div className="script-bloc-titre">
+            <span className="script-bloc-icone" aria-hidden="true">
+              <IconeEditeur />
             </span>
-            <span className="model-card-description">{ex.description}</span>
-          </button>
-        ))}
-      </div>
-
-      <label>
-        <span className="sr-only">Script</span>
-        <Textarea
-          className="script-field"
-          data-tour="script-field"
-          rows={14}
-          maxLength={SCRIPT_MAX}
-          value={script}
-          disabled={busy}
-          onChange={(e) => edit(e.target.value)}
-          placeholder="Thème : …&#10;Scène 1 (8 s) : Titre — ce qui se passe. Animation : …"
-        />
-      </label>
-      <p className="muted small counter">
-        {script.length} / {SCRIPT_MAX} caractères
-      </p>
-
-      {error && <p className="alert" role="alert">{error}</p>}
-
-      <div className="actions">
-        <Button type="button" appearance="secondary" disabled={busy || empty} onClick={improve}>
-          <span className="icone-ia" aria-hidden="true"><IconeEtincelle /></span> {improving ? 'Amélioration…' : 'Améliorer avec l’IA'}
-        </Button>
-        {previous !== null && (
-          <Button type="button" appearance="secondary" disabled={busy} onClick={() => edit(previous)}>
-            Annuler l’amélioration
+            <Heading level={2} size="small">
+              Éditeur de scénario
+            </Heading>
+          </div>
+        </Card.Header>
+        <Card.Body>
+          <p className="muted small">Format libre avec guide temporel et actions par scène.</p>
+          <label className="script-editeur">
+            <span className="sr-only">Script</span>
+            <Textarea
+              className="script-field"
+              data-tour="script-field"
+              rows={14}
+              maxLength={SCRIPT_MAX}
+              value={script}
+              disabled={busy}
+              onChange={(e) => edit(e.target.value)}
+              placeholder="Thème : …&#10;Scène 1 (8 s) : Titre — ce qui se passe. Animation : …"
+            />
+          </label>
+          <p className="muted small counter">
+            {script.length} / {SCRIPT_MAX} caractères
+          </p>
+        </Card.Body>
+        <Card.Footer className="actions">
+          <Button type="button" appearance="secondary" disabled={busy || empty} onClick={improve}>
+            <span className="icone-ia" aria-hidden="true">
+              <IconeEtincelle />
+            </span>{' '}
+            {improving ? 'Amélioration…' : 'Améliorer avec l’IA'}
           </Button>
-        )}
-        <span className="spacer" />
-        <Button type="button" className="next-button" data-tour="script-suivant" disabled={busy || empty} onClick={next}>
-          {creating ? 'Création…' : 'Suivant'}
-        </Button>
-      </div>
-    </section>
+          {previous !== null && (
+            <Button type="button" appearance="secondary" disabled={busy} onClick={() => edit(previous)}>
+              Annuler l’amélioration
+            </Button>
+          )}
+          <span className="spacer" />
+          <Button type="button" className="next-button" data-tour="script-suivant" disabled={busy || empty} onClick={next}>
+            {creating ? 'Création…' : 'Valider le script & Continuer'}
+          </Button>
+        </Card.Footer>
+      </Card>
+
     <Dialog
       open={modelePropose !== null}
       title={modelePropose ? `Remplacer par le modèle ${modelePropose.label} ?` : ''}
@@ -231,7 +237,6 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated, onDemo }:
             onClick={() => {
               if (modelePropose !== null) {
                 edit(modelePropose.script);
-                setError(null);
               }
               setModelePropose(null);
             }}
@@ -243,6 +248,6 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated, onDemo }:
     >
       {null}
     </Dialog>
-    </>
+    </div>
   );
 }

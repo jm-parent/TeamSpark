@@ -10,6 +10,7 @@ import {
   type Scene,
   type SceneChanges,
 } from '../api.ts';
+import { useNotify } from '../notify.tsx';
 import { isSceneDirty, regenerateBlockReason, saveStatusLabel } from '../sceneEdit.ts';
 
 // Miroir de STORYBOARD_LIMITS et de validateScene (server/storyboard.mjs) : le serveur reste la référence.
@@ -87,7 +88,7 @@ export function SceneDetails({
     if (!refineOpen && d.open) d.close();
   }, [refineOpen]);
   const [busy, setBusy] = useState<Busy>(null);
-  const [error, setError] = useState<string | null>(null);
+  const notify = useNotify();
   const [confirming, setConfirming] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -96,10 +97,6 @@ export function SceneDetails({
     if (confirming && !d.open) d.showModal();
     if (!confirming && d.open) d.close();
   }, [confirming]);
-  const errorRef = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    if (error) errorRef.current?.focus();
-  }, [error]);
 
   const dirty = isSceneDirty(scene, { description: description.trim(), duree, palette });
   useEffect(() => {
@@ -134,11 +131,10 @@ export function SceneDetails({
   // Chaque action passe par run : un seul appel à la fois, et l'erreur s'affiche au même endroit.
   const run = async (kind: Busy, action: () => Promise<void>) => {
     setBusy(kind);
-    setError(null);
     try {
       await action();
     } catch (e) {
-      setError(errorMessage(e));
+      notify('error', errorMessage(e));
     } finally {
       setBusy(null);
     }
@@ -154,7 +150,6 @@ export function SceneDetails({
   // La modale ne s'ouvre que s'il y a une modification à valider, ou une erreur à signaler.
   const refine = async () => {
     const seq = ++refineSeq.current;
-    setError(null);
     setRefining(true);
     setRefinement((prev) => prev && { ...prev, status: 'loading', error: undefined });
     try {
@@ -233,8 +228,9 @@ export function SceneDetails({
 
   const regenerate = () =>
     run('regenerate', async () => {
-      await regenerateScene(jobId, scene.id);
+      // La modale se ferme avant l'action : le toast d'erreur ne reste pas masqué derrière elle.
       setConfirming(false);
+      await regenerateScene(jobId, scene.id);
       onChanged();
     });
 
@@ -308,12 +304,6 @@ export function SceneDetails({
       </section>
 
       {outputs}
-
-      {error && (
-        <p ref={errorRef} tabIndex={-1} className="alert" role="alert">
-          {error}
-        </p>
-      )}
 
       <div className="scene-footer">
         <div className="apply-row">

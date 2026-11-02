@@ -1,13 +1,13 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './index.mjs';
 import { createUsageStore } from './usage.mjs';
 import { createSessions } from './sessions.mjs';
-import { DEMO_JOB_ID, endJob } from './jobs.mjs';
+import { endJob } from './jobs.mjs';
 import { storyboard } from './storyboard.fixture.mjs';
 import { COOKIE, seal } from '@sparks/auth';
 
@@ -137,16 +137,6 @@ test('un job inconnu renvoie 404 ; sans session, 401 ; un autre compte ne le voi
   const { id } = await (await post(owner, '/storyboards', { script: 'Mon script' })).json();
   assert.equal((await makeApp({}, 2).request(`/api/sparkgen/jobs/${id}`)).status, 404);
   assert.equal((await owner.request(`/api/sparkgen/jobs/${id}`)).status, 200);
-});
-
-test('le job de démo est lisible par tous les comptes, jamais modifiable par eux', async () => {
-  mkdirSync(join(jobsDir, DEMO_JOB_ID), { recursive: true });
-  writeFileSync(join(jobsDir, DEMO_JOB_ID, 'storyboard.json'), JSON.stringify(storyboard()));
-  const visitor = makeApp({}, 20);
-  assert.deepEqual(await (await visitor.request('/api/sparkgen/demo')).json(), { available: true, id: DEMO_JOB_ID });
-  assert.equal((await visitor.request(`/api/sparkgen/jobs/${DEMO_JOB_ID}`)).status, 200);
-  assert.equal((await visitor.request(`/api/sparkgen/jobs/${DEMO_JOB_ID}/video`)).status, 200);
-  assert.equal((await visitor.request(`/api/sparkgen/jobs/${DEMO_JOB_ID}/cancel`, { method: 'POST' })).status, 404);
 });
 
 test('améliorer le script renvoie le texte du modèle, sans bloc Markdown', async () => {

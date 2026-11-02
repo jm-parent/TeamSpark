@@ -1,6 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Mascot } from '../mascot/Mascot.tsx';
-import type { MascotSignal } from '../mascot/mood.ts';
 import { RecapTree } from '../components/RecapTree.tsx';
 import { RecapPaths } from '../components/RecapPaths.tsx';
 import { Button } from '@sparks/ui/Button';
@@ -23,6 +21,7 @@ import {
   type Job,
   type VideoStatus,
 } from '../api.ts';
+import { useNotify } from '../notify.tsx';
 
 const POLL_MS = 1500;
 // Au-delà de ce nombre de caractères, la description de scène est repliée dans le récapitulatif.
@@ -84,6 +83,7 @@ function InteractiveBlock({ jobId, primary = false }: { jobId: string; primary?:
   const [planned, setPlanned] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const notify = useNotify();
   const rendering = state?.status === 'rendering';
 
   const refresh = () =>
@@ -106,12 +106,11 @@ function InteractiveBlock({ jobId, primary = false }: { jobId: string; primary?:
 
   const launch = async () => {
     setBusy(true);
-    setError(null);
     try {
       await startInteractive(jobId);
       await refresh();
     } catch (e) {
-      setError(errorMessage(e));
+      notify('error', errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -170,6 +169,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   const [error, setError] = useState<string | null>(null);
   const [recapView, setRecapView] = useState<'arbre' | 'liste' | 'chemins'>('arbre');
   const [launching, setLaunching] = useState<'video' | 'hf' | null>(null);
+  const notify = useNotify();
 
   useEffect(() => {
     getJob(jobId).then(setJob).catch((e) => setError(errorMessage(e)));
@@ -190,12 +190,11 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
 
   const launch = async () => {
     setLaunching('video');
-    setError(null);
     try {
       await startVideo(jobId);
       setStatus(await getVideo(jobId));
     } catch (e) {
-      setError(errorMessage(e));
+      notify('error', errorMessage(e));
     } finally {
       setLaunching(null);
     }
@@ -203,12 +202,11 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
 
   const launchHyperframes = async () => {
     setLaunching('hf');
-    setError(null);
     try {
       await startHyperframes(jobId);
       setHfStatus(await getHyperframes(jobId));
     } catch (e) {
-      setError(errorMessage(e));
+      notify('error', errorMessage(e));
     } finally {
       setLaunching(null);
     }
@@ -236,15 +234,6 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   const frames = video?.frames ?? 0;
   const frame = Math.min(video?.frame ?? 0, frames);
   const percent = frames ? Math.round((frame / frames) * 100) : 0;
-  const videoSignal: MascotSignal =
-    hfBusy || video?.status === 'rendering'
-      ? 'working'
-      : videoDone || hfDone
-        ? 'done'
-        : video?.status === 'error' || hf?.status === 'error'
-          ? 'error'
-          : 'idle';
-
   // Résultat HyperFrames (seul, ou en complément de la vidéo directe si elle est prête).
   const hfSection = (linkClass: string) => hfDone && (
     <>
@@ -269,7 +258,6 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   if (hfBusy && !rendering) {
     return (
       <section className="panel">
-        <Mascot signal={videoSignal} />
         <h2>Génération avec HyperFrames</h2>
         <p className="muted small" role="status">
           HyperFrames compose la vidéo à partir des scènes. Cela peut prendre plusieurs minutes. Vous pouvez quitter cet écran : il continue.
@@ -282,7 +270,6 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   if (hfDone && !videoDone && !rendering) {
     return (
       <section className="panel">
-        <Mascot signal={videoSignal} />
         <h2>Vidéo HyperFrames prête</h2>
         {hfSection('button')}
         <div className="actions">
@@ -297,7 +284,6 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   if (video?.status === 'done') {
     return (
       <section className="panel ready-panel">
-        <Mascot signal={videoSignal} />
         <h2>Vidéo prête</h2>
         <p className="muted small">
           {storyboard.scenes.length} scène(s) · {seconds(totalSeconds)}
@@ -333,7 +319,6 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
 
   return (
     <section className="panel recap-panel">
-      <Mascot signal={videoSignal} />
       <h2>{video?.status === 'error' ? 'Échec du rendu' : 'Récapitulatif'}</h2>
       {video?.status === 'error' && (
         <p className="alert" role="alert">

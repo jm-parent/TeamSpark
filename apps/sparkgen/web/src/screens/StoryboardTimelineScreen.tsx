@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { CanvasZoomControls } from '../components/CanvasZoomControls.tsx';
 import { ScenePreview } from '../components/ScenePreview.tsx';
-import { Mascot } from '../mascot/Mascot.tsx';
 import { useCanvasView } from '../useCanvasView.ts';
 import { SceneDetails } from '../components/SceneDetails.tsx';
 import { ThemeDialog } from '../components/ThemeDialog.tsx';
@@ -20,6 +19,7 @@ import {
   type SceneChanges,
   type Storyboard,
 } from '../api.ts';
+import { useNotify } from '../notify.tsx';
 import {
   addOutputChanges,
   buildTimelineNodes,
@@ -203,7 +203,7 @@ export function StoryboardTimelineScreen({
   const [collapsedThumbs, setCollapsedThumbs] = useState<ReadonlySet<string>>(() => new Set());
   // Sortie survolée (ligne du nœud, port ou liste du panneau) : on met en avant son lien.
   const [hoverOutput, setHoverOutput] = useState<{ nodeId: string; key: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const notify = useNotify();
   const canvasRef = useRef<HTMLDivElement>(null);
 
   // Le polling de génération renvoie un storyboard neuf toutes les secondes : le menu ne se ferme que si sa cible disparaît.
@@ -234,12 +234,11 @@ export function StoryboardTimelineScreen({
   };
 
   const run = async (action: () => Promise<unknown>) => {
-    setError(null);
     try {
       await action();
       onChanged();
     } catch (e) {
-      setError(errorMessage(e));
+      notify('error', errorMessage(e));
       setOverrides({});
     }
   };
@@ -441,7 +440,7 @@ export function StoryboardTimelineScreen({
     if (!scene) return;
     const changes = linkSceneChanges(scene, link.outputKey, null);
     if (!changes) {
-      setError('Lien impossible à retirer sur cette sortie.');
+      notify('error', 'Lien impossible à retirer sur cette sortie.');
       return;
     }
     void run(() => updateScene(jobId, scene.id, changes));
@@ -450,7 +449,7 @@ export function StoryboardTimelineScreen({
   const applySceneChanges = (scene: Scene, changes: SceneChanges | null) => {
     setMenu(null);
     if (!changes) {
-      setError('Action impossible : pas de cible disponible ou limite de sorties atteinte.');
+      notify('error', 'Action impossible : pas de cible disponible ou limite de sorties atteinte.');
       return;
     }
     void run(() => updateScene(jobId, scene.id, changes));
@@ -659,7 +658,6 @@ export function StoryboardTimelineScreen({
   return (
     <section className="panel tl-screen">
       {!linkable && <p className="muted small">Lecture seule : le storyboard est figé.</p>}
-      {error && <p className="alert" role="alert">{error}</p>}
 
       <div className="tl-body">
         <div
@@ -961,12 +959,7 @@ export function StoryboardTimelineScreen({
             </>
           ) : (
             <div className="tl-panel-empty">
-              <Mascot
-                signal="idle"
-                size={64}
-                inline
-                message="Sélectionnez une scène pour voir les actions possibles. Double-cliquez une scène pour l’éditer."
-              />
+              <p className="muted">Sélectionnez une scène pour voir les actions possibles. Double-cliquez une scène pour l’éditer.</p>
             </div>
           )}
         </aside>
@@ -979,7 +972,11 @@ export function StoryboardTimelineScreen({
           confirmLabel={confirmation.confirmLabel}
           cancelLabel={confirmation.cancelLabel}
           dismissible
-          onConfirm={confirmation.onConfirm}
+          onConfirm={() => {
+            // La modale se ferme avant l'action : le toast d'erreur ne reste pas masqué derrière elle.
+            setConfirmation(null);
+            confirmation.onConfirm();
+          }}
           onOpenChange={(ouvert) => {
             if (!ouvert) setConfirmation(null);
           }}

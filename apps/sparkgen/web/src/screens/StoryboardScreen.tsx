@@ -3,15 +3,12 @@ import { useNavigate } from 'react-router';
 import { errorMessage, regenerateMockups, regenerateScene, updateTheme, validateTheme, type Scene, type Theme } from '../api.ts';
 import { cheminJob } from '../paths.ts';
 import { ScenePreview } from '../components/ScenePreview.tsx';
-import { Mascot } from '../mascot/Mascot.tsx';
-import type { MascotSignal } from '../mascot/mood.ts';
 import { StoryboardWaiting } from './StoryboardWaiting.tsx';
 import { StoryboardTimelineScreen } from './StoryboardTimelineScreen.tsx';
 import { ThemeDesignScreen, designChanges, type DesignChoice } from './ThemeDesignScreen.tsx';
 import { useJob } from '../useJob.ts';
 import { Button } from '@sparks/ui/Button';
-
-
+import { useNotify } from '../notify.tsx';
 
 const LOADER_STEPS = [
   'Analyse intelligente du script...',
@@ -120,7 +117,7 @@ export function StoryboardScreen({ jobId, step }: { jobId: string; step: 'design
   // Incrémenté après chaque modification : relance la lecture du job (une régénération le repasse en cours).
   const [refreshKey, setRefreshKey] = useState(0);
   const { job, error } = useJob(jobId, refreshKey);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const notify = useNotify();
   // Choix de design fait pendant la rédaction du storyboard : appliqué dès qu'il existe.
   const [pendingDesign, setPendingDesign] = useState<DesignChoice | null>(null);
   const applyingDesign = useRef(false);
@@ -130,14 +127,6 @@ export function StoryboardScreen({ jobId, step }: { jobId: string; step: 'design
   const frozen = !!job?.frozen;
   const editable = finished && !frozen;
   const lastLog = [...(job?.events ?? [])].reverse().find((e) => e.type === 'log' || e.type === 'warning');
-  // Le storyboard terminé reste silencieux : la mascotte ne réagit qu'à la génération en cours, à une erreur ou à une annulation.
-  const mascotSignal: MascotSignal = !job
-    ? 'idle'
-    : job.status === 'queued' || job.status === 'running'
-      ? 'working'
-      : job.status === 'done'
-        ? 'idle'
-        : job.status;
 
   // Pendant la génération, l'annulation reste sur place ; la sortie passe par le fil d'ariane.
   const cancelButton = !finished ? (
@@ -147,27 +136,24 @@ export function StoryboardScreen({ jobId, step }: { jobId: string; step: 'design
   ) : null;
   // Génère (ou régénère) la maquette d'une scène ; le suivi du job reprend via refreshKey.
   const generateMockup = async (sceneId: string) => {
-    setActionError(null);
     try {
       await regenerateScene(jobId, sceneId);
       setRefreshKey((k) => k + 1);
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : 'Génération de la maquette impossible.');
+      notify('error', e instanceof Error ? e.message : 'Génération de la maquette impossible.');
     }
   };
   // Lance les premières maquettes depuis la timeline, une fois le design validé.
   const startMockups = async () => {
-    setActionError(null);
     try {
       await regenerateMockups(jobId);
       setRefreshKey((k) => k + 1);
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : 'Lancement des maquettes impossible.');
+      notify('error', e instanceof Error ? e.message : 'Lancement des maquettes impossible.');
     }
   };
   // Le choix est mémorisé ici, puis appliqué par l'effet ci-dessous quand le storyboard est disponible.
   const chooseDesign = async (choice: DesignChoice) => {
-    setActionError(null);
     setPendingDesign(choice);
   };
   useEffect(() => {
@@ -184,13 +170,13 @@ export function StoryboardScreen({ jobId, step }: { jobId: string; step: 'design
         await validateTheme(jobId);
         setRefreshKey((k) => k + 1);
       } catch (e) {
-        setActionError(errorMessage(e));
+        notify('error', errorMessage(e));
         setPendingDesign(null);
       } finally {
         applyingDesign.current = false;
       }
     })();
-  }, [pendingDesign, storyboard, jobId]);
+  }, [pendingDesign, storyboard, jobId, notify]);
 
   // L'URL suit l'écran réel une fois le job terminé (validation du design, storyboard figé) : un F5 ou un lien retombe au bon endroit.
   const ecranReel = storyboard && finished ? (!frozen && storyboard.themeValidated === false ? 'design' : 'timeline') : null;
@@ -202,7 +188,6 @@ export function StoryboardScreen({ jobId, step }: { jobId: string; step: 'design
     return (
       <div key="failed" className="sb-view">
         <section className="panel">
-          <Mascot signal={mascotSignal} />
           <p className="alert" role="alert">
             {job.status === 'cancelled' ? 'Génération annulée.' : (job.error ?? 'La génération a échoué.')}
           </p>
@@ -219,8 +204,6 @@ export function StoryboardScreen({ jobId, step }: { jobId: string; step: 'design
         <ThemeDesignScreen
           jobId={jobId}
           theme={storyboard?.theme ?? EMPTY_THEME}
-          generating={!finished}
-          notice={actionError}
           onChoose={chooseDesign}
         />
       </div>
@@ -231,7 +214,6 @@ export function StoryboardScreen({ jobId, step }: { jobId: string; step: 'design
     return (
       <div key="waiting" className="sb-view">
         <section className="panel">
-          <Mascot signal={mascotSignal} />
           <StoryboardWaiting
             logText={lastLog && 'text' in lastLog ? lastLog.text : undefined}
             error={error ?? undefined}
@@ -275,7 +257,6 @@ export function StoryboardScreen({ jobId, step }: { jobId: string; step: 'design
       {viewBar}
       {job?.status === 'error' && <p className="alert" role="alert">{job.error ?? 'La génération a échoué.'}</p>}
       {job?.status === 'cancelled' && <p className="alert" role="alert">Génération annulée : les maquettes restantes ne seront pas créées.</p>}
-      {actionError && <p className="alert" role="alert">{actionError}</p>}
       <StoryboardTimelineScreen
         jobId={jobId}
         storyboard={storyboard}

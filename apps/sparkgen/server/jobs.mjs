@@ -8,23 +8,7 @@ const FILE = 'storyboard.json';
 const REQUEST = 'request.json';
 const ID_FORMAT = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-// Job de démonstration partagé : lecture seule pour tous les comptes, préparé hors ligne par `npm run demo:seed`.
-export const DEMO_ACCOUNT = '__demo__';
-export const DEMO_JOB_ID = 'de3a0000-0000-4000-8000-000000000001';
-
 const jobs = new Map();
-
-// Enregistre le job de démo s'il est déjà préparé sur disque. Sans effet sinon, et sans rien écrire.
-export function registerDemoJob(dir) {
-  const jobDir = join(resolve(dir), DEMO_JOB_ID);
-  if (!existsSync(join(jobDir, FILE))) return false;
-  jobs.set(DEMO_JOB_ID, { id: DEMO_JOB_ID, account: DEMO_ACCOUNT, status: 'done', dir: jobDir });
-  return true;
-}
-
-export function isDemoJob(job) {
-  return job.account === DEMO_ACCOUNT;
-}
 
 const requireJob = (jobId) => {
   if (typeof jobId !== 'string' || !ID_FORMAT.test(jobId)) throw new Error('Identifiant de job invalide.');

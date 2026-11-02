@@ -46,11 +46,21 @@ Les applications importent les composants DS par des fichiers de re-export dans 
 | `@sparks/ui/Textarea` | Zones de texte. Prop `invalid`. |
 | `@sparks/ui/ConfirmationDialog` | Confirmation modale (remplace `window.confirm`). Props `open`, `title`, `description`, `confirmLabel`, `cancelLabel`, `onConfirm`, `onOpenChange`, `dismissible`. Le bouton de confirmation est en apparence `danger`. |
 | `@sparks/ui/Dialog` | Modale générique (`open`, `title`, `description`, `footer`, `onOpenChange`, `closeLabel`, `dismissible`). À utiliser quand l'apparence du bouton de confirmation doit être autre que `danger`. |
+| `@sparks/ui/Heading` | Titres. Props `level` (1 à 6) et `size` (`xlarge`, `large`, `medium`, `small`, `xsmall`, `xxsmall`). |
+| `@sparks/ui/Badge` | Étiquettes. Prop `tone` : `neutral` (défaut), `info`, `success`, `warning`, `error`. |
+| `@sparks/ui/Toast` | Notification éphémère. Props `open`, `tone` (`info`, `success`, `warning`, `error`), `title`, `onOpenChange`, `duration`. Non positionnée : l'hôte la place. Dans SparkGen, passer par `useNotify()` (voir ci-dessous). |
+| `@sparks/ui/MagellanCard` | Carte DS (`Card`, avec `Card.Header`, `Card.Body`, `Card.Footer`). Le nom `Card` est déjà pris par la carte Tailwind locale `@sparks/ui/Card`, d'où ce fichier distinct. |
+
 Points de vigilance :
 - Le `Button` DS met `type="button"` par défaut. Dans un `<form>`, passer `type="submit"` explicitement.
 - Le `Select` DS est un combobox personnalisé, pas un `<select>` natif. Aucun `<select>` n'est migré pour l'instant.
 - Les classes Sparks existantes (`.ach-close`, `.canvas-zoom`, etc.) restent sur les composants DS via `className`. Elles peuvent surcharger le style DS : vérifier visuellement.
 - Le DS a un en-tête `navigation` avec `overflow-x: auto`. Le fil d'Ariane est donc placé dans le slot `brand`.
+
+Notifications (SparkGen) :
+- Les messages d'information, d'erreur et d'avertissement d'une action passent par un toast : `const notify = useNotify(); notify('error', message)` (`web/src/notify.tsx`). Un seul toast est visible à la fois.
+- Le toast est rendu dans le DOM principal : il est masqué derrière une modale ouverte (`showModal`). Une action lancée depuis une modale doit donc fermer la modale avant d'appeler `notify`.
+- Restent en ligne : les états persistants (erreur de job, échec de chargement), les erreurs de formulaire et les erreurs à l'intérieur d'une modale.
 
 ## Documentation des composants (Storybook MCP)
 

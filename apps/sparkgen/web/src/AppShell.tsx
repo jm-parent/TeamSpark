@@ -3,7 +3,6 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import AccountMenu, { type Account } from '@sparks/ui/AccountMenu';
 import AppHeader from '@sparks/ui/AppHeader';
 import { getJob, type HistoryItem, openHistory } from './api.ts';
-import { DemoTour } from './screens/DemoTour.tsx';
 import { cheminJob, ecranDuJob, newSessionId, type EcranJob } from './paths.ts';
 
 // Étapes du parcours, dans l'ordre : le fil d'Ariane les affiche toutes.
@@ -21,7 +20,6 @@ export type ShellContext = {
   sessionId: string;
   setSessionId: (id: string) => void;
   openItem: (item: HistoryItem) => Promise<void>;
-  startDemo: (demoId: string) => void;
 };
 
 // Identité et rôle viennent du gateway Sparks ; sans session, on passe par la connexion unique.
@@ -45,8 +43,6 @@ export function AppShell() {
   // Le script et la session vivent ici : « Modifier le script » retrouve le texte, et l'historique peut le reprendre.
   const [script, setScript] = useState('');
   const [sessionId, setSessionId] = useState(newSessionId);
-  // Démo guidée : le script de l'utilisateur est rendu à la sortie.
-  const [demo, setDemo] = useState<{ id: string; original: string } | null>(null);
   const me = useMe();
   const onJob = pathname.startsWith('/jobs/');
   const jobId = onJob ? pathname.split('/')[2] : '';
@@ -75,15 +71,7 @@ export function AppShell() {
     navigate(cheminJob(item.id, ecranDuJob(etape)));
   };
 
-  const startDemo = (demoId: string) => setDemo({ id: demoId, original: script });
-
-  const endDemo = (toScript: boolean) => {
-    if (demo) setScript(demo.original);
-    setDemo(null);
-    if (toScript) navigate('/');
-  };
-
-  const context: ShellContext = { script, setScript, sessionId, setSessionId, openItem, startDemo };
+  const context: ShellContext = { script, setScript, sessionId, setSessionId, openItem };
 
   return (
     <>
@@ -145,7 +133,6 @@ export function AppShell() {
       <main className={onJob ? 'app wide' : 'app'}>
         <Outlet context={context} />
       </main>
-      {demo && <DemoTour key={demo.id} demoId={demo.id} setScript={setScript} onExit={endDemo} />}
       <div className="version">v{__APP_VERSION__}</div>
     </>
   );

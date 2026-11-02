@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { deleteHistory, errorMessage, getHistory, type HistoryItem, renameHistory } from '../api.ts';
 import { Button } from '@sparks/ui/Button';
 import { Input } from '@sparks/ui/Input';
+import { useNotify } from '../notify.tsx';
 
 // Miroir de TITLE_MAX (server/sessions.mjs).
 const TITLE_MAX = 80;
@@ -41,6 +42,7 @@ type Props = {
 export function HistoryScreen({ onBack, onOpen }: Props) {
   const [items, setItems] = useState<HistoryItem[]>();
   const [error, setError] = useState<string | null>(null);
+  const notify = useNotify();
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<{ id: string; value: string } | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -49,7 +51,10 @@ export function HistoryScreen({ onBack, onOpen }: Props) {
 
   const load = () =>
     getHistory()
-      .then(({ items }) => setItems(items))
+      .then(({ items }) => {
+        setItems(items);
+        setError(null);
+      })
       .catch((e) => setError(errorMessage(e)));
 
   useEffect(() => {
@@ -65,12 +70,11 @@ export function HistoryScreen({ onBack, onOpen }: Props) {
 
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true);
-    setError(null);
     try {
       await action();
       await load();
     } catch (e) {
-      setError(errorMessage(e));
+      notify('error', errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -79,11 +83,10 @@ export function HistoryScreen({ onBack, onOpen }: Props) {
   // En cas de succès, l'écran est remplacé : on ne relâche pas le verrou.
   const open = async (item: HistoryItem) => {
     setBusy(true);
-    setError(null);
     try {
       await onOpen(item);
     } catch (e) {
-      setError(errorMessage(e));
+      notify('error', errorMessage(e));
       setBusy(false);
     }
   };

@@ -758,20 +758,54 @@ button:disabled {
   cursor: not-allowed;
 }
 
-.models-title {
+.script-ecran {
+  max-width: 880px;
+  margin: 0 auto;
   display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 16px 0 8px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
+  flex-direction: column;
+  gap: 16px;
 }
 
-.models-title svg {
+.script-entete {
+  text-align: center;
+}
+
+.script-titre {
+  margin: 0 0 8px;
+}
+
+.script-description {
+  max-width: 620px;
+  margin: 0 auto;
+}
+
+.script-bloc-titre {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.script-bloc-titre h2 {
+  margin: 0;
+}
+
+.script-bloc-icone,
+.model-card-icone {
+  display: inline-flex;
   color: var(--accent);
+}
+
+.script-bloc-sous {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+
+.script-editeur {
+  display: block;
 }
 
 .icone-ia {
@@ -779,12 +813,11 @@ button:disabled {
   color: var(--accent);
 }
 
-/* Modèles de structures vidéo : une carte par modèle ou exemple serveur. */
+/* Modèles de structures vidéo : une carte par modèle de la liste TEMPLATES. */
 .model-cards {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
-  margin-bottom: 16px;
 }
 
 @media (max-width: 640px) {
@@ -812,7 +845,7 @@ button.model-card:hover:not(:disabled) {
 
 .model-card-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 6px;
 }
@@ -825,13 +858,6 @@ button.model-card:hover:not(:disabled) {
 .model-card-meta {
   font-size: 0.75rem;
   color: var(--muted);
-  white-space: nowrap;
-}
-
-.model-card-badge {
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: var(--accent);
   white-space: nowrap;
 }
 
@@ -859,10 +885,16 @@ button.next-button:disabled {
   align-items: center;
 }
 
+/* Le DS garde une bande vide quand un dialog n'a pas de contenu : on la retire. */
+dialog:has(.dialog-actions) [class*="mgl-body"]:empty {
+  display: none;
+}
+
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+  width: 100%;
 }
 
 a.button {
@@ -1513,336 +1545,26 @@ a.button.secondary {
   font-size: 0.85rem;
 }
 
-/* Mascotte en bas de l'écran : elle ne bloque jamais les clics. */
-.mascot-walker {
+/* Hôte des toasts (notify.tsx) : coin bas-droit, au-dessus de l'app, sans bloquer les clics hors du toast. */
+.toast-host {
   position: fixed;
-  left: 12px;
-  bottom: 12px;
-  z-index: 50;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1000;
+  max-width: min(420px, calc(100vw - 32px));
   pointer-events: none;
-  will-change: transform;
 }
 
-.mascot-walker.mascot-still {
-  left: auto;
-  right: 12px;
-  will-change: auto;
-}
-
-.mascot-bubble {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 0;
-  width: max-content;
-  max-width: min(220px, calc(100vw - 24px));
-  margin: 0;
-  background: var(--panel, #fff);
-  border: 1px solid var(--border, #ddd);
-  border-radius: 12px;
-  padding: 6px 12px;
-  font-size: 0.9rem;
-}
-
-/* Mascotte posée dans un panneau : pas de déplacement, la bulle reste à côté d'elle. */
-.mascot-walker.mascot-inline {
-  position: relative;
-  left: auto;
-  right: auto;
-  bottom: auto;
-  will-change: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
-
-.mascot-inline .mascot-bubble {
-  position: static;
-  width: auto;
-  max-width: 100%;
-  text-align: center;
-  color: var(--text);
-}
-
-/* Bandeau de la démo, en haut de l'écran de script. */
-.demo-banner {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px 16px;
-  margin-bottom: 16px;
-  padding: 12px 16px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%), var(--panel);
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  border-radius: 8px;
-}
-
-.demo-banner-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-}
-
-.demo-banner-texte {
-  flex: 1;
-  min-width: 220px;
-}
-
-.demo-banner-texte p {
-  margin: 0;
-}
-
-.demo-banner-ligne {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 2px;
-}
-
-.demo-banner-badge {
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-}
-
-.demo-banner-message {
-  font-weight: 600;
-}
-
-.demo-banner-message strong {
-  color: var(--accent);
-}
-
-button.demo-banner-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
+.toast-host > * {
+  pointer-events: auto;
 }
 
 /* Magellan enveloppe le libellé dans un span : c'est lui qui doit porter l'icône sur la même ligne. */
-button.demo-banner-action > span,
 .actions > button > span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   white-space: nowrap;
-}
-
-/* Démo guidée : voile, spot et curseur posés au-dessus des écrans réels. */
-/* La mascotte flottante de l'app est masquée pendant la démo : celle du parcours la remplace. */
-body.demo-running .mascot-walker:not(.mascot-inline) {
-  display: none;
-}
-
-.tour-shield {
-  position: fixed;
-  inset: 0;
-  z-index: 59;
-}
-
-.tour-veil {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  background: rgb(0 0 0 / 0.55);
-  pointer-events: none;
-}
-
-.tour-spot {
-  position: fixed;
-  z-index: 60;
-  border-radius: 10px;
-  box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.55), 0 0 0 3px var(--accent), 0 0 24px 4px var(--accent-glow);
-  pointer-events: none;
-  transition: left 0.35s ease, top 0.35s ease, width 0.35s ease, height 0.35s ease;
-}
-
-.tour-mascot {
-  position: fixed;
-  z-index: 62;
-  width: 240px;
-  pointer-events: none;
-  transition: top 0.35s ease, left 0.35s ease;
-}
-
-.tour-mascot.is-docked {
-  left: 50%;
-  bottom: 72px;
-  transform: translateX(-50%);
-}
-
-.tour-cursor {
-  position: fixed;
-  z-index: 63;
-  width: 28px;
-  height: 28px;
-  margin: -4px 0 0 -4px;
-  color: var(--accent);
-  pointer-events: none;
-  transition: left 0.5s ease, top 0.5s ease;
-}
-
-.tour-cursor::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 36px;
-  height: 36px;
-  margin: -18px 0 0 -18px;
-  border: 2px solid var(--accent);
-  border-radius: 50%;
-  opacity: 0;
-}
-
-.tour-cursor.is-pressing::after {
-  animation: tour-ripple 0.6s ease-out;
-}
-
-.tour-card {
-  position: fixed;
-  z-index: 63;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: min(440px, calc(100vw - 32px));
-  max-height: calc(100vh - 200px);
-  overflow: auto;
-  display: grid;
-  gap: 16px;
-  padding: 24px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
-  animation: tour-card-in 0.3s ease-out;
-}
-
-.tour-card h2 {
-  margin: 0;
-}
-
-.tour-drop {
-  display: grid;
-  place-items: center;
-  min-height: 120px;
-  padding: 16px;
-  border: 2px dashed var(--accent);
-  border-radius: 10px;
-  color: var(--muted);
-  text-align: center;
-}
-
-.tour-chip {
-  margin: 0;
-  justify-self: start;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: var(--raised);
-  color: var(--text);
-  font-size: 0.9rem;
-  animation: tour-chip-in 0.3s ease-out;
-}
-
-.tour-ok {
-  justify-self: end;
-}
-
-.tour-choice {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.tour-bar {
-  position: fixed;
-  z-index: 64;
-  left: 0;
-  right: 0;
-  bottom: 16px;
-  margin: 0 auto;
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
-}
-
-.tour-bar button {
-  white-space: nowrap;
-}
-
-.tour-card button:focus-visible,
-.tour-bar button:focus-visible,
-.tour-choice button:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
-}
-
-@keyframes tour-card-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -46%);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, -50%);
-  }
-}
-
-@keyframes tour-chip-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes tour-ripple {
-  from {
-    opacity: 0.9;
-    transform: scale(0.4);
-  }
-  to {
-    opacity: 0;
-    transform: scale(1.6);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tour-spot,
-  .tour-mascot,
-  .tour-cursor,
-  .tour-card,
-  .tour-chip {
-    transition: none;
-    animation: none;
-  }
-
-  .tour-cursor.is-pressing::after {
-    animation: none;
-    opacity: 0;
-  }
 }
 
 .tl-panel-empty {
@@ -3229,58 +2951,51 @@ body.demo-running .mascot-walker:not(.mascot-inline) {
   }
 }
 
-.theme-design {
-  max-width: 620px;
-  margin: 0 auto;
-}
-
 .design-choices {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px;
-  margin-top: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
-.design-card {
-  display: grid;
-  gap: 8px;
-  padding: 18px;
+@media (max-width: 640px) {
+  .design-choices {
+    grid-template-columns: 1fr;
+  }
+}
+
+button.design-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
   text-align: left;
-  font: inherit;
-  color: var(--text);
+  font-weight: normal;
   background: var(--field);
+  color: var(--text);
   border: 1px solid var(--hairline);
-  border-radius: 10px;
+  border-radius: 8px;
   cursor: pointer;
 }
 
-.design-card:hover {
+button.design-card:hover {
   border-color: var(--accent);
 }
 
-.design-card:focus-visible {
+button.design-card:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-.design-card strong {
-  font-size: 16px;
+.design-card .model-card-titre {
+  font-size: 0.95rem;
 }
 
-.design-card .muted {
-  font-size: 14px;
-  line-height: 1.5;
+.design-card .model-card-description {
+  font-size: 0.85rem;
 }
 
 .design-dropzone {
-  margin-top: 16px;
-}
-
-.design-actions {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 16px;
+  margin-top: 0;
 }
 
 .theme-form .field {

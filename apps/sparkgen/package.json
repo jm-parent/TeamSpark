@@ -8,7 +8,6 @@
     "build": "tsc --noEmit && vite build",
     "dev:mock": "concurrently -k -n mock,web \"node dev/mock-server.mjs\" \"vite\"",
     "start": "node --env-file-if-exists=.env server/index.mjs",
-    "demo:seed": "node server/demo/seed.mjs",
     "test": "node --test server/*.test.mjs web/src/*.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed"
