@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "storybook-mcp": {
+      "type": "http",
+      "url": "https://orange-field-0870e9b0f.3.azurestaticapps.net/api/mcp"
+    }
+  }
+}

@@ -52,6 +52,26 @@ Points de vigilance :
 - Les classes Sparks existantes (`.ach-close`, `.canvas-zoom`, etc.) restent sur les composants DS via `className`. Elles peuvent surcharger le style DS : vérifier visuellement.
 - Le DS a un en-tête `navigation` avec `overflow-x: auto`. Le fil d'Ariane est donc placé dans le slot `brand`.
 
+## Documentation des composants (Storybook MCP)
+
+Le Storybook du design system est exposé en serveur MCP, déclaré dans [.mcp.json](../.mcp.json) sous le nom `storybook-mcp` (URL : `https://orange-field-0870e9b0f.3.azurestaticapps.net/api/mcp`). Aucun secret n'est requis.
+
+Outils disponibles :
+
+- `docs-list` : liste les composants et les identifiants de documentation. Le paramètre `withStoryIds: true` ajoute les identifiants de stories.
+- `docs-show` : documentation d'un composant (exemples et définitions TypeScript des props).
+- `docs-show-story` : détail d'une variante, par `storyId` (préféré) ou par `componentId` + `storyName`.
+
+Workflow à suivre avant d'utiliser un composant Magellan :
+
+1. Appeler `docs-list` pour trouver le bon composant, et vérifier qu'un composant existant ne couvre pas déjà le besoin.
+2. Appeler `docs-show` pour connaître ses props réelles.
+3. Appeler `docs-show-story` si une variante précise est nécessaire.
+
+Ne jamais inventer une prop à partir du nom du composant ou d'une autre bibliothèque. Si une prop n'est pas documentée, elle n'existe pas : le signaler plutôt que de la supposer.
+
+Le Storybook peut documenter une version de Magellan différente de celle vendorisée (voir [Versions](#versions)). En cas d'écart, la documentation fait foi pour l'API, et le lock du dépôt reste la référence pour le rendu.
+
 ## Ce qui reste brut, volontairement
 
 - Cases à cocher, boutons radio, champs fichier, `range`, `color` : pas d'équivalent DS.
