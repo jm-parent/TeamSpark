@@ -1,12 +1,20 @@
 :root {
   font-family: var(--font-body);
   color: var(--text);
-  background: var(--canvas);
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(90% 55% at 50% -5%, var(--glow-a), transparent 75%),
+    radial-gradient(80% 50% at 100% 105%, var(--glow-b), transparent 75%);
+  background-attachment: fixed;
 }
 
 body {
   margin: 0;
-  background: var(--canvas);
+  background: none;
+}
+
+.bar {
+  background: transparent;
 }
 
 .app {
