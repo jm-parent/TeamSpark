@@ -1,0 +1,82 @@
+/* Pont Magellan : les thèmes Magellan lisent les tokens du design system (@magellan/design-tokens)
+   au lieu de valeurs figées. Le schéma sombre des tokens s'active avec data-mgl-color-scheme="dark" sur <html>. */
+@import '@magellan/design-tokens/css/variables.css';
+@import '@magellan/design-tokens/css/fonts.css';
+@import '@magellan/ui-react/styles.css';
+
+/* Magellan 2026 (schéma clair) */
+:root[data-theme='magellan'] {
+  color-scheme: light;
+  --font-title: var(--mgl-font-family-display);
+  --font-body: var(--mgl-font-family-base);
+  --canvas: var(--mgl-color-background-default);
+  --surface: var(--mgl-color-background-paper);
+  --panel: var(--mgl-color-background-paper);
+  --field: var(--mgl-color-background-default);
+  --raised: var(--mgl-color-background-gray);
+  --raised-hi: var(--mgl-color-background-border);
+  --placeholder: var(--mgl-color-text-secondary);
+  --accent: var(--mgl-color-action-primary);
+  --accent-hi: var(--mgl-color-action-secondary);
+  --accent-text: var(--mgl-color-tertiary-indigo);
+  --on-accent: var(--mgl-color-action-primary-contrast);
+  --text: var(--mgl-color-text-primary);
+  --text-2: var(--mgl-color-text-secondary);
+  --muted: var(--mgl-color-content-muted);
+  --hairline: var(--mgl-color-border-hairline);
+  --shadow: 0 10px 28px rgba(0, 0, 56, 0.12);
+  --danger: var(--mgl-color-error-main);
+  --warn: var(--mgl-color-feedback-warning-text);
+  --glow-a: rgba(74, 133, 246, 0.14);
+  --glow-b: rgba(255, 195, 60, 0.14);
+}
+
+/* Magellan 2026 (schéma sombre) */
+:root[data-theme='magellan-sombre'] {
+  color-scheme: dark;
+  --font-title: var(--mgl-font-family-display);
+  --font-body: var(--mgl-font-family-base);
+  --canvas: var(--mgl-color-background-default);
+  --surface: color-mix(in srgb, var(--mgl-color-background-paper) 85%, transparent);
+  --panel: var(--mgl-color-background-paper);
+  --field: var(--mgl-color-background-default);
+  --raised: var(--mgl-color-background-gray);
+  --raised-hi: var(--mgl-color-background-border);
+  --placeholder: var(--mgl-color-text-secondary);
+  --accent: var(--mgl-color-action-primary);
+  --accent-hi: var(--mgl-color-action-secondary);
+  --accent-text: var(--mgl-color-brand-indigo-light);
+  --on-accent: var(--mgl-color-action-primary-contrast);
+  --text: var(--mgl-color-text-primary);
+  --text-2: var(--mgl-color-text-secondary);
+  --muted: var(--mgl-color-content-muted);
+  --hairline: var(--mgl-color-border-hairline);
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --danger: var(--mgl-color-error-light);
+  --warn: var(--mgl-color-feedback-warning-text);
+  --glow-a: rgba(111, 140, 255, 0.1);
+  --glow-b: rgba(255, 195, 60, 0.06);
+}
+
+/* Autres thèmes Sparks (Ambre, Océan, Forêt) : les composants DS reprennent la palette du thème actif.
+   Même élément <html> que les tokens DS, donc les tokens dérivés suivent via var(). */
+:root:not([data-theme^='magellan']) {
+  --mgl-color-background-default: var(--canvas);
+  --mgl-color-background-paper: var(--panel);
+  --mgl-color-background-gray: var(--raised);
+  --mgl-color-background-border: var(--raised-hi);
+  --mgl-color-surface-base: var(--panel);
+  --mgl-color-text-primary: var(--text);
+  --mgl-color-text-secondary: var(--text-2);
+  --mgl-color-content-strong: var(--text);
+  --mgl-color-content-muted: var(--muted);
+  --mgl-color-action-primary: var(--accent);
+  --mgl-color-action-primary-contrast: var(--on-accent);
+  --mgl-color-action-secondary: var(--accent-hi);
+  --mgl-color-action-control-border: var(--line-hi);
+  --mgl-color-border-hairline: var(--hairline);
+  --mgl-color-border-subtle: var(--line);
+  --mgl-color-border-focus: var(--accent-hi);
+  --mgl-color-error-main: var(--danger);
+  --mgl-color-feedback-warning-text: var(--warn);
+}

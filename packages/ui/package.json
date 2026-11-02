@@ -11,6 +11,8 @@
     "./*": "./src/*.tsx"
   },
   "dependencies": {
+    "@magellan/design-tokens": "^1.7.0",
+    "@magellan/ui-react": "^1.7.2",
     "clsx": "^2.1.1",
     "motion": "^12.0.0",
     "tailwind-merge": "^3.0.0"

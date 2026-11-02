@@ -1,4 +1,6 @@
 /* Thèmes Sparks, partagés par Studio, Gen et l'accueil. Le thème actif est porté par <html data-theme="…"> (voir ThemePicker). */
+@import './magellan-bridge.css';
+
 :root {
   /* Charte Magellan 2026 */
   --nuit: #000038;
@@ -10,7 +12,7 @@
   --font-title: 'Josefin Sans', system-ui, sans-serif;
   --font-body: 'Inter', system-ui, 'Segoe UI', Arial, sans-serif;
 
-  /* Thème par défaut : Ambre */
+  /* Repli sans data-theme : Ambre. Le thème par défaut de ThemePicker est Magellan. */
   color-scheme: dark;
   --canvas: #0b0f19;
   --surface: rgba(17, 24, 39, 0.75);
@@ -32,56 +34,6 @@
   --warn: #ffc33c;
   --glow-a: rgba(245, 158, 11, 0.08);
   --glow-b: rgba(99, 102, 241, 0.1);
-}
-
-/* Magellan 2026 (Storybook, schéma clair) */
-:root[data-theme='magellan'] {
-  color-scheme: light;
-  --canvas: #f6f8fb;
-  --surface: #ffffff;
-  --panel: #ffffff;
-  --field: #f6f8fb;
-  --raised: #eef3f8;
-  --raised-hi: #dde6f0;
-  --placeholder: #667085;
-  --accent: #000082;
-  --accent-hi: #2543b9;
-  --accent-text: #4d30c6;
-  --on-accent: #ffffff;
-  --text: #000038;
-  --text-2: #4a5568;
-  --muted: #4a5568;
-  --hairline: rgba(0, 0, 56, 0.2);
-  --shadow: 0 10px 28px rgba(0, 0, 56, 0.12);
-  --danger: #ad1a48;
-  --warn: #a35f12;
-  --glow-a: rgba(74, 133, 246, 0.14);
-  --glow-b: rgba(255, 195, 60, 0.14);
-}
-
-/* Magellan 2026 (Storybook, schéma sombre) */
-:root[data-theme='magellan-sombre'] {
-  color-scheme: dark;
-  --canvas: #0a0b0d;
-  --surface: rgba(20, 21, 24, 0.85);
-  --panel: #14161d;
-  --field: #08090b;
-  --raised: #1a1a2e;
-  --raised-hi: #26264a;
-  --placeholder: #9393a3;
-  --accent: #6f8cff;
-  --accent-hi: #8fa5ff;
-  --accent-text: #b9b4ff;
-  --on-accent: #000038;
-  --text: #ffffff;
-  --text-2: #c8c8d2;
-  --muted: #c8c8d2;
-  --hairline: rgba(255, 255, 255, 0.15);
-  --shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-  --danger: #eaaabe;
-  --warn: #fcc490;
-  --glow-a: rgba(111, 140, 255, 0.1);
-  --glow-b: rgba(255, 195, 60, 0.06);
 }
 
 /* Océan (sombre) */

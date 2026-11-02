@@ -1,11 +1,8 @@
-/* Entête commune à toutes les apps (AppHeader) et menu du compte (AccountMenu). */
-.bar {
-  display: flex;
+/* Entête (AppHeader) et menu du compte (AccountMenu). La mise en page de l'entête vient du Header du design system. */
+.bar-start {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 1rem 1.5rem;
-  color: var(--text);
-  border-bottom: 1px solid var(--line);
+  min-width: 0;
 }
 .brand {
   display: inline-flex;
@@ -22,11 +19,6 @@
   gap: 0.5rem;
   color: inherit;
   text-decoration: none;
-}
-.bar-start {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
 }
 .crumb {
   display: inline-flex;
