@@ -12,6 +12,7 @@ COPY apps/sparkgen/package.json apps/sparkgen/
 COPY apps/sparks/package.json apps/sparks/
 COPY packages/auth/package.json packages/auth/
 COPY packages/ui/package.json packages/ui/
+COPY vendor vendor
 RUN npm ci
 
 COPY packages packages

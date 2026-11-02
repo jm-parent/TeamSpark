@@ -4,12 +4,21 @@ Ce document décrit comment les applications du monorepo utilisent le design sys
 
 ## Accès aux paquets
 
-Les paquets sont publiés sur le feed Azure Artifacts `magellan-design-system`. Le fichier [.npmrc](../.npmrc) déclare le registre `@magellan` et lit le token depuis la variable d'environnement `NODE_AUTH_TOKEN`.
+Solution temporaire : le feed Azure Artifacts `magellan-design-system` est privé. En attendant sa publication, les trois paquets épinglés sont versionnés dans [vendor/magellan/](../vendor/magellan/) et déclarés en `file:` à la racine ([package.json](../package.json)). Aucun token n'est donc nécessaire pour `npm ci`, ni en local, ni en CI, ni dans les builds ACR.
 
-- Le token (scope *Packaging: Read*) est une variable d'environnement utilisateur. Ne jamais l'écrire dans un fichier versionné.
-- Sans cette variable, `npm install` échoue en `E401`.
-- En CI, la même variable doit être fournie comme secret.
-- Le PAT a une date d'expiration : la renouveler avant qu'elle n'arrive à échéance.
+- `@magellan/design-tokens@1.7.0`, `@magellan/icons@1.2.0`, `@magellan/ui-react@1.7.2`.
+- Les Dockerfiles des apps (`apps/sparks`, `apps/studio`, `apps/sparkgen`) copient `vendor/` avant `npm ci`.
+- Le [.npmrc](../.npmrc) déclare toujours le registre `@magellan` et lit `NODE_AUTH_TOKEN`. Il n'est plus sollicité tant que les paquets sont en `file:`.
+
+Mise à jour d'une version : remplacer le tarball dans `vendor/magellan/` (`npm pack` depuis le paquet installé ou le feed), mettre à jour la déclaration `file:` de la racine, puis `npm install --package-lock-only` et contrôler `git diff package-lock.json`.
+
+Retour au registre public (une fois les paquets publiés sur npmjs) :
+1. Retirer les `dependencies` `file:` de la racine et supprimer `vendor/magellan/`.
+2. Retirer `COPY vendor vendor` des trois Dockerfiles.
+3. Déclarer les versions dans les workspaces (déjà présentes) et lancer `npm install` pour régénérer le lock.
+4. Retirer la section `@magellan` du `.npmrc` si le registre public n'en a plus besoin.
+
+Historique : le feed privé exigeait un PAT (scope *Packaging: Read*) dans `NODE_AUTH_TOKEN`, à renouveler avant expiration. Sans cette variable, `npm install` échouait en `E401`, et le build ACR des apps échouait de la même façon.
 
 ## Versions
 

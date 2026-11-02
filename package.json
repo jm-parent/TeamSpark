@@ -2,6 +2,11 @@
   "name": "teamspark-monorepo",
   "private": true,
   "workspaces": ["apps/*", "packages/*"],
+  "dependencies": {
+    "@magellan/design-tokens": "file:vendor/magellan/magellan-design-tokens-1.7.0.tgz",
+    "@magellan/icons": "file:vendor/magellan/magellan-icons-1.2.0.tgz",
+    "@magellan/ui-react": "file:vendor/magellan/magellan-ui-react-1.7.2.tgz"
+  },
   "scripts": {
     "sparks:dev": "concurrently -k -n sparks,studio,gen \"npm run dev -w apps/sparks\" \"npm run dev -w apps/studio\" \"npm run dev -w apps/sparkgen\"",
     "sparks:build": "npm run build -w apps/sparks",
