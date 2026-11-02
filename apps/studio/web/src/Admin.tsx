@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Button } from '@sparks/ui/Button';
+import { Input } from '@sparks/ui/Input';
 
 const call = async (url: string, init?: RequestInit): Promise<string[]> => {
   const r = await fetch(url, init);
@@ -43,9 +45,9 @@ export default function Admin({ onBack }: { onBack: () => void }) {
       <form onSubmit={add}>
         <label>
           Login GitHub
-          <input value={login} onChange={(e) => setLogin(e.target.value)} placeholder="prenom-nom_entreprise" autoComplete="off" />
+          <Input value={login} onChange={(e) => setLogin(e.target.value)} placeholder="prenom-nom_entreprise" autoComplete="off" />
         </label>
-        <button className="btn" disabled={busy || !login.trim()}>Autoriser</button>
+        <Button type="submit" disabled={busy || !login.trim()}>Autoriser</Button>
       </form>
       {error && <p className="note" role="alert">{error}</p>}
       {logins && !logins.length && <p className="note">Aucun compte autorisé.</p>}
@@ -59,7 +61,7 @@ export default function Admin({ onBack }: { onBack: () => void }) {
           </li>
         ))}
       </ul>
-      <button type="button" className="btn ghost" onClick={onBack}>Retour</button>
+      <Button type="button" appearance="ghost" onClick={onBack}>Retour</Button>
     </section>
   );
 }

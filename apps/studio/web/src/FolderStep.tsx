@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '@sparks/ui/Button';
 import AnalysisRecap, { type AnalysisSummary, type Recap } from './AnalysisRecap';
 import { startFolderAnalysis, waitForAnalysis } from './deckApi';
 import type { Draft } from './draft';
@@ -102,9 +103,9 @@ export default function FolderStep({ draft, update, fill, hidden, onBusy }: Prop
       <div className="drop">
         <b>{picked ? picked.name : 'Choisissez le dossier à analyser (souvent « src »)'}</b>
         <span>Les dossiers de build (bin, obj, Debug, Release, dist, node_modules…) et les fichiers secrets (.env, clés) sont ignorés.</span>
-        <button type="button" className="btn ghost" data-sparky="folderPick" disabled={busy} onClick={choose}>
+        <Button type="button" appearance="ghost" data-sparky="folderPick" disabled={busy} onClick={choose}>
           {picked ? 'Changer de dossier' : 'Choisir un dossier'}
-        </button>
+        </Button>
         <input
           ref={fallbackInput}
           type="file"
@@ -128,9 +129,9 @@ export default function FolderStep({ draft, update, fill, hidden, onBusy }: Prop
           {s.ignoredDirs.length > 0 && <p>Dossiers ignorés : {s.ignoredDirs.join(', ')}</p>}
         </div>
       )}
-      <button type="button" className="btn ghost" data-sparky="folderAnalyze" disabled={busy || !picked} onClick={analyze}>
+      <Button type="button" appearance="ghost" data-sparky="folderAnalyze" disabled={busy || !picked} onClick={analyze}>
         {busy ? 'En cours…' : draft.folderDone ? 'Ré-analyser' : 'Analyser le code'}
-      </button>
+      </Button>
       {busy && (
         <>
           <p className="hint" role="status">{status}</p>

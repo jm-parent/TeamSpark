@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Button } from '@sparks/ui/Button';
 
 type Item = { id: string; at: number; login: string; type: 'bug' | 'idee' | 'autre'; text: string; context: { page: string; step: string; version: string; jobId: string; lastError: string; userAgent: string } };
 
@@ -30,7 +31,7 @@ export default function AdminFeedback({ onBack }: { onBack: () => void }) {
           <h2>Signalements</h2>
           <p>Messages envoyés par les utilisateurs depuis Sparky. Supprimez-les une fois traités.</p>
         </div>
-        <button type="button" className="btn ghost" onClick={onBack}>Retour</button>
+        <Button type="button" appearance="ghost" onClick={onBack}>Retour</Button>
       </header>
       {error && <p className="note" role="alert">{error}</p>}
       {!items && !error && <p className="note">Chargement…</p>}
@@ -53,7 +54,7 @@ export default function AdminFeedback({ onBack }: { onBack: () => void }) {
               {i.context.lastError && <li className="err">Erreur : {i.context.lastError}</li>}
               {i.context.userAgent && <li className="ua">{i.context.userAgent}</li>}
             </ul>
-            <div><button type="button" className="btn ghost" onClick={() => remove(i.id)}>Marquer comme traité</button></div>
+            <div><Button type="button" appearance="ghost" onClick={() => remove(i.id)}>Marquer comme traité</Button></div>
           </article>
         ))}
       </div>

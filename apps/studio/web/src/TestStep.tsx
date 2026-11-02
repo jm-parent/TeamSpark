@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { Button } from '@sparks/ui/Button';
+import { Input } from '@sparks/ui/Input';
+import { Textarea } from '@sparks/ui/Textarea';
 import type { Draft } from './draft';
 import Err from './Err';
 import type { Activity } from './sparkyStore';
@@ -170,7 +173,7 @@ export default function TestStep({ draft, update, fill, hidden, onBusy, onShots,
       </p>
       <label>
         Adresse de base du test (utilisée si le fichier .ts n’en définit pas)
-        <input
+        <Input
           type="text"
           inputMode="url"
           data-sparky="tourUrl"
@@ -192,42 +195,42 @@ export default function TestStep({ draft, update, fill, hidden, onBusy, onShots,
       >
         <b>Glissez vos fichiers .ts ici</b>
         <span>Ou collez le contenu d’un fichier ci-dessous.</span>
-        <button type="button" className="btn ghost" disabled={busy} onClick={() => picker.current?.click()}>Choisir des fichiers</button>
+        <Button type="button" appearance="ghost" disabled={busy} onClick={() => picker.current?.click()}>Choisir des fichiers</Button>
         <input ref={picker} type="file" accept=".ts" multiple hidden onChange={(e) => e.currentTarget.files && void addFiles(e.currentTarget.files)} />
       </div>
       <label>
         Nom du fichier collé
-        <input type="text" value={pasteName} disabled={busy} onChange={(e) => setPasteName(e.target.value)} />
+        <Input type="text" value={pasteName} disabled={busy} onChange={(e) => setPasteName(e.target.value)} />
       </label>
       <label>
         Contenu du fichier .ts
-        <textarea rows={6} value={paste} disabled={busy} onChange={(e) => setPaste(e.target.value)} />
+        <Textarea rows={6} value={paste} disabled={busy} onChange={(e) => setPaste(e.target.value)} />
       </label>
-      <button type="button" className="btn ghost" disabled={busy || !paste.trim()} onClick={addPaste}>Ajouter ce fichier</button>
+      <Button type="button" appearance="ghost" disabled={busy || !paste.trim()} onClick={addPaste}>Ajouter ce fichier</Button>
       {files.length > 0 && (
         <ul>
           {files.map((f, i) => (
             <li key={`${f.name}-${i}`}>
               {f.name}{' '}
-              <button type="button" className="btn ghost" disabled={busy} onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}>Retirer</button>
+              <Button type="button" appearance="ghost" disabled={busy} onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}>Retirer</Button>
             </li>
           ))}
         </ul>
       )}
       {busy ? (
-        <button type="button" className="btn ghost" onClick={abandon}>Abandonner le test</button>
+        <Button type="button" appearance="ghost" onClick={abandon}>Abandonner le test</Button>
       ) : (
-        <button type="button" className="btn ghost" data-sparky="testStart" disabled={!canStart} onClick={start}>
+        <Button type="button" appearance="ghost" data-sparky="testStart" disabled={!canStart} onClick={start}>
           {draft.tourDone ? 'Relancer les tests' : 'Lancer les tests'}
-        </button>
+        </Button>
       )}
       {busy && <p className="hint" role="status">{status}</p>}
       {busy && run?.message && <p className="hint">{run.message}</p>}
       {busy && run?.status === 'login-required' && (
-        <button type="button" className="btn ghost" onClick={() => login('open')}>Ouvrir la page de connexion</button>
+        <Button type="button" appearance="ghost" onClick={() => login('open')}>Ouvrir la page de connexion</Button>
       )}
       {busy && run?.status === 'login-open' && (
-        <button type="button" className="btn" onClick={() => login('continue')}>Continuer après connexion</button>
+        <Button type="button" onClick={() => login('continue')}>Continuer après connexion</Button>
       )}
       {error && <Err text={error} />}
       {!busy && draft.tourDone && (

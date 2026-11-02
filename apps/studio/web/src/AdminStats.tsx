@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { withBase } from './base';
 import { bytes, duration, eur, eurFine, int, percent } from './format';
 import { Card, DailyBars, Kpi, RenderTierBars, StepDonut, TierCard, TokenBars, useReveal, type Day, type TierStat } from './StatsDashboard';
+import { Button } from '@sparks/ui/Button';
 
 type StepStat = { id: string; ms: number | null; inputTokens: number | null; outputTokens: number | null };
 type Stat = {
@@ -178,7 +179,7 @@ export default function AdminStats({ onBack }: { onBack: () => void }) {
           )}
         </>
       )}
-      <div><button type="button" className="btn ghost" onClick={onBack}>Retour</button></div>
+      <div><Button type="button" appearance="ghost" onClick={onBack}>Retour</Button></div>
     </section>
   );
 }

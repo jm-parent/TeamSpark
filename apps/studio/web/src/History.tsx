@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { FLOW_NAMES } from './ChoiceScreen';
 import { duration, eur } from './format';
+import { Button } from '@sparks/ui/Button';
+import { Input } from '@sparks/ui/Input';
 
 type Item = {
   id: string;
@@ -123,7 +125,7 @@ export default function History({ onBack }: { onBack: () => void }) {
             <li key={i.id} className="hist-item">
               <div className="hist-main">
                 {editing?.id === i.id ? (
-                  <input
+                  <Input
                     className="hist-title-input"
                     aria-label="Nom de la session"
                     value={editing.value}
@@ -157,7 +159,7 @@ export default function History({ onBack }: { onBack: () => void }) {
                 {open && <a className="btn" href={open[1]}>{open[0]}</a>}
                 {i.status === 'running' || i.status === 'queued' ? null : confirm === i.id ? (
                   <>
-                    <button type="button" className="btn ghost" disabled={busy} onClick={() => remove(i.id)}>Confirmer</button>
+                    <Button type="button" appearance="ghost" disabled={busy} onClick={() => remove(i.id)}>Confirmer</Button>
                     <button type="button" className="link" onClick={() => setConfirm(undefined)}>Annuler</button>
                   </>
                 ) : (
@@ -171,7 +173,7 @@ export default function History({ onBack }: { onBack: () => void }) {
           );
         })}
       </ul>
-      <button type="button" className="btn ghost" onClick={onBack}>Retour</button>
+      <Button type="button" appearance="ghost" onClick={onBack}>Retour</Button>
     </section>
   );
 }

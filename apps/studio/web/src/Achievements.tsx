@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Button } from '@sparks/ui/Button';
 import { ACHIEVEMENTS, dismissToast, equip, useAchievements, type Achievement } from './achievementsStore';
 import { GLASSES, HATS, useSparky } from './sparkyStore';
 import useModal from './useModal';
@@ -29,9 +30,9 @@ export function AchievementToast() {
         {a.reward && <small>{rewardLabel(a)}</small>}
       </div>
       {a.reward && (
-        <button type="button" className="btn" onClick={() => (equip(a.reward!), dismissToast(a.id))}>
+        <Button type="button" onClick={() => (equip(a.reward!), dismissToast(a.id))}>
           Équiper
-        </button>
+        </Button>
       )}
       <button type="button" className="ach-close" aria-label="Fermer" onClick={() => dismissToast(a.id)}>✕</button>
     </div>
@@ -62,16 +63,16 @@ export default function Achievements({ open, onClose }: { open: boolean; onClose
                 {got && a.reward && <small className="ach-reward">{rewardLabel(a)}</small>}
               </div>
               {got && a.reward && (
-                <button type="button" className="btn ghost" disabled={worn(a)} onClick={() => equip(a.reward!)}>
+                <Button type="button" appearance="ghost" disabled={worn(a)} onClick={() => equip(a.reward!)}>
                   {worn(a) ? 'Porté' : 'Équiper'}
-                </button>
+                </Button>
               )}
             </li>
           );
         })}
       </ul>
       <div className="sparky-dialog-actions">
-        <button type="button" className="btn" onClick={onClose}>Fermer</button>
+        <Button type="button" onClick={onClose}>Fermer</Button>
       </div>
     </dialog>
   );

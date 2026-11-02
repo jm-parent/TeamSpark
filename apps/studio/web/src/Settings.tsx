@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from '@sparks/ui/Button';
 import useModal from './useModal';
 
 // Réservé aux comptes autorisés (liste d'admin) : le choix s'applique à toutes les utilisations de l'IA de Studio.
@@ -22,7 +23,7 @@ export default function Settings({ engine, open, onClose }: { engine: 'copilot' 
       <p className="note">S'applique à toutes les utilisations de l'IA : analyse, génération vidéo, reformulation et conseils de Sparky. La page se recharge.</p>
       {error && <p className="note" role="alert">{error}</p>}
       <div className="sparky-dialog-actions">
-        <button type="button" className="btn" onClick={onClose}>Fermer</button>
+        <Button type="button" onClick={onClose}>Fermer</Button>
       </div>
     </dialog>
   );

@@ -1,4 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Button } from '@sparks/ui/Button';
+import { Textarea } from '@sparks/ui/Textarea';
 import useModal from './useModal';
 import { getSparkyContext, getSparkySnap, sparkyReact, sparkySay } from './sparkyStore';
 
@@ -70,15 +72,15 @@ export default function Feedback({ open, onClose }: { open: boolean; onClose: ()
         </fieldset>
         <label className="feedback-text">
           Que s’est-il passé ?
-          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} maxLength={MAX} placeholder="Ce que vous faisiez, ce que vous attendiez, ce qui s’est passé…" autoFocus />
+          <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} maxLength={MAX} placeholder="Ce que vous faisiez, ce que vous attendiez, ce qui s’est passé…" autoFocus />
         </label>
         <p className="note">
           Joint automatiquement : votre identifiant GitHub, la page et l’étape en cours, la version{context.jobId ? ', la génération' : ''}{context.lastError ? ' et le dernier message d’erreur' : ''}. Jamais le contenu de votre formulaire.
         </p>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="sparky-dialog-actions">
-          <button type="button" className="btn ghost" onClick={onClose}>Annuler</button>
-          <button type="submit" className="btn" disabled={busy}>{busy ? 'Envoi…' : 'Envoyer'}</button>
+          <Button type="button" appearance="ghost" onClick={onClose}>Annuler</Button>
+          <Button type="submit" disabled={busy}>{busy ? 'Envoi…' : 'Envoyer'}</Button>
         </div>
       </form>
     </dialog>

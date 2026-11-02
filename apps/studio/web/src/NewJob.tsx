@@ -1,5 +1,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Button } from '@sparks/ui/Button';
+import { Input } from '@sparks/ui/Input';
+import { Textarea } from '@sparks/ui/Textarea';
 import ChoiceScreen, { FLOW_NAMES } from './ChoiceScreen';
 import DeckStep from './DeckStep';
 import FolderStep from './FolderStep';
@@ -318,7 +321,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
     return (
       <section className="job">
         <Err text={resumeError} />
-        <button type="button" className="btn" onClick={() => ((location.hash = '#/new'), setResumeError(''))}>Nouveau formulaire</button>
+        <Button onClick={() => ((location.hash = '#/new'), setResumeError(''))}>Nouveau formulaire</Button>
       </section>
     );
   if (resumeId || !ready)
@@ -331,7 +334,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
     return (
       <section className="job">
         {editError ? <Err text={editError} /> : <p className="hint">Chargement de la génération…</p>}
-        {editError && <button type="button" className="btn" onClick={() => (location.hash = '#/new')}>Nouveau formulaire</button>}
+        {editError && <Button onClick={() => (location.hash = '#/new')}>Nouveau formulaire</Button>}
       </section>
     );
   if (!route) return <ChoiceScreen hasDraft={draft.reached.length > 0} onChoose={choose} onFresh={() => resetForm()} />;
@@ -592,15 +595,15 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
           )}
           <label>
             Titre *
-            <input {...field('title')} data-sparky="title" required maxLength={80} placeholder="Ex: Refonte du portail client et agent conversationnel unifié" />
+            <Input {...field('title')} data-sparky="title" required maxLength={80} placeholder="Ex: Refonte du portail client et agent conversationnel unifié" />
           </label>
           <label>
             Description *
-            <textarea {...field('description')} data-sparky="description" required rows={3} maxLength={2000} placeholder="Que fait l'initiative, en quelques phrases ?" />
+            <Textarea {...field('description')} data-sparky="description" required rows={3} maxLength={2000} placeholder="Que fait l'initiative, en quelques phrases ?" />
           </label>
           <label>
             Cas d'usage normal *
-            <textarea {...field('useCase')} data-sparky="useCase" required rows={5} maxLength={4000} placeholder="Qui l'utilise, dans quel contexte, étape par étape, jusqu'au résultat." />
+            <Textarea {...field('useCase')} data-sparky="useCase" required rows={5} maxLength={4000} placeholder="Qui l'utilise, dans quel contexte, étape par étape, jusqu'au résultat." />
           </label>
         </StepBox>
 
@@ -608,21 +611,21 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
           <div className="cols">
             <label>
               Public visé
-              <input {...field('audience')} data-sparky="audience" maxLength={1000} placeholder="Ex: Équipes produit, développeurs, clients finaux" />
+              <Input {...field('audience')} data-sparky="audience" maxLength={1000} placeholder="Ex: Équipes produit, développeurs, clients finaux" />
             </label>
             <label>
               Fonctionnalités clés
-              <textarea {...field('features')} data-sparky="features" rows={3} maxLength={3000} placeholder="Ex: Génération IA, export vidéo, scoring automatique" />
+              <Textarea {...field('features')} data-sparky="features" rows={3} maxLength={3000} placeholder="Ex: Génération IA, export vidéo, scoring automatique" />
             </label>
           </div>
           <div className="cols">
             <label>
               <span>Équipe <small>(séparée par des virgules, 5 max)</small></span>
-              <input {...field('team')} data-sparky="team" placeholder="Prénom Nom, Prénom Nom" />
+              <Input {...field('team')} data-sparky="team" placeholder="Prénom Nom, Prénom Nom" />
             </label>
             <label>
               <span>Lien public <small>(produit ou dépôt)</small></span>
-              <input {...field('link')} data-sparky="link" type="url" placeholder="https://…" />
+              <Input {...field('link')} data-sparky="link" type="url" placeholder="https://…" />
             </label>
           </div>
           <div className="field-group">
@@ -649,7 +652,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
           {statusChoice === 'custom' && (
             <label>
               Bandeau personnalisé <small>(40 caractères max)</small>
-              <input {...field('status')} maxLength={40} placeholder="Ex: Recherche de dev, Projet en cours" />
+              <Input {...field('status')} maxLength={40} placeholder="Ex: Recherche de dev, Projet en cours" />
             </label>
           )}
         </StepBox>
@@ -679,7 +682,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
             {shots.map((s, i) => (
               <li key={s.id}>
                 <img src={s.url} alt="" />
-                <input value={s.caption} placeholder="Légende (optionnelle)" maxLength={200} onChange={(e) => applyShots(shots.map((x) => (x.id === s.id ? { ...x, caption: e.target.value } : x)))} />
+                <Input value={s.caption} placeholder="Légende (optionnelle)" maxLength={200} onChange={(e) => applyShots(shots.map((x) => (x.id === s.id ? { ...x, caption: e.target.value } : x)))} />
                 <button type="button" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Monter">↑</button>
                 <button type="button" disabled={i === shots.length - 1} onClick={() => move(i, 1)} aria-label="Descendre">↓</button>
                 <button type="button" onClick={() => applyShots(shots.filter((x) => x.id !== s.id))} aria-label="Retirer">✕</button>
@@ -755,7 +758,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
               <span>Ce que je veux voir dans la vidéo <small>(facultatif)</small></span>
               <span className="hint">{draft.focus.length}/4000</span>
             </span>
-            <textarea
+            <Textarea
               data-sparky="focus"
               rows={5}
               maxLength={4000}
@@ -765,9 +768,9 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
             />
           </label>
           <div className="focus-actions">
-            <button type="button" className="btn ghost" data-sparky="improve" disabled={improving} onClick={() => improve()}>
+            <Button type="button" appearance="ghost" data-sparky="improve" disabled={improving} onClick={() => improve()}>
               {draft.focus.trim() ? (improving ? 'Amélioration…' : 'Améliorer ✨') : improving ? 'Génération…' : 'Générer ✨'}
-            </button>
+            </Button>
             {beforeImprove !== undefined && !improving && (
               <button type="button" className="link" onClick={() => (update({ focus: beforeImprove }), setBeforeImprove(undefined))}>Annuler</button>
             )}
@@ -830,7 +833,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
           {draft.toneChoice === 'custom' && (
             <label>
               Ton personnalisé
-              <textarea rows={2} maxLength={500} value={draft.customTone} onChange={(e) => update({ customTone: e.target.value })} placeholder="Décrivez le style, le rythme ou l’ambiance souhaités" />
+              <Textarea rows={2} maxLength={500} value={draft.customTone} onChange={(e) => update({ customTone: e.target.value })} placeholder="Décrivez le style, le rythme ou l’ambiance souhaités" />
             </label>
           )}
         </StepBox>
@@ -904,8 +907,8 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
 
       <Err text={error} />
       <div className="wizard-nav">
-        <button type="button" className="btn ghost" disabled={idx === 0 || busy} onClick={() => go(idx - 1)}>Précédent</button>
-        <button className="btn" data-sparky="next" disabled={busy || ((step.id === 'repo' || step.id === 'deck' || step.id === 'folder' || step.id === 'tour' || step.id === 'test') && repoBusy)}>{last ? (busy ? 'Envoi…' : 'Lancer la génération') : 'Suivant'}</button>
+        <Button type="button" appearance="ghost" disabled={idx === 0 || busy} onClick={() => go(idx - 1)}>Précédent</Button>
+        <Button type="submit" data-sparky="next" disabled={busy || ((step.id === 'repo' || step.id === 'deck' || step.id === 'folder' || step.id === 'tour' || step.id === 'test') && repoBusy)}>{last ? (busy ? 'Envoi…' : 'Lancer la génération') : 'Suivant'}</Button>
       </div>
       {last && <p className="hint center">Génération motorisée par votre accès GitHub Copilot</p>}
     </form>

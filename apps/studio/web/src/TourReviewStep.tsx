@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '@sparks/ui/Button';
+import { Input } from '@sparks/ui/Input';
+import { Textarea } from '@sparks/ui/Textarea';
 import BlurPicker from './BlurPicker';
 import { blurImage } from './blurImage';
 import type { Draft } from './draft';
@@ -152,15 +155,15 @@ export default function TourReview({ draft, update, analysis, onShots }: Props) 
 
       <label>
         Titre du document
-        <input value={meta.title} maxLength={200} onChange={(e) => editMeta({ title: e.target.value })} />
+        <Input value={meta.title} maxLength={200} onChange={(e) => editMeta({ title: e.target.value })} />
       </label>
       <label>
         Contexte
-        <textarea rows={2} value={meta.context} maxLength={2000} onChange={(e) => editMeta({ context: e.target.value })} />
+        <Textarea rows={2} value={meta.context} maxLength={2000} onChange={(e) => editMeta({ context: e.target.value })} />
       </label>
       <label>
         Interprétation <small>(rédigée par l’IA, modifiable)</small>
-        <textarea rows={3} value={meta.interpretation} maxLength={4000} onChange={(e) => editMeta({ interpretation: e.target.value })} />
+        <Textarea rows={3} value={meta.interpretation} maxLength={4000} onChange={(e) => editMeta({ interpretation: e.target.value })} />
       </label>
       <p className="hint">Vérifiez aussi les libellés et l’interprétation : ils peuvent reprendre des valeurs saisies.</p>
 
@@ -171,7 +174,7 @@ export default function TourReview({ draft, update, analysis, onShots }: Props) 
           return (
             <li key={i} className={removed ? 'removed' : ''}>
               <div className="review-step-head">
-                <input
+                <Input
                   value={edits.labels[i] ?? ''}
                   disabled={removed}
                   maxLength={200}
@@ -212,7 +215,7 @@ export default function TourReview({ draft, update, analysis, onShots }: Props) 
                   onRemove={(i) => editShots((x) => removeBlur(x, s.id, i))}
                 />
                 <small className="hint">Glissez sur l’image pour flouter une zone.</small>
-                <input
+                <Input
                   value={s.caption}
                   maxLength={200}
                   placeholder="Légende (optionnelle)"
@@ -232,9 +235,9 @@ export default function TourReview({ draft, update, analysis, onShots }: Props) 
         <pre className="review-preview">{preview || 'Aperçu en cours de calcul…'}</pre>
       </details>
 
-      <button type="button" className="btn" disabled={validating} onClick={validate}>
+      <Button type="button" disabled={validating} onClick={validate}>
         {validating ? 'Validation…' : draft.tourReviewed ? 'Revue validée : revalider' : 'Valider la revue'}
-      </button>
+      </Button>
       {draft.tourReviewed && !validating && <p className="hint" role="status">Revue validée : vous pouvez passer à l’étape suivante.</p>}
       <Err text={error} />
     </section>

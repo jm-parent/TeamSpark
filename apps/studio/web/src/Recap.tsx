@@ -6,6 +6,7 @@ import { unlock } from './achievementsStore';
 import Journal from './Journal';
 import Ticker from './Ticker';
 import type { FileInfo, JobView } from './types';
+import { Button } from '@sparks/ui/Button';
 
 const size = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} Mo` : `${Math.max(1, Math.round(n / 1024))} Ko`);
 
@@ -133,8 +134,8 @@ export default function Recap({ job, onReset }: { job: JobView; onReset: () => v
               {r.extras.map((x) => row(x, `extras/${x.name}`))}
             </ul>
           </div>
-          <button className="btn" onClick={() => (location.hash = `#/edit/${job.id}`)}>Modifier et relancer</button>
-          <button className="btn ghost" onClick={onReset}>Nouvelle génération</button>
+          <Button onClick={() => (location.hash = `#/edit/${job.id}`)}>Modifier et relancer</Button>
+          <Button appearance="ghost" onClick={onReset}>Nouvelle génération</Button>
         </div>
       </div>
     </section>

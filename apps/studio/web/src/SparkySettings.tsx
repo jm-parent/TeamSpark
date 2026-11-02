@@ -1,3 +1,4 @@
+import { Button } from '@sparks/ui/Button';
 import SparkyArt from './SparkyArt';
 import useModal from './useModal';
 import { unlock } from './achievementsStore';
@@ -85,8 +86,8 @@ export default function SparkySettings({ open, onClose }: { open: boolean; onClo
         <input type="checkbox" checked={prefs.visible} onChange={(e) => setPrefs({ visible: e.target.checked })} /> Afficher Sparky (sinon, les messages restent dans la page)
       </label>
       <div className="sparky-dialog-actions">
-        <button type="button" className="btn ghost" onClick={() => setPrefs(DEFAULT_PREFS)}>Réinitialiser</button>
-        <button type="button" className="btn" onClick={onClose}>Fermer</button>
+        <Button type="button" appearance="ghost" onClick={() => setPrefs(DEFAULT_PREFS)}>Réinitialiser</Button>
+        <Button type="button" onClick={onClose}>Fermer</Button>
       </div>
     </dialog>
   );

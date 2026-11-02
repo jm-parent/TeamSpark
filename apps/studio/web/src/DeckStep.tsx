@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Button } from '@sparks/ui/Button';
 import { fetchSlide, startDeckAnalysis, waitForAnalysis, type DeckAnalysis } from './deckApi';
 import type { Draft } from './draft';
 import AnalysisRecap from './AnalysisRecap';
@@ -67,9 +68,9 @@ export default function DeckStep({ draft, update, fill, hidden, onBusy, onSlides
         <input type="file" accept=".pptx,.ppt,.docx,.doc,.pdf" onChange={(e) => setFile(e.currentTarget.files?.[0])} />
       </label>
       <p className="hint">Le contenu du document (texte, notes et images des pages ou slides) est envoyé aux modèles GitHub Copilot pour l’analyse.</p>
-      <button type="button" className="btn ghost" data-sparky="deckAnalyze" disabled={busy || !file} onClick={analyze}>
+      <Button type="button" appearance="ghost" data-sparky="deckAnalyze" disabled={busy || !file} onClick={analyze}>
         {busy ? 'Analyse…' : draft.deckDone ? 'Ré-analyser' : 'Analyser le document'}
-      </button>
+      </Button>
       {busy && <p className="hint" role="status">{status}</p>}
       {!busy && draft.deckDone && (
         <>

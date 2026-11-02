@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '@sparks/ui/Button';
+import { Input } from '@sparks/ui/Input';
 import { withBase } from './base';
 import type { Draft } from './draft';
 import Err from './Err';
@@ -160,7 +162,7 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots,
       <h2>Visite guidée</h2>
       <label>
         Adresse du site ou de l’application à présenter
-        <input
+        <Input
           type="text"
           inputMode="url"
           data-sparky="tourUrl"
@@ -197,14 +199,14 @@ export default function TourStep({ draft, update, fill, hidden, onBusy, onShots,
         Vous vous connectez et naviguez vous-même. Le parcours (pages, clics, saisies hors champs sensibles) et des captures d’écran sont envoyés à Studio puis aux modèles GitHub Copilot pour l’analyse : utilisez des données de démonstration.
       </p>
       {busy ? (
-        <button type="button" className="btn ghost" onClick={abandon}>Abandonner la visite</button>
+        <Button type="button" appearance="ghost" onClick={abandon}>Abandonner la visite</Button>
       ) : (
-        <button type="button" className="btn ghost" data-sparky="tourStart" disabled={!canStart} onClick={start}>
+        <Button type="button" appearance="ghost" data-sparky="tourStart" disabled={!canStart} onClick={start}>
           {draft.tourDone ? 'Refaire une visite' : 'Démarrer la visite'}
-        </button>
+        </Button>
       )}
       {import.meta.env.DEV && phase === 'recording' && session && (
-        <button type="button" className="btn ghost" onClick={simulate}>Simuler une visite (développement)</button>
+        <Button type="button" appearance="ghost" onClick={simulate}>Simuler une visite (développement)</Button>
       )}
       {busy && <p className="hint" role="status">{status}{progress && ` · ${progress}`}</p>}
       {!busy && draft.tourDone && (

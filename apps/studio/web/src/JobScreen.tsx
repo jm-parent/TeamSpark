@@ -6,6 +6,7 @@ import Recap from './Recap';
 import { sparkyReact, sparkySay, useSparkyBusy, useSparkyStep } from './sparkyStore';
 import { refreshAfterJob } from './achievementsStore';
 import Ticker from './Ticker';
+import { Button } from '@sparks/ui/Button';
 
 // Suit le bas du journal tant que l'utilisateur n'a pas remonté la page.
 function StepLog({ lines, follow }: { lines: string[]; follow: boolean }) {
@@ -100,7 +101,7 @@ export default function JobScreen({ id, onReset }: { id: string; onReset: () => 
       <section className="job">
         <h1>Introuvable</h1>
         <Err text={error} />
-        <button className="btn" onClick={onReset}>Nouvelle génération</button>
+        <Button onClick={onReset}>Nouvelle génération</Button>
       </section>
     );
   if (!job) return null;
@@ -115,8 +116,8 @@ export default function JobScreen({ id, onReset }: { id: string; onReset: () => 
           <StepList steps={job.steps} />
         </div>
         <Journal log={job.log} open />
-        <button className="btn" onClick={() => (location.hash = `#/edit/${job.id}`)}>Modifier et relancer</button>
-        <button className="btn ghost" onClick={onReset}>Revenir au formulaire</button>
+        <Button onClick={() => (location.hash = `#/edit/${job.id}`)}>Modifier et relancer</Button>
+        <Button appearance="ghost" onClick={onReset}>Revenir au formulaire</Button>
       </section>
     );
 
@@ -148,7 +149,7 @@ export default function JobScreen({ id, onReset }: { id: string; onReset: () => 
         </div>
         <StepList steps={job.steps} />
       </div>
-      <button className="btn ghost" onClick={onReset}>Retour au formulaire</button>
+      <Button appearance="ghost" onClick={onReset}>Retour au formulaire</Button>
     </section>
   );
 }

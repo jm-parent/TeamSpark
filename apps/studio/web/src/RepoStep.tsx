@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Button } from '@sparks/ui/Button';
+import { Input } from '@sparks/ui/Input';
 import AnalysisRecap, { type AnalysisSummary, type Recap } from './AnalysisRecap';
 import Err from './Err';
 import type { Draft } from './draft';
@@ -91,7 +93,7 @@ export default function RepoStep({ draft, update, fill, hidden, onBusy }: Props)
       <div className="cols">
         <label>
           URL du dépôt GitHub ou Azure DevOps
-          <input
+          <Input
             data-sparky="repoUrl"
             type="text"
             inputMode="url"
@@ -103,15 +105,15 @@ export default function RepoStep({ draft, update, fill, hidden, onBusy }: Props)
         </label>
         <label>
           <span>Jeton d'accès (PAT) <small>(dépôt privé)</small></span>
-          <input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Lecture seule suffit" />
+          <Input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Lecture seule suffit" />
         </label>
       </div>
       <label className="check">
         <input type="checkbox" checked={draft.wantAnalysis} onChange={(e) => update({ wantAnalysis: e.target.checked })} /> Analyser le code avec l'IA (cas d'usage, navigation, écrans ; quelques minutes)
       </label>
-      <button type="button" className="btn ghost" data-sparky="repoImport" disabled={importing || !!analyzing || !draft.repoUrl.trim()} onClick={importRepo}>
+      <Button type="button" appearance="ghost" data-sparky="repoImport" disabled={importing || !!analyzing || !draft.repoUrl.trim()} onClick={importRepo}>
         {importing ? 'Import…' : draft.repoDone ? 'Ré-importer' : 'Importer'}
-      </button>
+      </Button>
       {analyzing && <p className="hint" role="status">{analyzing}</p>}
       {note && <p className="hint" role="status">{note}</p>}
       {!note && draft.repoDone && <p className="hint">Dépôt importé : vous pouvez passer à l'étape suivante.</p>}
