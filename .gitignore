@@ -9,4 +9,5 @@ apps/teamspark/public/projects
 
 audio/
 brag-output/
-graphify-out/
+graphify-out/*
+!graphify-out/graph.json
