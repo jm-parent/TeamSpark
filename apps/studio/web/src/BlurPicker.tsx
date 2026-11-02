@@ -1,4 +1,5 @@
 import { useRef, useState, type PointerEvent } from 'react';
+import { IconButton } from '@sparks/ui/IconButton';
 import { dragToRect, type Rect } from './tourReview';
 
 type Point = { x: number; y: number };
@@ -41,7 +42,7 @@ export default function BlurPicker({ src, blurs, onAdd, onRemove }: Props) {
       <img src={src} alt="" draggable={false} />
       {blurs.map((r, i) => (
         <span key={i} className="blur-box" style={pct(r)}>
-          <button type="button" aria-label="Retirer cette zone floutée" onPointerDown={(e) => e.stopPropagation()} onClick={() => onRemove(i)}>✕</button>
+          <IconButton type="button" appearance="ghost" aria-label="Retirer cette zone floutée" onPointerDown={(e) => e.stopPropagation()} onClick={() => onRemove(i)}>✕</IconButton>
         </span>
       ))}
       {live && <span className="blur-box live" style={pct(live)} />}

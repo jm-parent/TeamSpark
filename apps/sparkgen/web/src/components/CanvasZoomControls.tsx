@@ -1,3 +1,4 @@
+import { IconButton } from '@sparks/ui/IconButton';
 import { ZOOM_MIN, ZOOM_MAX } from '../useCanvasView.ts';
 
 // Contrôles de zoom partagés par la timeline et le récapitulatif.
@@ -16,9 +17,9 @@ export function CanvasZoomControls({
 }) {
   return (
     <div className={className} role="toolbar" aria-label="Contrôles de l'arbre">
-      <button type="button" onClick={onZoomOut} disabled={zoom <= ZOOM_MIN} aria-label="Zoom arrière">−</button>
+      <IconButton type="button" appearance="ghost" onClick={onZoomOut} disabled={zoom <= ZOOM_MIN} aria-label="Zoom arrière">−</IconButton>
       <span className="canvas-zoom" aria-live="polite">{Math.round(zoom * 100)}%</span>
-      <button type="button" onClick={onZoomIn} disabled={zoom >= ZOOM_MAX} aria-label="Zoom avant">+</button>
+      <IconButton type="button" appearance="ghost" onClick={onZoomIn} disabled={zoom >= ZOOM_MAX} aria-label="Zoom avant">+</IconButton>
       <button type="button" onClick={onRecenter}>Recentrer</button>
     </div>
   );

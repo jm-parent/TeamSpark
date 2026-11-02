@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import SparkyArt from './SparkyArt';
+import { IconButton } from '@sparks/ui/IconButton';
 import { unlock } from './achievementsStore';
 import SparkySeeds from './SparkySeeds';
 import { fetchSeedQuota, getSeedBody, markEating, nearestSeeds, removeSeeds, useSeeds, vacuumSeeds, watchSeedQuota } from './seedsStore';
@@ -287,7 +288,7 @@ export default function Sparky({ onFeedback }: { onFeedback: () => void }) {
                 {a.label}
               </button>
             ))}
-            <button type="button" aria-label="Fermer le message" onClick={() => (trip.current?.abort(), sparkyDismiss(shown.id))}>✕</button>
+            <IconButton type="button" appearance="ghost" aria-label="Fermer le message" onClick={() => (trip.current?.abort(), sparkyDismiss(shown.id))}>✕</IconButton>
           </div>
         )}
         {menu && (

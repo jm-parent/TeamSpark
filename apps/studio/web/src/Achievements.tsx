@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Button } from '@sparks/ui/Button';
+import { IconButton } from '@sparks/ui/IconButton';
 import { ACHIEVEMENTS, dismissToast, equip, useAchievements, type Achievement } from './achievementsStore';
 import { GLASSES, HATS, useSparky } from './sparkyStore';
 import useModal from './useModal';
@@ -34,7 +35,7 @@ export function AchievementToast() {
           Équiper
         </Button>
       )}
-      <button type="button" className="ach-close" aria-label="Fermer" onClick={() => dismissToast(a.id)}>✕</button>
+      <IconButton type="button" appearance="ghost" className="ach-close" aria-label="Fermer" onClick={() => dismissToast(a.id)}>✕</IconButton>
     </div>
   );
 }

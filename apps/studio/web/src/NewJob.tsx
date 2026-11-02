@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@sparks/ui/Button';
+import { IconButton } from '@sparks/ui/IconButton';
 import { Input } from '@sparks/ui/Input';
 import { Textarea } from '@sparks/ui/Textarea';
 import ChoiceScreen, { FLOW_NAMES } from './ChoiceScreen';
@@ -683,9 +684,9 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
               <li key={s.id}>
                 <img src={s.url} alt="" />
                 <Input value={s.caption} placeholder="Légende (optionnelle)" maxLength={200} onChange={(e) => applyShots(shots.map((x) => (x.id === s.id ? { ...x, caption: e.target.value } : x)))} />
-                <button type="button" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Monter">↑</button>
-                <button type="button" disabled={i === shots.length - 1} onClick={() => move(i, 1)} aria-label="Descendre">↓</button>
-                <button type="button" onClick={() => applyShots(shots.filter((x) => x.id !== s.id))} aria-label="Retirer">✕</button>
+                <IconButton type="button" appearance="ghost" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Monter">↑</IconButton>
+                                <IconButton type="button" appearance="ghost" disabled={i === shots.length - 1} onClick={() => move(i, 1)} aria-label="Descendre">↓</IconButton>
+                                <IconButton type="button" appearance="ghost" onClick={() => applyShots(shots.filter((x) => x.id !== s.id))} aria-label="Retirer">✕</IconButton>
               </li>
             ))}
           </ol>
