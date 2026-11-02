@@ -11,3 +11,9 @@ audio/
 brag-output/
 graphify-out/*
 !graphify-out/graph.json
+
+# Fichiers générés localement par le skill impeccable
+.claude/
+.github/agents/impeccable-*.agent.md
+.github/skills/impeccable/
+.github/hooks/impeccable.json
