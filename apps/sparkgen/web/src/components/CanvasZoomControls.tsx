@@ -17,9 +17,9 @@ export function CanvasZoomControls({
 }) {
   return (
     <div className={className} role="toolbar" aria-label="Contrôles de l'arbre">
-      <IconButton type="button" appearance="ghost" onClick={onZoomOut} disabled={zoom <= ZOOM_MIN} aria-label="Zoom arrière">−</IconButton>
+      <IconButton type="button" appearance="ghost" size="small" density="dense" onClick={onZoomOut} disabled={zoom <= ZOOM_MIN} aria-label="Zoom arrière">−</IconButton>
       <span className="canvas-zoom" aria-live="polite">{Math.round(zoom * 100)}%</span>
-      <IconButton type="button" appearance="ghost" onClick={onZoomIn} disabled={zoom >= ZOOM_MAX} aria-label="Zoom avant">+</IconButton>
+      <IconButton type="button" appearance="ghost" size="small" density="dense" onClick={onZoomIn} disabled={zoom >= ZOOM_MAX} aria-label="Zoom avant">+</IconButton>
       <button type="button" onClick={onRecenter}>Recentrer</button>
     </div>
   );

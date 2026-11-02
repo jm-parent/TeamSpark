@@ -16,7 +16,7 @@ type Point = { x: number; y: number };
 // Zone sans barre de défilement : glisser déplace, molette ou trackpad zooment autour du curseur.
 // Le contenu est cadré à l'ouverture et par « Recentrer ».
 export function useCanvasView(
-  content: { width: number; height: number },
+  content: { width: number; height: number; origin?: Point },
   { panOnCards = false }: { panOnCards?: boolean } = {},
 ) {
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -73,21 +73,17 @@ export function useCanvasView(
     // zoomAt ne lit que des refs et des setters stables.
   }, []);
 
-  // Cadrage du contenu dans la zone visible, centré.
+  // Cadrage du contenu dans la zone visible, centré. `origin` (≤ 0) : coin haut-gauche du contenu, pour les cartes placées à gauche ou en haut.
   const computeFit = (): { zoom: number; pan: Point } | null => {
     const vp = viewportRef.current;
     if (!vp) return null;
     const r = vp.getBoundingClientRect();
-    const { width, height } = contentRef.current;
+    const { width, height, origin = { x: 0, y: 0 } } = contentRef.current;
     const fit = Math.min((r.width - 2 * FIT_PADDING) / width, (r.height - 2 * FIT_PADDING) / height, 1);
     const z = Math.max(ZOOM_MIN, fit);
-    return {
-      zoom: z,
-      pan: {
-        x: Math.max(CANVAS_ORIGIN.x, (r.width - width * z) / 2),
-        y: Math.max(CANVAS_ORIGIN.y, (r.height - height * z) / 2),
-      },
-    };
+    const left = Math.max(CANVAS_ORIGIN.x, (r.width - width * z) / 2);
+    const top = Math.max(CANVAS_ORIGIN.y, (r.height - height * z) / 2);
+    return { zoom: z, pan: { x: left - origin.x * z, y: top - origin.y * z } };
   };
 
   const applyView = (zoomValue: number, panValue: Point) => {

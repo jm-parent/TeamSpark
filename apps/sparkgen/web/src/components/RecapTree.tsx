@@ -29,9 +29,11 @@ export function RecapTree({ storyboard }: { storyboard: Storyboard }) {
       ),
     [storyboard],
   );
+  const originX = Math.min(0, ...nodes.map((n) => n.position.x));
+  const originY = Math.min(0, ...nodes.map((n) => n.position.y));
   const width = Math.max(480, ...nodes.map((n) => n.position.x + NODE_W + 40));
   const height = Math.max(240, ...nodes.map((n) => n.position.y + cardHeight(n) + 40));
-  const view = useCanvasView({ width, height }, { panOnCards: true });
+  const view = useCanvasView({ width: width - originX, height: height - originY, origin: { x: originX, y: originY } }, { panOnCards: true });
   const { zoom, pan } = view;
 
   const labelOf = (id: string | null) => {

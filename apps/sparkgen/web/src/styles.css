@@ -2626,9 +2626,15 @@ body.demo-running .mascot-walker:not(.mascot-inline) {
   background: var(--accent);
 }
 
+.refine-button {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
 .refine-button svg {
   margin-right: 6px;
-  vertical-align: -2px;
+  flex: none;
 }
 
 .duration-presets {

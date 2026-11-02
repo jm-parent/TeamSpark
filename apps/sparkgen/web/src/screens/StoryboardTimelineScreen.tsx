@@ -220,9 +220,11 @@ export function StoryboardTimelineScreen({
     [storyboard, overrides],
   );
   const selected = nodes.find((n) => n.id === selectedId);
+  const originX = Math.min(0, ...nodes.map((n) => n.position.x));
+  const originY = Math.min(0, ...nodes.map((n) => n.position.y));
   const width = Math.max(900, ...nodes.map((n) => n.position.x + NODE_W + 240));
   const height = Math.max(600, ...nodes.map((n) => n.position.y + nodeHeight(n, previews, collapsedThumbs.has(n.id)) + 200));
-  const view = useCanvasView({ width, height });
+  const view = useCanvasView({ width: width - originX, height: height - originY, origin: { x: originX, y: originY } });
   const { zoom, pan } = view;
 
   const labelOf = (id: string | null) => {
@@ -281,7 +283,7 @@ export function StoryboardTimelineScreen({
         if (moved) {
           setOverrides((o) => ({
             ...o,
-            [gesture.id]: { x: Math.max(0, gesture.origX + dx), y: Math.max(0, gesture.origY + dy) },
+            [gesture.id]: { x: gesture.origX + dx, y: gesture.origY + dy },
           }));
         }
         if (moved !== gesture.moved) setGesture({ ...gesture, moved });
@@ -295,8 +297,8 @@ export function StoryboardTimelineScreen({
       if (gesture.type === 'move') {
         if (!gesture.moved) return;
         void persistPosition(gesture.id, {
-          x: Math.max(0, gesture.origX + (e.clientX - gesture.startX) / zoom),
-          y: Math.max(0, gesture.origY + (e.clientY - gesture.startY) / zoom),
+          x: gesture.origX + (e.clientX - gesture.startX) / zoom,
+          y: gesture.origY + (e.clientY - gesture.startY) / zoom,
         });
         return;
       }
