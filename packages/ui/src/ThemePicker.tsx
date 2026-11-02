@@ -8,7 +8,7 @@ export const THEMES = [
   { id: 'foret', label: 'Forêt', color: '#166534' },
 ];
 
-const DEFAULT_THEME = 'magellan';
+const DEFAULT_THEME = 'magellan-sombre';
 
 // Même origine pour tout Sparks : une seule clé, le thème choisi suit l'utilisateur d'une app à l'autre.
 const KEY = 'sparks-theme';
