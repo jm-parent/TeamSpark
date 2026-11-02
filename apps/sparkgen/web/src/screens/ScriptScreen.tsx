@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createBranchingExampleStoryboard, createExampleStoryboard, createStoryboard, errorMessage, getDemo, improveScript, SCRIPT_MAX, saveDraft } from '../api.ts';
 import { Button } from '@sparks/ui/Button';
 import { Textarea } from '@sparks/ui/Textarea';
-import { ConfirmationDialog } from '@sparks/ui/ConfirmationDialog';
+import { Dialog } from '@sparks/ui/Dialog';
 import { countScenes, TEMPLATES } from '../templates.ts';
 
 // Délai entre la dernière frappe et l'enregistrement du brouillon.
@@ -58,7 +58,7 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated, onDemo }:
   const [error, setError] = useState<string | null>(null);
   const [demoId, setDemoId] = useState<string | null>(null);
   // Modèle en attente de confirmation : un script déjà saisi n'est remplacé qu'après accord.
-  const [modelePropose, setModelePropose] = useState<string | null>(null);
+  const [modelePropose, setModelePropose] = useState<{ label: string; script: string } | null>(null);
   const draftTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -82,12 +82,12 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated, onDemo }:
     autosave(next);
   };
 
-  const useTemplate = (text: string) => {
-    if (!empty && script !== text) {
-      setModelePropose(text);
+  const useTemplate = (modele: { label: string; script: string }) => {
+    if (!empty && script !== modele.script) {
+      setModelePropose(modele);
       return;
     }
-    edit(text);
+    edit(modele.script);
     setError(null);
   };
 
@@ -159,7 +159,7 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated, onDemo }:
       <h3 className="models-title"><IconeGrille /> Modèles de structures vidéo</h3>
       <div className="model-cards" role="group" aria-label="Modèles de structures vidéo">
         {TEMPLATES.map((t) => (
-          <button key={t.id} type="button" className="model-card" disabled={busy} onClick={() => useTemplate(t.script)}>
+          <button key={t.id} type="button" className="model-card" disabled={busy} onClick={() => useTemplate(t)}>
             <span className="model-card-head">
               <span className="model-card-titre">{t.label}</span>
               <span className="model-card-meta">{countScenes(t.script)} scènes</span>
@@ -212,23 +212,37 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated, onDemo }:
         </Button>
       </div>
     </section>
-    <ConfirmationDialog
+    <Dialog
       open={modelePropose !== null}
-      title="Remplacer le script actuel ?"
-      description="Le texte en cours sera remplacé par ce modèle."
-      confirmLabel="Remplacer"
-      cancelLabel="Annuler"
+      title={modelePropose ? `Remplacer par le modèle ${modelePropose.label} ?` : ''}
+      description="Le script en cours sera remplacé. Cette action ne peut pas être annulée."
+      closeLabel="Fermer"
       dismissible
-      onConfirm={() => {
-        if (modelePropose !== null) {
-          edit(modelePropose);
-          setError(null);
-        }
-      }}
       onOpenChange={(ouvert) => {
         if (!ouvert) setModelePropose(null);
       }}
-    />
+      footer={
+        <div className="dialog-actions">
+          <Button type="button" appearance="secondary" onClick={() => setModelePropose(null)}>
+            Annuler
+          </Button>
+          <Button
+            type="button"
+            onClick={() => {
+              if (modelePropose !== null) {
+                edit(modelePropose.script);
+                setError(null);
+              }
+              setModelePropose(null);
+            }}
+          >
+            Remplacer
+          </Button>
+        </div>
+      }
+    >
+      {null}
+    </Dialog>
     </>
   );
 }

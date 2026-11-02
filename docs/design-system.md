@@ -45,7 +45,7 @@ Les applications importent les composants DS par des fichiers de re-export dans 
 | `@sparks/ui/Input` | Champs texte. Prop `invalid`. |
 | `@sparks/ui/Textarea` | Zones de texte. Prop `invalid`. |
 | `@sparks/ui/ConfirmationDialog` | Confirmation modale (remplace `window.confirm`). Props `open`, `title`, `description`, `confirmLabel`, `cancelLabel`, `onConfirm`, `onOpenChange`, `dismissible`. Le bouton de confirmation est en apparence `danger`. |
-
+| `@sparks/ui/Dialog` | Modale générique (`open`, `title`, `description`, `footer`, `onOpenChange`, `closeLabel`, `dismissible`). À utiliser quand l'apparence du bouton de confirmation doit être autre que `danger`. |
 Points de vigilance :
 - Le `Button` DS met `type="button"` par défaut. Dans un `<form>`, passer `type="submit"` explicitement.
 - Le `Select` DS est un combobox personnalisé, pas un `<select>` natif. Aucun `<select>` n'est migré pour l'instant.

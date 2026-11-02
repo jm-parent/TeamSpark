@@ -732,6 +732,11 @@ textarea {
   line-height: 1.5;
 }
 
+/* Le focus reste visible par la couleur de bordure du composant ; le contour décalé débordait sur le compteur. */
+.script-field:focus-visible {
+  outline: none;
+}
+
 button {
   font: inherit;
   padding: 8px 14px;
@@ -839,6 +844,12 @@ button.next-button {
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 a.button {
