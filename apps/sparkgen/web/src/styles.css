@@ -753,12 +753,85 @@ button:disabled {
   cursor: not-allowed;
 }
 
-.templates {
+.models-title {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
+  gap: 6px;
+  margin: 16px 0 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Modèles de structures vidéo : une carte par modèle ou exemple serveur. */
+.model-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  margin: 12px 0;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 640px) {
+  .model-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+button.model-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  text-align: left;
+  font-weight: normal;
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+}
+
+button.model-card:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.model-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.model-card-titre {
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.model-card-meta {
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.model-card-badge {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.model-card-description {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* Bouton principal de l'écran : mis en avant par une lueur. */
+button.next-button {
+  font-weight: 600;
+  padding: 8px 20px;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
 .actions {
@@ -1467,22 +1540,79 @@ a.button.secondary {
   color: var(--text);
 }
 
-/* Entrée de la démo, sous le script. */
-.demo-entry {
+/* Bandeau de la démo, en haut de l'écran de script. */
+.demo-banner {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 12px 16px;
   margin-bottom: 16px;
   padding: 12px 16px;
-  border: 1px dashed var(--hairline);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%), var(--panel);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
   border-radius: 8px;
 }
 
-.demo-entry p {
+.demo-banner-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.demo-banner-texte {
+  flex: 1;
+  min-width: 220px;
+}
+
+.demo-banner-texte p {
   margin: 0;
-  max-width: 60ch;
+}
+
+.demo-banner-ligne {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.demo-banner-badge {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.demo-banner-message {
+  font-weight: 600;
+}
+
+.demo-banner-message strong {
+  color: var(--accent);
+}
+
+button.demo-banner-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* Magellan enveloppe le libellé dans un span : c'est lui qui doit porter l'icône sur la même ligne. */
+button.demo-banner-action > span,
+.actions > button > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
 }
 
 /* Démo guidée : voile, spot et curseur posés au-dessus des écrans réels. */
@@ -1864,6 +1994,11 @@ body.demo-running .mascot-walker:not(.mascot-inline) {
 }
 
 @media (max-width: 600px) {
+  /* Sous le logo, pas à côté : le fil d'Ariane ne chevauche plus la marque. */
+  .bar .bar-start {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
   .bar .crumb {
     flex-wrap: wrap;
     margin-left: 0;

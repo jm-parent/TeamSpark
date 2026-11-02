@@ -1,11 +1,17 @@
 // Modèles de script proposés à l'écran de saisie. Même format que celui produit par « Améliorer avec l'IA » :
 // une ligne « Thème : … » puis une ligne par scène « Scène N (durée) : titre — ce qui se passe. Animation : … ».
-export type Template = { id: string; label: string; script: string };
+export type Template = { id: string; label: string; description: string; script: string };
+
+// Nombre de scènes d'un script : une ligne « Scène N (durée) : … » par scène.
+export function countScenes(script: string): number {
+  return script.split('\n').filter((ligne) => /^Scène \d+ \(/.test(ligne)).length;
+}
 
 export const TEMPLATES: Template[] = [
   {
     id: 'lancement',
-    label: 'Lancement de produit',
+    label: 'Lancement',
+    description: 'Problème, révélation, bénéfices & CTA final',
     script: [
       'Thème : moderne et énergique, fond sombre, accents violet et vert menthe.',
       'Scène 1 (6 s) : Le problème — une équipe perd du temps sur des tâches répétitives. Animation : des icônes de tâches s’empilent puis débordent de l’écran.',
@@ -16,7 +22,8 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: 'fonctionnalite',
-    label: 'Nouvelle fonctionnalité',
+    label: 'Feature',
+    description: 'Mise en lumière d’une mise à jour majeure',
     script: [
       'Thème : clair et lumineux, fond blanc, accents bleu azur et jaune safran.',
       'Scène 1 (5 s) : Nouveauté — annonce de la fonctionnalité. Animation : une bannière « Nouveau » traverse l’écran et fait apparaître le titre.',
@@ -27,7 +34,8 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: 'equipe',
-    label: 'Présentation d’équipe',
+    label: 'Équipe',
+    description: 'Culture d’entreprise et talents engagés',
     script: [
       'Thème : chaleureux et humain, fond crème, accents corail et bleu nuit.',
       'Scène 1 (6 s) : Bienvenue — qui nous sommes. Animation : le nom de l’équipe se déploie avec des formes douces qui flottent en arrière-plan.',
@@ -39,6 +47,7 @@ export const TEMPLATES: Template[] = [
   {
     id: 'tutoriel',
     label: 'Tutoriel',
+    description: 'Guide pratique étape par étape',
     script: [
       'Thème : pédagogique et épuré, fond bleu nuit, accents orange et blanc.',
       'Scène 1 (5 s) : Objectif — ce que vous saurez faire à la fin. Animation : le titre se tape comme dans un terminal, une coche verte valide l’objectif.',
