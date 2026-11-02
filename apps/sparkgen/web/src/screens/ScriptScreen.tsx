@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createBranchingExampleStoryboard, createExampleStoryboard, createStoryboard, errorMessage, getDemo, improveScript, SCRIPT_MAX, saveDraft } from '../api.ts';
+import { Button } from '@sparks/ui/Button';
 import { Mascot } from '../mascot/Mascot.tsx';
 import { TEMPLATES } from '../templates.ts';
 
@@ -104,16 +105,16 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated, onDemo }:
       <div className="templates" role="group" aria-label="Histoires pré-construites">
         <span className="muted small">Partir d’une histoire :</span>
         {TEMPLATES.map((t) => (
-          <button key={t.id} type="button" className="secondary chip" disabled={busy} onClick={() => useTemplate(t.script)}>
+          <Button key={t.id} type="button" appearance="secondary" className="chip" disabled={busy} onClick={() => useTemplate(t.script)}>
             {t.label}
-          </button>
+          </Button>
         ))}
-        <button type="button" className="secondary chip" disabled={busy} onClick={() => loadExample(createExampleStoryboard)}>
+        <Button type="button" appearance="secondary" className="chip" disabled={busy} onClick={() => loadExample(createExampleStoryboard)}>
           Exemple : météo (interactif)
-        </button>
-        <button type="button" className="secondary chip" disabled={busy} onClick={() => loadExample(createBranchingExampleStoryboard)}>
+        </Button>
+        <Button type="button" appearance="secondary" className="chip" disabled={busy} onClick={() => loadExample(createBranchingExampleStoryboard)}>
           Exemple : embranchements (2 fins)
-        </button>
+        </Button>
       </div>
 
       <label>
@@ -136,26 +137,26 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated, onDemo }:
       {error && <p className="alert" role="alert">{error}</p>}
 
       <div className="actions">
-        <button type="button" className="secondary" disabled={busy || empty} onClick={improve}>
+        <Button type="button" appearance="secondary" disabled={busy || empty} onClick={improve}>
           {improving ? 'Amélioration…' : 'Améliorer avec l’IA'}
-        </button>
+        </Button>
         {previous !== null && (
-          <button type="button" className="secondary" disabled={busy} onClick={() => edit(previous)}>
+          <Button type="button" appearance="secondary" disabled={busy} onClick={() => edit(previous)}>
             Annuler l’amélioration
-          </button>
+          </Button>
         )}
         <span className="spacer" />
-        <button type="button" data-tour="script-suivant" disabled={busy || empty} onClick={next}>
+        <Button type="button" data-tour="script-suivant" disabled={busy || empty} onClick={next}>
           {creating ? 'Création…' : 'Suivant →'}
-        </button>
+        </Button>
       </div>
     </section>
     {demoId && (
       <div className="demo-entry">
         <p className="muted small">Démonstration guidée : elle rejoue le parcours sur une vidéo déjà préparée, sans consommer de tokens.</p>
-        <button type="button" className="secondary" disabled={busy} onClick={() => onDemo(demoId)}>
+        <Button type="button" appearance="secondary" disabled={busy} onClick={() => onDemo(demoId)}>
           Lancer la démonstration
-        </button>
+        </Button>
       </div>
     )}
     </>
