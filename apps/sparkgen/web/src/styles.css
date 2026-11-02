@@ -770,6 +770,15 @@ button:disabled {
   color: var(--muted);
 }
 
+.models-title svg {
+  color: var(--accent);
+}
+
+.icone-ia {
+  display: inline-flex;
+  color: var(--accent);
+}
+
 /* Modèles de structures vidéo : une carte par modèle ou exemple serveur. */
 .model-cards {
   display: grid;
@@ -837,6 +846,10 @@ button.next-button {
   font-weight: 600;
   padding: 8px 20px;
   box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+button.next-button:disabled {
+  box-shadow: none;
 }
 
 .actions {
@@ -3268,51 +3281,6 @@ body.demo-running .mascot-walker:not(.mascot-inline) {
   justify-content: space-between;
   gap: 8px;
   margin-top: 16px;
-}
-
-.gen-tutorial {
-  max-width: 620px;
-  margin: 24px auto 0;
-}
-
-.gen-tutorial-steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin: 0 0 20px;
-  padding: 0;
-  list-style: none;
-  font-size: 14px;
-  color: var(--muted);
-}
-
-.gen-tutorial-steps li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.gen-tutorial-steps li.is-current {
-  color: var(--text);
-}
-
-.gen-tutorial-index {
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 1px solid var(--hairline);
-  font-size: 12px;
-}
-
-.gen-tutorial-steps li.is-current .gen-tutorial-index {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.gen-tutorial-actions {
-  justify-content: space-between;
 }
 
 .theme-form .field {

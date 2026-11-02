@@ -4,7 +4,6 @@ import AccountMenu, { type Account } from '@sparks/ui/AccountMenu';
 import AppHeader from '@sparks/ui/AppHeader';
 import { getJob, type HistoryItem, openHistory } from './api.ts';
 import { DemoTour } from './screens/DemoTour.tsx';
-import { GenTutorial, hasSeenTutorial, markTutorialSeen } from './screens/GenTutorial.tsx';
 import { cheminJob, ecranDuJob, newSessionId, type EcranJob } from './paths.ts';
 
 // Étapes du parcours, dans l'ordre : le fil d'Ariane les affiche toutes.
@@ -48,24 +47,12 @@ export function AppShell() {
   const [sessionId, setSessionId] = useState(newSessionId);
   // Démo guidée : le script de l'utilisateur est rendu à la sortie.
   const [demo, setDemo] = useState<{ id: string; original: string } | null>(null);
-  // Tutoriel affiché à la première arrivée, puis rejouable depuis le menu de profil.
-  const [tutorialOpen, setTutorialOpen] = useState(() => !hasSeenTutorial());
   const me = useMe();
   const onJob = pathname.startsWith('/jobs/');
   const jobId = onJob ? pathname.split('/')[2] : '';
   const etapeCourante = !onJob ? 0 : /\/video$/.test(pathname) ? 3 : /\/design$/.test(pathname) ? 1 : 2;
 
   const logout = () => fetch('/auth/logout', { method: 'POST' }).then(() => window.location.assign('/'));
-
-  const closeTutorial = () => {
-    markTutorialSeen();
-    setTutorialOpen(false);
-  };
-
-  const replayTutorial = () => {
-    navigate('/');
-    setTutorialOpen(true);
-  };
 
   // Brouillon : reprise du script et de sa session. Génération en cours : on la rejoint.
   // Archive : remise en mémoire du job, avec une nouvelle session pour que les modifications forment un brouillon à part.
@@ -133,15 +120,6 @@ export function AppShell() {
                     type="button"
                     onClick={() => {
                       close();
-                      replayTutorial();
-                    }}
-                  >
-                    Revoir le tutoriel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      close();
                       navigate('/historique');
                     }}
                   >
@@ -164,10 +142,10 @@ export function AppShell() {
           )
         }
       />
-      <main className={onJob && !tutorialOpen ? 'app wide' : 'app'}>
-        {tutorialOpen ? <GenTutorial onDone={closeTutorial} /> : <Outlet context={context} />}
+      <main className={onJob ? 'app wide' : 'app'}>
+        <Outlet context={context} />
       </main>
-      {demo && !tutorialOpen && <DemoTour key={demo.id} demoId={demo.id} setScript={setScript} onExit={endDemo} />}
+      {demo && <DemoTour key={demo.id} demoId={demo.id} setScript={setScript} onExit={endDemo} />}
       <div className="version">v{__APP_VERSION__}</div>
     </>
   );

@@ -199,7 +199,7 @@ export function ScriptScreen({ script, sessionId, onScript, onCreated, onDemo }:
 
       <div className="actions">
         <Button type="button" appearance="secondary" disabled={busy || empty} onClick={improve}>
-          <IconeEtincelle /> {improving ? 'Amélioration…' : 'Améliorer avec l’IA'}
+          <span className="icone-ia" aria-hidden="true"><IconeEtincelle /></span> {improving ? 'Amélioration…' : 'Améliorer avec l’IA'}
         </Button>
         {previous !== null && (
           <Button type="button" appearance="secondary" disabled={busy} onClick={() => edit(previous)}>
