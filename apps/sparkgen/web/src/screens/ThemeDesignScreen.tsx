@@ -67,10 +67,14 @@ function TitreBloc({ icone, titre }: { icone: ReactNode; titre: string }) {
 }
 
 // Choix de design, appliqué au storyboard dès qu'il existe (il peut encore être en cours de rédaction).
-export type DesignChoice = { kind: 'detect'; proposal: ThemeProposal } | { kind: 'custom'; changes: ThemeChanges };
+// `ai` garde le thème rédigé par l'IA, sans modification.
+export type DesignChoice =
+  | { kind: 'detect'; proposal: ThemeProposal }
+  | { kind: 'custom'; changes: ThemeChanges }
+  | { kind: 'ai' };
 
 // La détection complète le thème existant sans l'écraser à vide.
-export function designChanges(theme: Theme, choice: DesignChoice): ThemeChanges {
+export function designChanges(theme: Theme, choice: Exclude<DesignChoice, { kind: 'ai' }>): ThemeChanges {
   if (choice.kind === 'custom') return choice.changes;
   const { proposal } = choice;
   const design = Object.fromEntries(
@@ -150,6 +154,12 @@ export function ThemeDesignScreen({
             </button>
           </div>
         </Card.Body>
+        <Card.Footer className="actions">
+          <span className="spacer" />
+          <Button appearance="secondary" onClick={() => void onChoose({ kind: 'ai' })}>
+            Laisser l’IA décider
+          </Button>
+        </Card.Footer>
       </Card>
     </div>
   );

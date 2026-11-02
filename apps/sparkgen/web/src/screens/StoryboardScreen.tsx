@@ -166,7 +166,7 @@ export function StoryboardScreen({ jobId, step }: { jobId: string; step: 'design
     applyingDesign.current = true;
     void (async () => {
       try {
-        await updateTheme(jobId, designChanges(storyboard.theme, pendingDesign));
+        if (pendingDesign.kind !== 'ai') await updateTheme(jobId, designChanges(storyboard.theme, pendingDesign));
         await validateTheme(jobId);
         setRefreshKey((k) => k + 1);
       } catch (e) {
