@@ -1,3 +1,5 @@
+@import '@magellan/design-tokens/css/fonts.css';
+
 :root {
   /* Charte Magellan 2026 */
   --nuit: #000038;
