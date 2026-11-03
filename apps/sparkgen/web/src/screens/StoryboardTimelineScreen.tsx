@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { CanvasZoomControls } from '../components/CanvasZoomControls.tsx';
 import { ScenePreview } from '../components/ScenePreview.tsx';
+import { MatrixRain } from '../components/MatrixRain.tsx';
 import { useCanvasView } from '../useCanvasView.ts';
 import { SceneDetails } from '../components/SceneDetails.tsx';
 import { ThemeDialog } from '../components/ThemeDialog.tsx';
@@ -664,7 +665,7 @@ export function StoryboardTimelineScreen({
           ref={view.viewportRef}
           data-tour="timeline-canvas"
           hidden={editingScene !== null}
-          className={`tl-viewport${view.dragging ? ' is-dragging' : ''}`}
+          className={`tl-viewport tl-matrix${view.dragging ? ' is-dragging' : ''}`}
           onPointerDown={(e) => {
             setMenu(null);
             setLinkMenu(null);
@@ -674,6 +675,7 @@ export function StoryboardTimelineScreen({
           onPointerUp={view.viewportProps.onPointerUp}
           onPointerCancel={view.viewportProps.onPointerCancel}
         >
+          <MatrixRain />
           {(mockups || statusSlot) && (
             <div className="tl-top-dock" onPointerDown={(e) => e.stopPropagation()}>
               {mockups && (
@@ -924,7 +926,8 @@ export function StoryboardTimelineScreen({
         </div>
 
         {editingScene && (
-          <div className="tl-edit">
+          <div className="tl-edit tl-matrix">
+            <MatrixRain />
             <div className="tl-edit-head">
               <button
                 type="button"

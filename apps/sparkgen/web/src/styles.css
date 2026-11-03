@@ -264,6 +264,32 @@ body {
   aspect-ratio: 16 / 9;
 }
 
+/* Pluie de code (MatrixRain) : fond noir, canevas peint sous le contenu. */
+.tl-matrix {
+  isolation: isolate;
+  background-color: #000;
+  background-image: none;
+}
+
+.matrix-rain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.tl-matrix .tl-edit-close {
+  color: #d4ffd9;
+  background: rgba(0, 0, 0, 0.55);
+  border-color: rgba(40, 255, 90, 0.45);
+}
+
+.tl-matrix .tl-edit-close:hover {
+  background: rgba(40, 255, 90, 0.18);
+}
+
 .tl-canvas {
   position: absolute;
   top: 0;
