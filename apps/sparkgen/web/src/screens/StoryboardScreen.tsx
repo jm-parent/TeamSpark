@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router';
 import { errorMessage, regenerateMockups, regenerateScene, updateTheme, validateTheme, type Scene, type Theme } from '../api.ts';
 import { cheminJob } from '../paths.ts';
 import { ScenePreview } from '../components/ScenePreview.tsx';
-import { StoryboardWaiting } from './StoryboardWaiting.tsx';
 import { StoryboardTimelineScreen } from './StoryboardTimelineScreen.tsx';
+import { StoryboardProgress, StoryboardSkeletonTimeline } from './StoryboardSkeletonTimeline.tsx';
 import { ThemeDesignScreen, designChanges, type DesignChoice } from './ThemeDesignScreen.tsx';
 import { useJob } from '../useJob.ts';
 import { Button } from '@sparks/ui/Button';
@@ -152,9 +152,10 @@ export function StoryboardScreen({ jobId, step }: { jobId: string; step: 'design
       notify('error', e instanceof Error ? e.message : 'Lancement des maquettes impossible.');
     }
   };
-  // Le choix est mémorisé ici, puis appliqué par l'effet ci-dessous quand le storyboard est disponible.
+  // Le choix est mémorisé, puis appliqué par l'effet ci-dessous quand le storyboard est disponible. La timeline s'ouvre tout de suite.
   const chooseDesign = async (choice: DesignChoice) => {
     setPendingDesign(choice);
+    navigate(cheminJob(jobId, 'timeline'));
   };
   useEffect(() => {
     if (!pendingDesign || !storyboard) return;
@@ -179,7 +180,7 @@ export function StoryboardScreen({ jobId, step }: { jobId: string; step: 'design
   }, [pendingDesign, storyboard, jobId, notify]);
 
   // L'URL suit l'écran réel une fois le job terminé (validation du design, storyboard figé) : un F5 ou un lien retombe au bon endroit.
-  const ecranReel = storyboard && finished ? (!frozen && storyboard.themeValidated === false ? 'design' : 'timeline') : null;
+  const ecranReel = storyboard && finished ? (!frozen && !pendingDesign && storyboard.themeValidated === false ? 'design' : 'timeline') : null;
   useEffect(() => {
     if (ecranReel && ecranReel !== step) navigate(cheminJob(jobId, ecranReel), { replace: true });
   }, [ecranReel, step, jobId, navigate]);
@@ -212,31 +213,26 @@ export function StoryboardScreen({ jobId, step }: { jobId: string; step: 'design
 
   if (!storyboard) {
     return (
-      <div key="waiting" className="sb-view">
-        <section className="panel">
-          <StoryboardWaiting
-            logText={lastLog && 'text' in lastLog ? lastLog.text : undefined}
-            error={error ?? undefined}
-            action={cancelButton}
-          />
-        </section>
+      <div key="skeleton" className="sb-view">
+        <StoryboardSkeletonTimeline
+          statusSlot={
+            <StoryboardProgress
+              logText={lastLog && 'text' in lastLog ? lastLog.text : undefined}
+              error={error ?? undefined}
+              action={cancelButton}
+            />
+          }
+        />
       </div>
     );
   }
 
-  if (pendingDesign) {
-    return (
-      <div key="applying" className="sb-view">
-        <section className="panel">
-          <p className="muted" role="status">Application du design…</p>
-        </section>
-      </div>
-    );
-  }
-
+  // Le design s'applique en arrière-plan : la timeline reste visible, sans édition ni premières maquettes le temps de l'application.
+  const applying = !!pendingDesign;
   const ready = storyboard.scenes.filter((s) => s.html).length;
   const progress = (
     <div className="generation-status">
+      {applying && <p className="muted small" role="status">Application du design…</p>}
       {!finished && (
         <p className="muted small" role="status">
           Maquettes : {ready} / {storyboard.scenes.length}
@@ -245,7 +241,7 @@ export function StoryboardScreen({ jobId, step }: { jobId: string; step: 'design
       {cancelButton}
     </div>
   );
-  const mockupsPending = finished && !frozen && ready === 0;
+  const mockupsPending = finished && !frozen && ready === 0 && !applying;
   const viewBar = frozen ? (
     <div className="view-bar">
       <div className="view-actions"><p className="muted small">Storyboard figé : la vidéo a été lancée.</p></div>
@@ -260,10 +256,10 @@ export function StoryboardScreen({ jobId, step }: { jobId: string; step: 'design
       <StoryboardTimelineScreen
         jobId={jobId}
         storyboard={storyboard}
-        editable={editable}
+        editable={editable && !applying}
         linkable={!frozen}
         generating={!finished}
-        statusSlot={!finished ? progress : undefined}
+        statusSlot={!finished || applying ? progress : undefined}
         mockups={mockupsPending ? { onStart: () => void startMockups() } : undefined}
         video={finished && job?.status === 'done' ? { frozen, onVideo: () => navigate(cheminJob(jobId, 'video')) } : undefined}
         renderPreview={(scene) => <SceneMedia scene={scene} generating={!finished} />}
