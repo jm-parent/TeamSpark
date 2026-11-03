@@ -135,6 +135,33 @@ test('la progression annonce le titre de la séquence avant son rendu', async ()
   }
 });
 
+test('chaque segment rendu émet sa durée, dans l’ordre', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sparkgen-interactive-'));
+  try {
+    const plan = planStory({
+      scenes: [
+        s('q', { type: 'interactive', choix: [{ libelle: 'Oui', cible: 'a' }, { libelle: 'Non', cible: 'b' }] }),
+        s('a', { suivant: null }),
+        s('b', { suivant: null }),
+      ],
+      sorties: [],
+    });
+    const events = [];
+    await renderInteractive({
+      jobDir: dir,
+      plan,
+      readFile: () => Buffer.alloc(0),
+      emit: (e) => events.push(e),
+      render: async () => ({ zones: [{ x: 10, y: 40, w: 20, h: 15 }, { x: 60, y: 40, w: 20, h: 15 }] }),
+    });
+    const timings = events.filter((e) => e.type === 'timing');
+    assert.deepEqual(timings.map((t) => t.step), plan.segments.map((_, k) => `segment-${k + 1}`));
+    assert.ok(timings.every((t) => Number.isInteger(t.durationMs) && t.durationMs >= 0));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('un choix sans zone repérée fait échouer la génération interactive', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'sparkgen-interactive-'));
   try {

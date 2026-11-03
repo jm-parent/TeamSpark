@@ -126,6 +126,23 @@ test('médiane, p90, totaux de storyboards, activité par jour et répartition d
   assert.deepEqual(averagesOf([]).breakdown, { plan: null, scenes: null });
 });
 
+test('la durée moyenne d’une séquence interactive vient des segments rendus, sans coût', () => {
+  const at = (day) => new Date(Date.UTC(2026, 0, day)).toISOString();
+  const seq = (id, timings, status = 'done') => ({
+    ...buildRecord({ id, account: '1', login: 'a', kind: 'interactive', status, events: [], durationMs: 60_000, timings }),
+    endedAt: at(1),
+  });
+  const records = [
+    seq('a', { 'segment-1': 10_000, 'segment-2': 30_000 }),
+    seq('b', { 'segment-1': 20_000 }, 'error'),
+    seq('c', {}),
+  ];
+  const avg = averagesOf(records);
+  // Trois segments mesurés : 10, 20, 30 s ; moyenne 20 s, médiane 20 s, p90 30 s.
+  assert.deepEqual(avg.sequence, { ms: 20_000, msMedian: 20_000, msP90: 30_000, samples: 3 });
+  assert.deepEqual(averagesOf([]).sequence, { ms: null, msMedian: null, msP90: null, samples: 0 });
+});
+
 test('la série garde les 30 générations les plus récentes et les durées invalides deviennent absentes', () => {
   const records = Array.from({ length: 31 }, (_, i) => ({
     ...buildRecord({ id: `i${i}`, account: '1', login: 'a', kind: 'improve', status: 'done', events: [{ step: 'improve', totalNanoAiu: 1_000_000_000 }], durationMs: 1_000 }),

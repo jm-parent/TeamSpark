@@ -97,6 +97,11 @@ const median = (sorted) => {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 };
 const p90 = (sorted) => (sorted.length ? sorted[Math.ceil(0.9 * sorted.length) - 1] : null);
+// Durées seules, sans coût : moyenne, médiane, p90 et nombre de mesures.
+const timeOf = (values) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  return { ms: mean(values), msMedian: median(sorted), msP90: p90(sorted), samples: values.length };
+};
 
 function metricOf(units) {
   const aiu = units.map((u) => u.aiu);
@@ -154,6 +159,12 @@ export function averagesOf(records) {
     }
   }
   const storyboards = generations('storyboard');
+  // Durée de chaque séquence interactive rendue (« segment-N ») : même dans un storyboard en échec, le temps est dépensé.
+  const sequenceMs = generations('interactive').flatMap((r) =>
+    Object.entries(r.timings ?? {})
+      .filter(([k]) => k.startsWith('segment-'))
+      .map(([, v]) => v),
+  );
   // Répartition du nombre de scènes prévu par storyboard ; 0 = plan échoué, exclu.
   const planned = new Map();
   for (const r of storyboards) if (r.scenes > 0) planned.set(r.scenes, (planned.get(r.scenes) ?? 0) + 1);
@@ -164,6 +175,7 @@ export function averagesOf(records) {
     creation: metricOf(plans),
     storyboard: metricOf(jobs),
     maquette: metricOf(maquettes),
+    sequence: timeOf(sequenceMs),
     scenes: [...scenes]
       .map(([scene, { aiu, samples }]) => ({ scene: Number(scene), aiu: aiu / samples, samples }))
       .sort((a, b) => a.scene - b.scene),

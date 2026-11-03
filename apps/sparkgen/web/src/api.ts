@@ -383,6 +383,9 @@ export type Average = {
 
 export type SceneAverage = { scene: number; aiu: number; samples: number };
 
+// Durée seule (sans coût) : aucun échantillon donne null.
+export type TimeAverage = { ms: number | null; msMedian: number | null; msP90: number | null; samples: number };
+
 export type PlannedScenes = { scenes: number; count: number };
 
 export type DayCount = { day: string; n: number; done: number };
@@ -392,6 +395,7 @@ export type AdminAverages = {
   creation: Average;
   storyboard: Average;
   maquette: Average;
+  sequence: TimeAverage;
   scenes: SceneAverage[];
   storyboardRuns: { total: number; done: number };
   plannedScenes: PlannedScenes[];

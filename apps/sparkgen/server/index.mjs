@@ -314,13 +314,18 @@ export function createApp({
       token,
       timeoutMs: INTERACTIVE_TIMEOUT_MS,
       settleJob: false,
-      onEvent: (e) => record(job.id, e),
+      onEvent: (e) => {
+        if (e?.type === 'timing') addTiming(job.id, e);
+        else record(job.id, e);
+      },
       onEnd: (ok) => {
         workers.delete(job.id);
         const state = readInteractive(job.dir);
         if (state?.status === 'rendering') writeInteractive(job.dir, { ...state, status: 'error', error: 'Génération interrompue.' });
         const scenes = readStoryboard(job.id)?.scenes?.length ?? 0;
-        archive(buildRecord({ id: randomUUID(), account, login, kind: 'interactive', status: ok ? 'done' : 'error', scenes, events: [], durationMs: ok ? Date.now() - startedAt : null }));
+        const timings = timingEvents.get(job.id) ?? {};
+        timingEvents.delete(job.id);
+        archive(buildRecord({ id: randomUUID(), account, login, kind: 'interactive', status: ok ? 'done' : 'error', scenes, events: [], durationMs: ok ? Date.now() - startedAt : null, timings }));
       },
     });
     if (worker?.child) workers.set(job.id, worker.child);

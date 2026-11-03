@@ -289,7 +289,7 @@ export function AdminStatsScreen({ onBack }: Props) {
 }
 
 function Dashboard({ averages }: { averages: AdminAverages }) {
-  const { creation, improve, storyboard, maquette, storyboardRuns: runs, breakdown } = averages;
+  const { creation, improve, storyboard, maquette, sequence, storyboardRuns: runs, breakdown } = averages;
 
   return (
     <div className="dash-body">
@@ -322,6 +322,13 @@ function Dashboard({ averages }: { averages: AdminAverages }) {
         </Kpi>
         <Kpi i={3} label="Coût moyen d'une maquette" sub={`par scène · ${maquette.samples} scène(s)`}>
           <Count to={maquette.aiu} format={(n) => `${aiu(n)} AIU`} />
+        </Kpi>
+        <Kpi
+          i={4}
+          label="Temps moyen d'une séquence"
+          sub={`Médiane ${formatDuration(sequence.msMedian)} · p90 ${formatDuration(sequence.msP90)} · ${sequence.samples} séquence(s)`}
+        >
+          <Count to={sequence.ms} format={(n) => formatDuration(n)} />
         </Kpi>
       </div>
 
