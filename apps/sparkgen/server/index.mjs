@@ -32,7 +32,7 @@ const IMPORT_IMAGE_BYTES = 1_500_000;
 const IMPORT_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const THEME_COLORS_MAX = 6;
-// Une maquette par scène, l'une après l'autre : le délai couvre le plan puis jusqu'à 12 maquettes.
+// Maquettes en parallèle (MOCKUP_CONCURRENCY) : le délai couvre le plan puis jusqu'à 12 maquettes, large marge.
 const WORKER_TIMEOUT_MS = 20 * 60_000;
 // Capture image par image : une vidéo de 6 minutes compte près de 9 000 images.
 const RENDER_TIMEOUT_MS = 60 * 60_000;

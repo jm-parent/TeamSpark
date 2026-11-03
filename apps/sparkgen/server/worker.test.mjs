@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildImproveScriptPrompt, buildPlanPrompt, buildSceneHtmlPrompt, parseThemeImportReply } from './prompts.mjs';
-import { extractJson, parsePlanReply, producePlan, runWorker, saveMockups } from './worker.mjs';
+import { extractJson, MOCKUP_CONCURRENCY, parsePlanReply, producePlan, runWorker, saveMockups } from './worker.mjs';
 import { scene, storyboard } from './storyboard.fixture.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -105,6 +105,31 @@ describe('runWorker', () => {
     assert.equal(events.at(-1).type, 'error');
     assert.ok(!JSON.stringify(events).includes('sekret'));
     await assert.rejects(runWorker({ mode: 'bogus', jobDir: root, ask: async () => '', emit: () => {} }), /Mode inconnu/);
+  });
+});
+
+describe('maquettes en parallèle', () => {
+  test('les scènes sont générées en même temps, sans dépasser la limite', async () => {
+    const dir = jobWithScript();
+    const base = storyboard().scenes[0];
+    const sb = { ...storyboard(), scenes: Array.from({ length: MOCKUP_CONCURRENCY + 2 }, (_, i) => ({ ...base, id: `sc${i}` })) };
+    writeFileSync(join(dir, 'storyboard.json'), JSON.stringify(sb));
+    let inFlight = 0;
+    let peak = 0;
+    await runWorker({
+      mode: 'mockups',
+      jobDir: dir,
+      ask: async () => {
+        inFlight++;
+        peak = Math.max(peak, inFlight);
+        await new Promise((r) => setImmediate(r));
+        inFlight--;
+        return '<div>Ok</div>';
+      },
+      emit: () => {},
+    });
+    assert.equal(peak, MOCKUP_CONCURRENCY);
+    assert.ok(read(dir).scenes.every((s) => s.html === '<div>Ok</div>'));
   });
 });
 

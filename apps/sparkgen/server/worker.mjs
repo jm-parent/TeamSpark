@@ -73,18 +73,26 @@ export async function producePlan({ ask, script, emit = () => {} }) {
   return { ok: false, errors };
 }
 
-// Une maquette par appel, dans l'ordre. L'échec d'une scène n'arrête pas les autres : sa carte affichera « indisponible ».
+// Maquettes générées en parallèle, au plus MOCKUP_CONCURRENCY à la fois. L'échec d'une scène n'arrête pas les autres : sa carte affichera « indisponible ».
 // `save(storyboard)` est appelé après chaque maquette pour que le front les voie arriver une à une.
+export const MOCKUP_CONCURRENCY = 4;
+
 export async function produceMockups({ ask, storyboard, save, emit = () => {} }) {
-  for (const [index, scene] of storyboard.scenes.entries()) {
-    emit({ type: 'log', text: `Maquette de la scène ${index + 1}/${storyboard.scenes.length}` });
-    try {
-      await produceMockup({ ask, storyboard, index, save, emit });
-    } catch (e) {
-      delete scene.html;
-      emit({ type: 'warning', text: `Scène ${index + 1} : maquette indisponible (${e.message})` });
+  const total = storyboard.scenes.length;
+  let next = 0;
+  const lane = async () => {
+    while (next < total) {
+      const index = next++;
+      emit({ type: 'log', text: `Maquette de la scène ${index + 1}/${total}` });
+      try {
+        await produceMockup({ ask, storyboard, index, save, emit });
+      } catch (e) {
+        delete storyboard.scenes[index].html;
+        emit({ type: 'warning', text: `Scène ${index + 1} : maquette indisponible (${e.message})` });
+      }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(MOCKUP_CONCURRENCY, total) }, lane));
 }
 
 // Une seule maquette. Lève une erreur sans toucher à `html` : l'ancienne maquette reste si la nouvelle échoue.
@@ -269,24 +277,29 @@ function defaultEmit(ev) {
   process.stdout.write(JSON.stringify(ev) + '\n');
 }
 
-// Client Copilot SDK, démarré au premier appel seulement.
+// Client Copilot SDK, démarré au premier appel seulement. Une session par appel simultané (voir newSession).
 // Par défaut aucun outil n'est autorisé : le modèle répond seulement par du texte (JSON, HTML ou script).
 // `agent: true` (HyperFrames) ouvre les outils du SDK, mais chaque permission passe par decideHyperframesPermission.
 // `onUsage` reçoit un événement par appel facturé, étiqueté par l'étape passée à `ask(prompt, étape)`.
 // `onTiming` reçoit la durée d'un appel réussi (un appel en échec n'a pas de durée retenue).
 export function createSdkAsk({ token, jobDir, agent = false, timeoutMs = Number(process.env.SPARKGEN_TIMEOUT_MS) || 5 * 60_000, onUsage = () => {}, onTiming = () => {}, onActivity = () => {}, onDenied = () => {}, onToolFailure = () => {} }) {
-  let client;
-  let session;
-  let step = 'ask';
+  let clientReady;
+  const sessions = new Set();
+  const idle = [];
   const skillsDirs = [process.env.SPARKGEN_SKILLS_DIR].filter(Boolean);
-  const start = async () => {
-    client = new CopilotClient({
+  const startClient = async () => {
+    const client = new CopilotClient({
       useLoggedInUser: false,
       baseDirectory: join(jobDir, '.copilot'),
       ...(process.env.SPARKGEN_LOG_LEVEL && { logLevel: process.env.SPARKGEN_LOG_LEVEL }),
     });
     await client.start();
-    session = await client.createSession({
+    return client;
+  };
+  // Une session par appel simultané. Les sessions libres sont réutilisées : un appel seul garde donc la même conversation qu'avant.
+  const newSession = async (client) => {
+    const entry = { label: 'ask' };
+    entry.session = await client.createSession({
       ...(process.env.SPARKGEN_MODEL && { model: process.env.SPARKGEN_MODEL }),
       gitHubToken: token,
       workingDirectory: jobDir,
@@ -304,31 +317,45 @@ export function createSdkAsk({ token, jobDir, agent = false, timeoutMs = Number(
             onPermissionRequest: () => ({ kind: 'reject', feedback: 'Aucun outil n’est nécessaire : réponds uniquement par du texte.' }),
           }),
     });
-    session.on('tool.execution_start', (e) => onActivity(e.data ?? {}));
-    session.on('tool.execution_complete', (e) => onToolFailure(e.data ?? {}));
-    session.on('assistant.usage', (e) => {
+    entry.session.on('tool.execution_start', (e) => onActivity(e.data ?? {}));
+    entry.session.on('tool.execution_complete', (e) => onToolFailure(e.data ?? {}));
+    entry.session.on('assistant.usage', (e) => {
       const d = e.data ?? {};
       onUsage({
-        step,
+        step: entry.label,
         model: d.model,
         inputTokens: d.inputTokens,
         outputTokens: d.outputTokens,
         totalNanoAiu: d.copilotUsage?.totalNanoAiu,
       });
     });
+    sessions.add(entry);
+    return entry;
+  };
+  const closeEntry = async (entry) => {
+    sessions.delete(entry);
+    await entry.session.disconnect().catch(() => {});
   };
   return {
     ask: async (prompt, label = 'ask', attachments = []) => {
-      step = label;
-      if (!session) await start();
+      clientReady ??= startClient();
+      const entry = idle.pop() ?? (await newSession(await clientReady));
+      entry.label = label;
       const started = Date.now();
-      const response = await session.sendAndWait({ prompt, ...(attachments.length && { attachments }) }, timeoutMs);
-      onTiming({ step: label, durationMs: Date.now() - started });
-      return response?.data?.content ?? '';
+      try {
+        const response = await entry.session.sendAndWait({ prompt, ...(attachments.length && { attachments }) }, timeoutMs);
+        onTiming({ step: label, durationMs: Date.now() - started });
+        idle.push(entry);
+        return response?.data?.content ?? '';
+      } catch (e) {
+        // Après un échec ou un timeout, la session peut encore travailler : on la ferme plutôt que de la réutiliser.
+        await closeEntry(entry);
+        throw e;
+      }
     },
     stop: async () => {
-      await session?.disconnect().catch(() => {});
-      await client?.stop().catch(() => {});
+      await Promise.all([...sessions].map(closeEntry));
+      await clientReady?.then((client) => client.stop()).catch(() => {});
     },
   };
 }
