@@ -1330,14 +1330,12 @@ a.button {
 }
 
 
-/* Récapitulatif plein écran : l'arbre (ou la liste) prend la place restante, les blocs du haut et du bas gardent leur taille.
-   La hauteur soustrait l'en-tête de l'application (approximation). */
+/* Le panneau remplit l'écran et peut grandir lorsque les textes occupent davantage de place. */
 .recap-panel {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  height: calc(100dvh - 9.25rem);
-  min-height: 420px;
+  min-height: max(420px, calc(100dvh - 9.25rem));
 }
 
 .recap-panel > * {
@@ -1346,7 +1344,7 @@ a.button {
 
 .recap-panel > .recap-tabpanel {
   flex: 1 1 auto;
-  min-height: 0;
+  min-height: 240px;
 }
 
 .recap-actions button:not(:disabled):hover {
@@ -1360,6 +1358,36 @@ a.button {
 
 .recap-back {
   margin-left: auto;
+}
+
+.generation-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.generation-notice {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  color: #fbbf24;
+}
+
+.generation-notice svg {
+  flex-shrink: 0;
+  align-self: center;
+}
+
+@media (max-width: 640px) {
+  .generation-action {
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    gap: 8px;
+  }
 }
 
 a.button.secondary {
@@ -2963,4 +2991,3 @@ button.design-card:focus-visible {
   border: 1px dashed var(--hairline);
   border-radius: 6px;
 }
-

@@ -17,12 +17,17 @@ La possibilité d'intégrer des étapes interactives. Un scénario interactif ne
 
 ## Operating Context
 - Lancement local : `npm run dev:mock` dans `apps/sparkgen` (données factices, web sur le port 5174, API sur 3002).
-- Génération réelle via les modèles GitHub Copilot et le rendu HyperFrames ; export en `.zip`.
+- Génération réelle via HyperFrames : export en `.zip` interactif ou `.mp4` linéaire.
 - Usage en français.
 
 ## Capabilities and Constraints
 - Storyboard linéaire ou interactif : une scène « Choix » propose plusieurs libellés, chacun relié à une cible (scène suivante). Une cible `null` bloque la génération vidéo.
-- Le récapitulatif liste les scènes avec leur durée (total affiché), les choix avec leur destination, et lance soit la vidéo, soit le storyboard interactif.
+- Le récapitulatif liste les scènes avec leur durée et les choix avec leur destination. Un seul bouton « Génération » sélectionne automatiquement la sortie.
+- Les onglets « Arbre », « Liste » et « Parcours » servent à relire le storyboard. Les rôles « Scène », « Choix » et « Fin » restent visibles dans l'arbre, indépendamment de la couleur.
+- Avant lancement, seul l'avertissement de verrouillage des scènes est conservé : placé près de « Génération », en ambre avec une icône d'information, il passe sous le bouton sur mobile. Il est lié au bouton pour les lecteurs d'écran. Pas de résumé scènes/durée, d'explication de la durée de lecture ni de message sur le format de sortie. Les téléchargements nomment le contenu et le format, et distinguent les anciennes versions.
+- Avec au moins une scène interactive : segments rendus par HyperFrames sans nouvel appel IA, livrés dans un ZIP avec lecteur HTML autonome et manifeste. Décompresser puis ouvrir `index.html` pour suivre les choix.
+- Sans scène interactive : un agent GitHub Copilot compose et rend un MP4 HyperFrames, sans voix ni musique, avec coût IA supplémentaire.
+- Le lancement fige le storyboard, même après un échec. La progression et les erreurs sont affichées ; le bouton permet de relancer après un échec, mais disparaît après succès. Les anciens téléchargements MP4 restent accessibles.
 - Les libellés des choix doivent apparaître tels quels dans la maquette ; un écart produit l'erreur « Choix introuvable dans la maquette ».
 - Undecided : limites de durée, nombre maximal de scènes.
 

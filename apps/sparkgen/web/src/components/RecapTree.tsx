@@ -84,7 +84,7 @@ export function RecapTree({ storyboard }: { storyboard: Storyboard }) {
         {nodes.map((n) => {
           const variant = n.kind === 'sortie' || isFinNode(n) ? 'tl-sortie' : !n.scene.html ? 'tl-empty' : n.interactive ? 'tl-interactive' : 'tl-classic';
           const title = n.kind === 'scene' ? n.scene.titre : n.sortie.titre;
-          const kind = n.kind === 'sortie' || isFinNode(n) ? KIND_LABEL.sortie : n.interactive ? KIND_LABEL.interactive : KIND_LABEL.classic;
+          const kind = n.kind === 'sortie' || isFinNode(n) ? KIND_LABEL.sortie : n.interactive ? 'Choix' : KIND_LABEL.classic;
           return (
             <div
               key={n.id}
@@ -96,7 +96,9 @@ export function RecapTree({ storyboard }: { storyboard: Storyboard }) {
                 <span className="tl-node-kind">{kind}</span>
                 <span className="tl-node-title" title={title}>{title}</span>
               </div>
-              {n.kind === 'scene' && !isFinNode(n) && <div className="tl-node-meta">Durée : {n.scene.duree} sec</div>}
+              {n.kind === 'scene' && !isFinNode(n) && (
+                <div className="tl-node-meta"><span className="sr-only">Durée : </span>{n.scene.duree} s</div>
+              )}
               {n.outputs.map((o) => (
                 <div key={o.key} className="tl-row">
                   <span className="tl-choice-text" title={`${o.label} → ${labelOf(o.target)}`}>
