@@ -105,6 +105,45 @@ body {
   border: 1px dashed #3a3f4a;
 }
 
+/* Attente de génération : l'image reste en fond, sa lueur respire (transform et opacity seulement). */
+.tl-thumb-generating {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.tl-thumb-generating::before {
+  content: '';
+  position: absolute;
+  inset: -4%;
+  background: url('./assets/generation-wait.png') center / cover no-repeat;
+  animation: tl-generating-breathe 5s ease-in-out infinite;
+}
+
+.tl-thumb-generating-label {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  padding: 2px 10px;
+  border-radius: 4px;
+  background: rgba(11, 13, 18, 0.75);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+@keyframes tl-generating-breathe {
+  0%, 100% { opacity: 0.7; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.04); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-thumb-generating::before {
+    animation: none;
+    opacity: 1;
+  }
+}
+
 .tl-legend {
   position: absolute;
   z-index: 2;

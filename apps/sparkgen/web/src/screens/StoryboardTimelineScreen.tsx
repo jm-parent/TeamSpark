@@ -567,10 +567,8 @@ export function StoryboardTimelineScreen({
 
   // Le worker génère les maquettes par lots de MOCKUP_PARALLEL (voir server/worker.mjs) : les premières scènes sans html sont en cours.
   const inProgressIds = new Set(scenes.filter((s) => !s.html).slice(0, MOCKUP_PARALLEL).map((s) => s.id));
-  const thumbStatus = (sceneId: string) => {
-    if (!generating) return 'Pas de maquette : clic droit › Générer la maquette';
-    return inProgressIds.has(sceneId) ? 'Génération en cours…' : 'En attente de génération';
-  };
+  const isGenerating = (sceneId: string) => generating && inProgressIds.has(sceneId);
+  const thumbStatus = generating ? 'En attente de génération' : 'Pas de maquette : clic droit › Générer la maquette';
 
   // Bloc Actions du panneau : barre d'icônes en tête, sorties en liste dessous.
   const editingScene = editing && selected?.kind === 'scene' ? selected.scene : null;
@@ -832,8 +830,12 @@ export function StoryboardTimelineScreen({
                         <div className="tl-thumb">
                           {n.scene.html ? (
                             <ScenePreview html={n.scene.html} title={n.scene.titre} />
+                          ) : isGenerating(n.scene.id) ? (
+                            <div className="tl-thumb-generating" role="img" aria-label="Génération en cours">
+                              <span className="tl-thumb-generating-label small">Génération en cours…</span>
+                            </div>
                           ) : (
-                            <span className="tl-thumb-empty small">{thumbStatus(n.scene.id)}</span>
+                            <span className="tl-thumb-empty small">{thumbStatus}</span>
                           )}
                         </div>
                       )}
