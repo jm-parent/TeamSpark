@@ -20,6 +20,14 @@ const FORMES_MODELE: Record<string, ReactNode> = {
   fonctionnalite: <path d="M13 2L4 14h7l-1 8 9-12h-7z" />,
   equipe: <path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17 11a2.5 2.5 0 1 0 0-5M16 14c2.8 0 5 2.2 5 5" />,
   tutoriel: <path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 5v16" />,
+  'projet-client': (
+    <>
+      <circle cx="6" cy="5" r="2" />
+      <circle cx="6" cy="19" r="2" />
+      <circle cx="18" cy="19" r="2" />
+      <path d="M6 7v10M6 10c0 3 12 2 12 7" />
+    </>
+  ),
 };
 
 function IconeModele({ id }: { id: string }) {

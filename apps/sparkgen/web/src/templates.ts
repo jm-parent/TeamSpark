@@ -1,5 +1,6 @@
 // Modèles de script proposés à l'écran de saisie. Même format que celui produit par « Améliorer avec l'IA » :
-// une ligne « Thème : … » puis une ligne par scène « Scène N (durée) : titre — ce qui se passe. Animation : … ».
+// une ligne « Thème : … » puis une ligne par scène « Scène N (durée) : titre — ce qui se passe. Animation : … »,
+// ou « Scène N (durée) interactive : question. Choix : « libellé » → Scène M ; … Animation : … ».
 export type Template = { id: string; label: string; description: string; script: string };
 
 export const TEMPLATES: Template[] = [
@@ -49,6 +50,22 @@ export const TEMPLATES: Template[] = [
       'Scène 2 (10 s) : Étape 1 — préparer ce qu’il faut. Animation : une liste de prérequis se coche ligne par ligne.',
       'Scène 3 (12 s) : Étape 2 — réaliser l’action principale. Animation : un curseur se déplace sur une fenêtre, clique, et un panneau d’explication glisse depuis la droite.',
       'Scène 4 (8 s) : Résultat et astuces — vérifier que tout fonctionne. Animation : un message de succès apparaît avec des confettis, puis deux astuces défilent.',
+    ].join('\n'),
+  },
+  {
+    id: 'projet-client',
+    label: 'Projet client',
+    description: 'Un projet présenté selon chaque type de client',
+    script: [
+      'Thème : professionnel et inspirant, fond bleu nuit, accents violet électrique et vert menthe.',
+      'Scène 1 (8 s) : Un projet à présenter — Léa, cheffe de projet, vient de finaliser son application de suivi énergétique et doit la présenter à des clients aux attentes très différentes. Animation : le dossier du projet s’ouvre sur son bureau, trois silhouettes de clients apparaissent autour, chacune surmontée d’un point d’interrogation.',
+      'Scène 2 (10 s) : Le casse-tête — la direction veut des chiffres, l’équipe technique veut l’architecture, les utilisateurs veulent du concret : trois vidéos à monter et des semaines de travail. Animation : trois pistes de montage s’empilent, un calendrier tourne ses pages à toute vitesse et un compteur de jours s’affole.',
+      'Scène 3 (10 s) : SparkGen, la solution — Léa écrit un seul script, l’IA en tire un storyboard puis une vidéo interactive où chaque client choisit son parcours. Animation : le logo SparkGen s’illumine, les lignes du script se transforment en cartes de storyboard qui se relient en arbre.',
+      'Scène 4 (6 s) interactive : Quel type de client êtes-vous ? Choix : « Direction » → Scène 5 ; « Équipe technique » → Scène 6 ; « Utilisateur final » → Scène 7. Animation : trois boutons glissent depuis le bas l’un après l’autre puis pulsent doucement.',
+      'Scène 5 (12 s) interactive : Version direction — retour sur investissement, coûts maîtrisés et calendrier de déploiement ; prêt à lancer le projet ? Choix : « Lancer le projet » → Scène 8 ; « Voir un autre profil » → Scène 4. Animation : un graphique de rentabilité monte en flèche, trois chiffres clés comptent jusqu’à leur valeur, puis les boutons apparaissent.',
+      'Scène 6 (12 s) interactive : Version équipe technique — architecture, intégrations et sécurité des données ; prêt à lancer le projet ? Choix : « Lancer le projet » → Scène 8 ; « Voir un autre profil » → Scène 4. Animation : un schéma d’architecture se dessine bloc par bloc, des flux lumineux circulent entre les services, puis les boutons apparaissent.',
+      'Scène 7 (12 s) interactive : Version utilisateur final — un quotidien simplifié, des économies visibles dès le premier mois ; prêt à lancer le projet ? Choix : « Lancer le projet » → Scène 8 ; « Voir un autre profil » → Scène 4. Animation : un téléphone affiche l’application, des notifications d’économies s’empilent avec un léger rebond, puis les boutons apparaissent.',
+      'Scène 8 (8 s) : Une vidéo pour tous vos clients — avec SparkGen, Léa présente son projet à chacun en quelques minutes : écrivez votre script, SparkGen fait le reste. Animation : les trois silhouettes de clients s’illuminent ensemble, le logo SparkGen se pose au centre et le slogan s’écrit lettre par lettre.',
     ].join('\n'),
   },
 ];
