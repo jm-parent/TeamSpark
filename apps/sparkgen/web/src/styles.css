@@ -629,6 +629,11 @@ body {
   cursor: default;
 }
 
+/* Le bandeau de progression est absolu en haut : les squelettes descendent sous lui. */
+.tl-skeleton-view .tl-canvas {
+  top: 48px;
+}
+
 .tl-node.tl-skeleton {
   pointer-events: none;
 }
