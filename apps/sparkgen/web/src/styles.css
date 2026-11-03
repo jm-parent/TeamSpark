@@ -636,6 +636,7 @@ body {
 
 .tl-node.tl-skeleton {
   pointer-events: none;
+  --aura: rgba(255, 255, 255, 0.22);
 }
 
 .tl-skeleton-bar {
