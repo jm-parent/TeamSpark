@@ -339,6 +339,8 @@ export type InteractiveState = {
   durationMs?: number;
   segment?: number;
   segments?: number;
+  // Titre de la séquence en cours de rendu (absent entre deux séquences).
+  label?: string;
   error?: string;
 };
 export const startInteractive = (jobId: string) =>

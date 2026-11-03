@@ -76,6 +76,47 @@ function formatDuration(ms: number): string {
   return m > 0 ? `${m} min ${s} s` : `${s} s`;
 }
 
+type GenerationStep = { label: string; state: 'done' | 'current' | 'todo' };
+type GenerationView = { startedAt?: string; headline: string; live: string; percent: number; steps?: GenerationStep[] };
+
+// Avancement commun aux trois rendus. Seul le texte role="status" est annoncé, et il ne change qu'à chaque étape.
+function GenerationProgress({ startedAt, headline, live, percent, steps }: GenerationView) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const started = startedAt ? Date.parse(startedAt) : NaN;
+  return (
+    <div className="recap-progress gen-progress">
+      <div className="meter-head">
+        <div>
+          <b>{headline}</b>
+          {!Number.isNaN(started) && <small>Temps écoulé : {formatDuration(Math.max(0, now - started))}</small>}
+        </div>
+        <strong>{percent} %</strong>
+      </div>
+      <div className="meter" role="progressbar" aria-label="Avancement de la génération" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={headline}>
+        <i style={{ width: `${percent}%` }} />
+      </div>
+      {steps && (
+        <ol className="gen-steps">
+          {steps.map((step) => (
+            <li key={step.label} className={step.state} aria-current={step.state === 'current' ? 'step' : undefined}>
+              {step.label}
+              {step.state === 'done' && <span className="sr-only"> (terminé)</span>}
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="muted small" role="status">
+        {live}
+      </p>
+      <p className="muted small">Vous pouvez quitter cet écran : la génération continue.</p>
+    </div>
+  );
+}
+
 // Récapitulatif, rendu puis résultat : la phase vient de l'état serveur, relu pendant le rendu.
 export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => void }) {
   const [job, setJob] = useState<Job | null>(null);
@@ -85,6 +126,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   const [error, setError] = useState<string | null>(null);
   const [recapView, setRecapView] = useState<'arbre' | 'liste' | 'chemins'>('arbre');
   const [launching, setLaunching] = useState(false);
+  const [showRecap, setShowRecap] = useState(false);
   const notify = useNotify();
   const hasInteractive = job?.storyboard?.scenes.some((s) => s.type === 'interactive') ?? false;
 
@@ -206,21 +248,51 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
     </div>
   );
 
-  if (hfBusy && !rendering && !interactiveRendering) {
-    return (
-      <section className="panel">
-        <h2>Génération en cours</h2>
-        <p className="muted small" role="status">
-          La vidéo est en cours de composition. Cela peut prendre plusieurs minutes. Vous pouvez quitter cet écran : la génération continue.
-        </p>
-        <HyperframesDetails hyperframes={hf} events={hfStatus.events} />
-        {error && <p className="alert" role="alert">{error}</p>}
-        <div className="actions">
-          <Button appearance="secondary" onClick={onBack}>Retour au storyboard</Button>
-        </div>
-      </section>
-    );
-  }
+  const hfPhase = hfStatus.events.reduce((n, e) => (e.type === 'phase' ? Math.max(n, e.id) : n), 0);
+  const interactiveTotal = interactive?.segments ?? interactiveStatus.segments ?? 0;
+  const interactiveDone = interactive?.segment ?? 0;
+  const assembling = interactiveTotal > 0 && interactiveDone >= interactiveTotal;
+  const progress: GenerationView | null = interactiveRendering
+    ? {
+        startedAt: interactive?.startedAt,
+        headline: assembling
+          ? 'Assemblage du lecteur et du ZIP'
+          : interactive?.label
+            ? `Séquence ${interactiveDone + 1} / ${interactiveTotal} : ${interactive.label}`
+            : interactiveDone > 0
+              ? `Séquence ${interactiveDone} / ${interactiveTotal} terminée`
+              : 'Démarrage…',
+        live: assembling
+          ? 'Génération en cours : assemblage du lecteur et du ZIP.'
+          : `Génération en cours : ${interactiveDone} / ${interactiveTotal} séquences terminées.`,
+        percent: interactiveTotal ? Math.round((interactiveDone / interactiveTotal) * 100) : 0,
+        steps: [
+          { label: 'Rendu des séquences', state: assembling ? 'done' : 'current' },
+          { label: 'Assemblage du lecteur et du ZIP', state: assembling ? 'current' : 'todo' },
+        ],
+      }
+    : hfBusy
+      ? {
+          startedAt: hf?.startedAt,
+          headline: hfPhase > 0 ? `Étape ${hfPhase} / ${HF_PHASES.length} : ${HF_PHASES[hfPhase - 1]}` : 'Démarrage…',
+          live:
+            hfPhase > 0
+              ? `La vidéo est en cours de composition : ${HF_PHASES[hfPhase - 1]}. Cela peut prendre plusieurs minutes.`
+              : 'La vidéo est en cours de composition. Cela peut prendre plusieurs minutes.',
+          percent: Math.round((Math.max(hfPhase - 1, 0) / HF_PHASES.length) * 100),
+          steps: HF_PHASES.map((name, i) => ({
+            label: name,
+            state: i + 1 < hfPhase ? 'done' : i + 1 === hfPhase ? 'current' : 'todo',
+          })),
+        }
+      : videoRendering
+        ? {
+            startedAt: video?.startedAt,
+            headline: frames ? `Image ${count(frame)} sur ${count(frames)}` : 'Préparation du rendu…',
+            live: 'Rendu de la vidéo en cours.',
+            percent,
+          }
+        : null;
 
   if (!hasInteractive && hfDone && !generationBusy) {
     return (
@@ -265,32 +337,21 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
 
   return (
     <section className="panel recap-panel">
-      <h2>{(hasInteractive ? interactive : hf)?.status === 'error' ? 'Échec de la génération' : 'Récapitulatif'}</h2>
+      <h2>{generationBusy ? 'Génération en cours' : (hasInteractive ? interactive : hf)?.status === 'error' ? 'Échec de la génération' : 'Récapitulatif'}</h2>
       {video?.status === 'error' && (
         <p className="alert" role="alert">
           {video.error ?? 'Le rendu a échoué.'}
         </p>
       )}
-      {interactiveRendering ? (
-        <p className="muted small" role="status">
-          Génération en cours : {interactive?.segment ?? 0} / {interactive?.segments ?? interactiveStatus.segments} séquences vidéo terminées.
-          Vous pouvez quitter cet écran : la génération continue.
-        </p>
-      ) : videoRendering ? (
-        <div className="recap-progress">
-          <div className="meter-head">
-            <div>
-              <b>Avancement global</b>
-              <small role="status">{frames ? `Image ${count(frame)} sur ${count(frames)} en cours` : 'Préparation du rendu…'}</small>
-            </div>
-            <strong>{percent}%</strong>
-          </div>
-          <div className="meter" role="progressbar" aria-label="Avancement du rendu" aria-valuemin={0} aria-valuemax={frames || 1} aria-valuenow={frame}>
-            <i style={{ width: `${percent}%` }} />
-          </div>
-          <p className="muted small">Le rendu peut prendre plusieurs minutes. Vous pouvez quitter cet écran : il continue.</p>
+      {progress && <GenerationProgress {...progress} />}
+      {generationBusy && (
+        <div className="actions">
+          <Button appearance="secondary" aria-expanded={showRecap} onClick={() => setShowRecap((v) => !v)}>
+            {showRecap ? 'Masquer le récapitulatif' : 'Relire le récapitulatif'}
+          </Button>
         </div>
-      ) : (
+      )}
+      {(!generationBusy || showRecap) && (
       <>
       <div className="recap-tabs" role="tablist" aria-label="Affichage du récapitulatif" onKeyDown={(e) => {
         if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;

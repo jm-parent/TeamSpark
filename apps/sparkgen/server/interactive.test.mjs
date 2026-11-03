@@ -109,6 +109,32 @@ test('les zones mesurées sur la vidéo sont reprises dans le manifeste', async 
   }
 });
 
+test('la progression annonce le titre de la séquence avant son rendu', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sparkgen-interactive-'));
+  try {
+    const plan = planStory({
+      scenes: [
+        s('q', { type: 'interactive', choix: [{ libelle: 'Oui', cible: 'a' }, { libelle: 'Non', cible: 'b' }] }),
+        s('a', { suivant: null }),
+        s('b', { suivant: null }),
+      ],
+      sorties: [],
+    });
+    const progress = [];
+    await renderInteractive({
+      jobDir: dir,
+      plan,
+      readFile: () => Buffer.alloc(0),
+      onProgress: (p) => progress.push(p),
+      render: async () => ({ zones: [{ x: 10, y: 40, w: 20, h: 15 }, { x: 60, y: 40, w: 20, h: 15 }] }),
+    });
+    assert.deepEqual(progress[0], { segment: 0, segments: plan.segments.length, label: 'q' });
+    assert.deepEqual(progress.at(-1), { segment: plan.segments.length, segments: plan.segments.length });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('un choix sans zone repérée fait échouer la génération interactive', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'sparkgen-interactive-'));
   try {

@@ -94,6 +94,13 @@ for (const interactive of [false, true]) {
       }
       await expect.poll(() => launches).toEqual(failure ? [mode, mode] : [mode]);
       await expect(page.getByRole('status').filter({ hasText: /Génération en cours|vidéo est en cours de composition/ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Génération en cours', exact: true })).toBeVisible();
+      await expect(page.getByRole('progressbar', { name: 'Avancement de la génération' })).toBeVisible();
+      await expect(page.getByRole('tablist')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Relire le récapitulatif', exact: true }).click();
+      await expect(page.getByRole('tablist')).toBeVisible();
+      await page.getByRole('button', { name: 'Masquer le récapitulatif', exact: true }).click();
+      await expect(page.getByRole('tablist')).toHaveCount(0);
       await expect(generate).toHaveCount(0);
       if (failure) {
         await expect(page.getByText('Suivi temporairement indisponible.')).toBeVisible();

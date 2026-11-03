@@ -1495,9 +1495,57 @@ a.button.secondary {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .recap-progress .meter i {
+    transition: none;
+  }
+
   .recap-progress .meter i::after {
     animation: none;
   }
+}
+
+/* Étapes de la génération : puce pleine = terminée, anneau épais = en cours, anneau fin = à venir. */
+.gen-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gen-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.gen-steps li::before {
+  content: '';
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--line-hi);
+  border-radius: 50%;
+}
+
+.gen-steps li.done {
+  color: var(--text);
+}
+
+.gen-steps li.done::before {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.gen-steps li.current {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.gen-steps li.current::before {
+  border: 3px solid var(--accent);
 }
 
 .recap-tree-wrap {
