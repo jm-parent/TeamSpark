@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './index.mjs';
-import { createUsageStore } from './usage.mjs';
+import { buildRecord, createUsageStore } from './usage.mjs';
 import { createSessions } from './sessions.mjs';
 import { endJob } from './jobs.mjs';
 import { storyboard } from './storyboard.fixture.mjs';
@@ -252,6 +252,20 @@ test('une amélioration est archivée, même en échec ; statistiques et CSV ré
   const bytes = Buffer.from(await csv.arrayBuffer());
   assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
   assert.match(bytes.toString('utf8'), /^\uFEFFdate;login;type;statut;scenes;appels;jetons_entree;jetons_sortie;aiu\r\n.*;user14;improve;done;0;1;1;2;1,0000\r\n/s);
+});
+
+test('l’estimation de séquence est la moyenne des séquences archivées, nulle sans mesure', async () => {
+  const dir = mkdtempSync(join(here, '.index-test-estimate-'));
+  try {
+    const store = createUsageStore({ dir });
+    const app = makeApp({ usageStore: store }, 20);
+    const read = async () => (await app.request('/api/sparkgen/estimates/sequence').then((r) => r.json())).ms;
+    assert.equal(await read(), null);
+    await store.archive(buildRecord({ id: randomUUID(), account: 'acc20', login: 'user20', kind: 'interactive', status: 'done', events: [], timings: { 'segment-1': 10000, 'segment-2': 30000 } }));
+    assert.equal(await read(), 20000);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 const send = (app, method, path, body) =>

@@ -1489,7 +1489,7 @@ a.button.secondary {
   overflow: hidden;
   background: linear-gradient(90deg, var(--accent), var(--accent-hi));
   box-shadow: 0 0 12px var(--accent-glow);
-  transition: width 0.4s;
+  transition: width 0.5s linear;
 }
 
 .recap-progress .meter i::after {

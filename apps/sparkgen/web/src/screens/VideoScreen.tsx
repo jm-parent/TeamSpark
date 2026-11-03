@@ -7,6 +7,7 @@ import {
   getHyperframes,
   getInteractive,
   getJob,
+  getSequenceEstimate,
   getVideo,
   hyperframesFileUrl,
   interactiveFileUrl,
@@ -20,6 +21,7 @@ import {
   type Job,
   type VideoStatus,
 } from '../api.ts';
+import { creepPercent } from '../progressEstimate.ts';
 import { useNotify } from '../notify.tsx';
 
 const POLL_MS = 1500;
@@ -77,16 +79,26 @@ function formatDuration(ms: number): string {
 }
 
 type GenerationStep = { label: string; state: 'done' | 'current' | 'todo' };
-type GenerationView = { startedAt?: string; headline: string; live: string; percent: number; steps?: GenerationStep[] };
+type GenerationView = {
+  startedAt?: string;
+  headline: string;
+  live: string;
+  percent: number;
+  steps?: GenerationStep[];
+  // Avancement estimé entre deux étapes réelles, à partir de la durée moyenne d’une séquence.
+  creep?: { from: number; to: number; since: string; averageMs: number };
+};
 
 // Avancement commun aux trois rendus. Seul le texte role="status" est annoncé, et il ne change qu'à chaque étape.
-function GenerationProgress({ startedAt, headline, live, percent, steps }: GenerationView) {
+function GenerationProgress({ startedAt, headline, live, percent, steps, creep }: GenerationView) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
+    const id = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(id);
   }, []);
   const started = startedAt ? Date.parse(startedAt) : NaN;
+  const exact = creep ? creepPercent(creep.from, creep.to, now - Date.parse(creep.since), creep.averageMs) : percent;
+  const shown = Math.floor(exact);
   return (
     <div className="recap-progress gen-progress">
       <div className="meter-head">
@@ -94,10 +106,10 @@ function GenerationProgress({ startedAt, headline, live, percent, steps }: Gener
           <b>{headline}</b>
           {!Number.isNaN(started) && <small>Temps écoulé : {formatDuration(Math.max(0, now - started))}</small>}
         </div>
-        <strong>{percent} %</strong>
+        <strong>{shown} %</strong>
       </div>
-      <div className="meter" role="progressbar" aria-label="Avancement de la génération" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={headline}>
-        <i style={{ width: `${percent}%` }} />
+      <div className="meter" role="progressbar" aria-label="Avancement de la génération" aria-valuemin={0} aria-valuemax={100} aria-valuenow={shown} aria-valuetext={headline}>
+        <i style={{ width: `${exact}%` }} />
       </div>
       {steps && (
         <ol className="gen-steps">
@@ -127,6 +139,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   const [recapView, setRecapView] = useState<'arbre' | 'liste' | 'chemins'>('arbre');
   const [launching, setLaunching] = useState(false);
   const [showRecap, setShowRecap] = useState(false);
+  const [averageSequenceMs, setAverageSequenceMs] = useState<number | null>(null);
   const notify = useNotify();
   const hasInteractive = job?.storyboard?.scenes.some((s) => s.type === 'interactive') ?? false;
 
@@ -135,6 +148,8 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
     getVideo(jobId).then(setStatus).catch((e) => setError(errorMessage(e)));
     getHyperframes(jobId).then(setHfStatus).catch((e) => setError(errorMessage(e)));
     getInteractive(jobId).then(setInteractiveStatus).catch((e) => setError(errorMessage(e)));
+    // Facultatif : sans estimation, la barre reste aux étapes réelles.
+    getSequenceEstimate().then((estimate) => setAverageSequenceMs(estimate.ms)).catch(() => {});
   }, [jobId]);
 
   const rendering = status?.video?.status === 'rendering';
@@ -266,6 +281,15 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
           ? 'Génération en cours : assemblage du lecteur et du ZIP.'
           : `Génération en cours : ${interactiveDone} / ${interactiveTotal} séquences terminées.`,
         percent: interactiveTotal ? Math.round((interactiveDone / interactiveTotal) * 100) : 0,
+        creep:
+          interactiveTotal > 0 && !assembling && interactive?.segmentStartedAt && averageSequenceMs
+            ? {
+                from: (interactiveDone / interactiveTotal) * 100,
+                to: ((interactiveDone + 1) / interactiveTotal) * 100,
+                since: interactive.segmentStartedAt,
+                averageMs: averageSequenceMs,
+              }
+            : undefined,
         steps: [
           { label: 'Rendu des séquences', state: assembling ? 'done' : 'current' },
           { label: 'Assemblage du lecteur et du ZIP', state: assembling ? 'current' : 'todo' },

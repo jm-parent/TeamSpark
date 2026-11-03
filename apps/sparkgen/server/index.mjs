@@ -969,6 +969,12 @@ export function createApp({
     });
   });
 
+  // Durée moyenne d'une séquence interactive, toutes générations confondues : un seul nombre, sans donnée personnelle.
+  api.get('/estimates/sequence', async (c) => {
+    const { sequence } = averagesOf(await usageStore.all());
+    return c.json({ ms: sequence.samples > 0 ? sequence.ms : null });
+  });
+
   // Consommation de toutes les générations, par compte. Réservé aux administrateurs (STUDIO_ADMINS).
   api.get('/admin/stats', async (c) => {
     if (!isAdmin(c.get('user').login)) return c.json({ error: 'Réservé aux administrateurs.' }, 403);

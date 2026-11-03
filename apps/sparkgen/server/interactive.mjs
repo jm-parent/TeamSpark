@@ -270,8 +270,8 @@ export async function renderInteractive({ jobDir, plan, render, emit = () => {},
   const total = plan.segments.length;
   for (const [k, seg] of plan.segments.entries()) {
     emit({ type: 'log', text: `Segment ${k + 1}/${total}` });
-    onProgress({ segment: k, segments: total, label: seg.scenes[0]?.titre });
     const segmentStarted = Date.now();
+    onProgress({ segment: k, segments: total, label: seg.scenes[0]?.titre, segmentStartedAt: new Date(segmentStarted).toISOString() });
     const { zones } = await render({ scenes: seg.scenes, output: join(jobDir, segmentFile(k)), labels: seg.choix.map((c) => c.libelle) });
     emit({ type: 'timing', step: `segment-${k + 1}`, durationMs: Date.now() - segmentStarted });
     const missing = seg.choix.filter((_, i) => !zones?.[i]).map((c) => `« ${c.libelle} »`);

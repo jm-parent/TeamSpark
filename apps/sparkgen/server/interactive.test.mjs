@@ -128,7 +128,9 @@ test('la progression annonce le titre de la séquence avant son rendu', async ()
       onProgress: (p) => progress.push(p),
       render: async () => ({ zones: [{ x: 10, y: 40, w: 20, h: 15 }, { x: 60, y: 40, w: 20, h: 15 }] }),
     });
-    assert.deepEqual(progress[0], { segment: 0, segments: plan.segments.length, label: 'q' });
+    const { segmentStartedAt, ...first } = progress[0];
+    assert.deepEqual(first, { segment: 0, segments: plan.segments.length, label: 'q' });
+    assert.ok(!Number.isNaN(Date.parse(segmentStartedAt)));
     assert.deepEqual(progress.at(-1), { segment: plan.segments.length, segments: plan.segments.length });
   } finally {
     rmSync(dir, { recursive: true, force: true });

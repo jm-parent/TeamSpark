@@ -341,6 +341,8 @@ export type InteractiveState = {
   segments?: number;
   // Titre de la séquence en cours de rendu (absent entre deux séquences).
   label?: string;
+  // Début du rendu de la séquence en cours, sert à estimer l’avancement entre deux étapes.
+  segmentStartedAt?: string;
   error?: string;
 };
 export const startInteractive = (jobId: string) =>
@@ -348,6 +350,9 @@ export const startInteractive = (jobId: string) =>
 export const getInteractive = (jobId: string) =>
   request<{ interactive: InteractiveState | null; segments: number | null }>(`/jobs/${encodeURIComponent(jobId)}/interactive`, {}, 'Lecture du storyboard interactif impossible.');
 export const interactiveFileUrl = (jobId: string) => `${BASE}/jobs/${encodeURIComponent(jobId)}/interactive/file`;
+// Durée moyenne d’une séquence (toutes générations récentes), null tant qu’aucune n’a été mesurée.
+export const getSequenceEstimate = () =>
+  request<{ ms: number | null }>('/estimates/sequence', {}, 'Lecture de l’estimation impossible.');
 
 // Remplace la liste des fins du storyboard.
 export const updateSorties = (jobId: string, sorties: Sortie[]) =>
