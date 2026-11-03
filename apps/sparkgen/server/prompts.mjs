@@ -20,7 +20,8 @@ const DATA_RULE =
 const SCRIPT_FORMAT = [
   'Format d’un script :',
   '- une ligne « Thème : … » (ambiance, couleurs, style visuel) ;',
-  '- une ligne par scène : « Scène N (durée en s) : titre — ce qui se passe. Animation : … ».',
+  '- une ligne par scène : « Scène N (durée en s) : titre — ce qui se passe. Animation : … » ;',
+  '- une scène interactive, où le spectateur choisit : « Scène N (durée en s) interactive : question posée au spectateur. Choix : « libellé » → Scène M ; « libellé » → Scène K. Animation : … ». Elle compte 2 à 4 choix.',
 ].join('\n');
 
 export function buildImproveScriptPrompt({ script = '' } = {}) {
@@ -31,7 +32,8 @@ export function buildImproveScriptPrompt({ script = '' } = {}) {
     SCRIPT_FORMAT,
     `Chaque scène dure de ${STORYBOARD_LIMITS.sceneMin} à ${STORYBOARD_LIMITS.sceneMax} secondes ; la durée totale ne dépasse pas ${STORYBOARD_LIMITS.totalMax} secondes ; au plus ${STORYBOARD_LIMITS.scenesMax} scènes.`,
     'Conserve les durées, animations et thème déjà indiqués ; complète ceux qui manquent. Écris dans la langue du script (français par défaut).',
-    'Si une scène propose un choix au spectateur ou deux sorties, rends chaque option explicite : libellé court et scène d’arrivée (par exemple « Oui → scène 2a »). N’invente aucun choix absent du script.',
+    'Repère les scènes où le spectateur doit choisir : un choix ou deux sorties déjà décrits dans le script, ou une question qui gagne à être posée au spectateur. Écris-les au format « interactive » avec un libellé court et la scène d’arrivée de chaque option.',
+    'Ne transforme une scène en interactive que si le choix apporte au message ; sinon garde-la classique. Chaque option pointe vers une scène du script amélioré ; si son arrivée n’est pas claire, écris « sans suite » plutôt que d’inventer un lien.',
     '',
     `<script>\n${fence(script)}\n</script>`,
     '',
