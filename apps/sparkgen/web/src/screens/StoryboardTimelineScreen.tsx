@@ -53,6 +53,8 @@ const THUMB_H = 124;
 const THUMB_PAD_B = 10;
 const DRAG_THRESHOLD = 4;
 const MENU_OFFSET = 12;
+// Doit rester égal à MOCKUP_CONCURRENCY côté serveur (server/worker.mjs).
+const MOCKUP_PARALLEL = 4;
 
 type Gesture =
   | { type: 'move'; id: string; startX: number; startY: number; origX: number; origY: number; moved: boolean }
@@ -563,11 +565,11 @@ export function StoryboardTimelineScreen({
 
   const openMenuNode = menu ? nodes.find((n) => n.id === menu.id) : undefined;
 
-  // Le worker génère les maquettes dans l'ordre : la première sans html est celle en cours.
-  const firstMissingId = scenes.find((s) => !s.html)?.id;
+  // Le worker génère les maquettes par lots de MOCKUP_PARALLEL (voir server/worker.mjs) : les premières scènes sans html sont en cours.
+  const inProgressIds = new Set(scenes.filter((s) => !s.html).slice(0, MOCKUP_PARALLEL).map((s) => s.id));
   const thumbStatus = (sceneId: string) => {
     if (!generating) return 'Pas de maquette : clic droit › Générer la maquette';
-    return sceneId === firstMissingId ? 'Génération en cours…' : 'En attente de génération';
+    return inProgressIds.has(sceneId) ? 'Génération en cours…' : 'En attente de génération';
   };
 
   // Bloc Actions du panneau : barre d'icônes en tête, sorties en liste dessous.
