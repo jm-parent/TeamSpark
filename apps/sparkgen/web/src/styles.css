@@ -1394,6 +1394,15 @@ a.button {
     width: 100%;
     gap: 8px;
   }
+
+  .gen-toggle,
+  .recap-back {
+    width: 100%;
+  }
+
+  .recap-back {
+    margin-left: 0;
+  }
 }
 
 a.button.secondary {

@@ -346,7 +346,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
       {progress && <GenerationProgress {...progress} />}
       {generationBusy && (
         <div className="actions">
-          <Button appearance="secondary" aria-expanded={showRecap} onClick={() => setShowRecap((v) => !v)}>
+          <Button appearance="secondary" className="gen-toggle" aria-expanded={showRecap} onClick={() => setShowRecap((v) => !v)}>
             {showRecap ? 'Masquer le récapitulatif' : 'Relire le récapitulatif'}
           </Button>
         </div>
