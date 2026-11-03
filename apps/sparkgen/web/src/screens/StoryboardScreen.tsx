@@ -111,6 +111,8 @@ function SceneMedia({ scene, generating }: { scene: Scene; generating: boolean }
 }
 
 const EMPTY_THEME: Theme = { nom: '', couleurs: [], ambiance: '' };
+// Durée du relais squelette → storyboard : la timeline réelle commence à 120 ms, ses nœuds finissent vers 500 ms (voir styles.css).
+const HANDOFF_MS = 520;
 
 export function StoryboardScreen({ jobId, step }: { jobId: string; step: 'design' | 'timeline' }) {
   const navigate = useNavigate();
@@ -185,6 +187,23 @@ export function StoryboardScreen({ jobId, step }: { jobId: string; step: 'design
     if (ecranReel && ecranReel !== step) navigate(cheminJob(jobId, ecranReel), { replace: true });
   }, [ecranReel, step, jobId, navigate]);
 
+  // Relais squelette → storyboard : le squelette s'efface pendant que la vraie timeline apparaît. Les dépendances sont des booléens, car le job est relu à chaque poll.
+  const hasStoryboard = !!storyboard;
+  const skeletonShown = !hasStoryboard && !!pendingDesign;
+  const [handoff, setHandoff] = useState(false);
+  const skeletonWasShown = useRef(false);
+  useEffect(() => {
+    if (skeletonShown) {
+      skeletonWasShown.current = true;
+      return;
+    }
+    if (!hasStoryboard || !skeletonWasShown.current) return;
+    skeletonWasShown.current = false;
+    setHandoff(true);
+    const id = window.setTimeout(() => setHandoff(false), HANDOFF_MS);
+    return () => window.clearTimeout(id);
+  }, [skeletonShown, hasStoryboard]);
+
   if (finished && job.status !== 'done' && !storyboard) {
     return (
       <div key="failed" className="sb-view">
@@ -249,7 +268,12 @@ export function StoryboardScreen({ jobId, step }: { jobId: string; step: 'design
   ) : null;
 
   return (
-    <div key="timeline" className="sb-view">
+    <div key="timeline" className={handoff ? 'sb-view sb-view-handoff' : 'sb-view'}>
+      {handoff && (
+        <div className="sb-skeleton-ghost" aria-hidden="true">
+          <StoryboardSkeletonTimeline statusSlot={null} />
+        </div>
+      )}
       {viewBar}
       {job?.status === 'error' && <p className="alert" role="alert">{job.error ?? 'La génération a échoué.'}</p>}
       {job?.status === 'cancelled' && <p className="alert" role="alert">Génération annulée : les maquettes restantes ne seront pas créées.</p>}

@@ -1079,6 +1079,53 @@ a.button {
   to { opacity: 1; translate: none; }
 }
 
+/* Relais squelette → storyboard : le squelette s'efface vite, puis la timeline réelle apparaît en fondu et ses nœuds se posent. Opacité et transform seulement. */
+.sb-view.sb-view-handoff {
+  position: relative;
+  animation: sb-handoff-in 320ms ease-out 120ms backwards;
+}
+
+.sb-view-handoff .tl-node {
+  animation-delay: 120ms;
+}
+
+.sb-skeleton-ghost {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  animation: sb-skeleton-out 200ms ease-in forwards;
+}
+
+.sb-skeleton-ghost .tl-screen {
+  height: 100%;
+}
+
+.sb-skeleton-ghost .tl-top-dock {
+  display: none;
+}
+
+@keyframes sb-handoff-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sb-skeleton-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-view.sb-view-handoff,
+  .sb-view-handoff .tl-node {
+    animation: none;
+  }
+
+  .sb-skeleton-ghost {
+    display: none;
+  }
+}
+
 .tl-toast p {
   margin: 0 0 6px;
 }

@@ -25,8 +25,18 @@ Après le choix du design, l'utilisateur voyait l'écran intermédiaire « Réda
 - `apps/sparkgen/web/src/screens/StoryboardWaiting.tsx` : supprimé.
 - `apps/sparkgen/web/src/styles.css` : styles `.sb-progress*` et `.tl-skeleton*` ; ancien bloc d'attente retiré.
 
+## Transition squelettes → storyboard
+
+- Quand le storyboard arrive alors que les squelettes étaient affichés, la vue réelle reçoit `sb-view-handoff` : elle apparaît en fondu (320 ms, délai de 120 ms).
+- Les nœuds réels suivent le même délai (`.sb-view-handoff .tl-node`).
+- Les squelettes restent en superposition (`.sb-skeleton-ghost`) et disparaissent en fondu sur 200 ms.
+- La classe est retirée après `HANDOFF_MS` (520 ms), une fois les animations terminées.
+- Seule l'opacité est animée. `prefers-reduced-motion` désactive l'animation et masque le fantôme.
+- L'effet dépend de booléens (`skeletonShown`, `hasStoryboard`), et non de l'objet `storyboard` : `useJob` le remplace à chaque poll.
+
 ## Vérification
 
 - `npm run build` (tsc + vite) : OK.
-- `npm test` : 159 tests OK.
-- Non vérifié dans un navigateur : le parcours choix du design → timeline, et la conservation de `pendingDesign` lors du changement de route (les deux routes rendent le même `StoryboardRoute`, clé `jobId`).
+- `npm test` : OK.
+- Navigateur (mock avec délai de 12 s) : le parcours script → design → squelettes fonctionne. Les squelettes ne chevauchent plus la barre de progression. La transition change bien les opacités (fantôme 1 → 0, vue 0 → 1) puis retire la classe.
+- Non vérifié : le rendu exact image par image de la transition (l'échantillonnage était grossier).
