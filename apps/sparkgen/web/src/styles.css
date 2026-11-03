@@ -1353,6 +1353,10 @@ a.button {
   min-height: 240px;
 }
 
+.recap-panel--compact {
+  min-height: 0;
+}
+
 .recap-actions button:not(:disabled):hover {
   filter: brightness(1.1);
 }

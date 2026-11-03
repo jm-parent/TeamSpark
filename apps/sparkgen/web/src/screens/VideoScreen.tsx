@@ -336,7 +336,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   }
 
   return (
-    <section className="panel recap-panel">
+    <section className={`panel recap-panel${generationBusy && !showRecap ? ' recap-panel--compact' : ''}`}>
       <h2>{generationBusy ? 'Génération en cours' : (hasInteractive ? interactive : hf)?.status === 'error' ? 'Échec de la génération' : 'Récapitulatif'}</h2>
       {video?.status === 'error' && (
         <p className="alert" role="alert">
