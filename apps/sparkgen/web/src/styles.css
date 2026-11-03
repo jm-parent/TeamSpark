@@ -105,23 +105,18 @@ body {
   border: 1px dashed #3a3f4a;
 }
 
-/* Attente de génération : l'image reste en fond, sa lueur respire (transform et opacity seulement). */
+/* Attente de génération : la pluie de code (MatrixRain) remplit la vignette, le libellé reste par-dessus. */
 .tl-thumb-generating {
   position: absolute;
   inset: 0;
   overflow: hidden;
-}
-
-.tl-thumb-generating::before {
-  content: '';
-  position: absolute;
-  inset: -4%;
-  background: url('./assets/generation-wait.png') center / cover no-repeat;
-  animation: tl-generating-breathe 5s ease-in-out infinite;
+  isolation: isolate;
+  background: #000;
 }
 
 .tl-thumb-generating-label {
   position: absolute;
+  z-index: 1;
   left: 50%;
   bottom: 10px;
   transform: translateX(-50%);
@@ -130,18 +125,6 @@ body {
   background: rgba(11, 13, 18, 0.75);
   color: var(--text);
   white-space: nowrap;
-}
-
-@keyframes tl-generating-breathe {
-  0%, 100% { opacity: 0.7; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.04); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tl-thumb-generating::before {
-    animation: none;
-    opacity: 1;
-  }
 }
 
 .tl-legend {
@@ -264,13 +247,7 @@ body {
   aspect-ratio: 16 / 9;
 }
 
-/* Pluie de code (MatrixRain) : fond noir, canevas peint sous le contenu. */
-.tl-matrix {
-  isolation: isolate;
-  background-color: #000;
-  background-image: none;
-}
-
+/* Pluie de code (MatrixRain) : le canevas est peint sous le contenu de son hôte, qui doit créer son propre contexte d'empilement. */
 .matrix-rain {
   position: absolute;
   inset: 0;
@@ -278,16 +255,6 @@ body {
   height: 100%;
   z-index: -1;
   pointer-events: none;
-}
-
-.tl-matrix .tl-edit-close {
-  color: #d4ffd9;
-  background: rgba(0, 0, 0, 0.55);
-  border-color: rgba(40, 255, 90, 0.45);
-}
-
-.tl-matrix .tl-edit-close:hover {
-  background: rgba(40, 255, 90, 0.18);
 }
 
 .tl-canvas {
@@ -2140,18 +2107,6 @@ a.button.secondary {
   .dash-ring-fill {
     transition: none;
   }
-
-  .maquette-loader-card,
-  .maquette-loader-shimmer,
-  .maquette-loader-step,
-  .maquette-loader-step::before,
-  .maquette-loader-dot {
-    animation: none;
-  }
-
-  .maquette-loader-scan {
-    display: none;
-  }
 }
 
 
@@ -2190,304 +2145,23 @@ a.button.secondary {
   font-size: 0.9rem;
 }
 
-.preview-placeholder.painting {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  box-sizing: border-box;
-}
-
-.maquette-loader {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.45rem;
-}
-
-.maquette-loader-card {
-  position: relative;
-  width: 300px;
-  padding: 0.5rem;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(14, 19, 29, 0.9);
-  box-shadow: 0 0 24px rgba(245, 158, 11, 0.15);
+.preview-placeholder.matrix-host {
   overflow: hidden;
-  animation: maquette-float 4s ease-in-out infinite;
+  isolation: isolate;
+  background: #000;
+  color: var(--text);
 }
 
-@keyframes maquette-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-4px);
-  }
-}
-
-.maquette-loader-scan {
+.preview-placeholder-label {
   position: absolute;
-  left: 0;
-  right: 0;
-  height: 28%;
-  background: linear-gradient(to bottom, transparent, rgba(251, 191, 36, 0.15), transparent);
-  border-bottom: 1px solid rgba(251, 191, 36, 0.4);
-  pointer-events: none;
-  animation: maquette-scan 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
-@keyframes maquette-scan {
-  0% {
-    top: -15%;
-    opacity: 0;
-  }
-  25%,
-  75% {
-    opacity: 0.9;
-  }
-  100% {
-    top: 115%;
-    opacity: 0;
-  }
-}
-
-.maquette-loader-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: 0.4rem;
-  margin-bottom: 0.4rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-}
-
-.maquette-loader-dots {
-  display: flex;
-  gap: 4px;
-}
-
-.maquette-loader-dots i {
-  display: block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-
-.maquette-loader-dots i:nth-child(1) {
-  background: rgba(244, 63, 94, 0.7);
-}
-
-.maquette-loader-dots i:nth-child(2) {
-  background: rgba(245, 158, 11, 0.7);
-}
-
-.maquette-loader-dots i:nth-child(3) {
-  background: rgba(16, 185, 129, 0.7);
-}
-
-.maquette-loader-file {
-  padding: 1px 8px;
+  z-index: 1;
+  left: 50%;
+  bottom: 12%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(255, 255, 255, 0.04);
-  font-family: monospace;
-  font-size: 0.6rem;
-  color: var(--muted);
-}
-
-.maquette-loader-body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.45rem;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  background-color: rgba(0, 0, 0, 0.2);
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-  background-size: 16px 16px;
-}
-
-.maquette-loader-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.maquette-loader-bar {
-  display: block;
-  height: 6px;
-  width: 40%;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.15);
-}
-
-.maquette-loader-bar-title {
-  width: 45%;
-  height: 8px;
-  animation: maquette-pulse 2s ease-in-out infinite;
-}
-
-.maquette-loader-bar-short {
-  width: 60%;
-}
-
-.maquette-loader-tag {
-  width: 2.2rem;
-  height: 6px;
-  border-radius: 999px;
-  background: rgba(245, 158, 11, 0.3);
-  border: 1px solid rgba(245, 158, 11, 0.3);
-}
-
-@keyframes maquette-pulse {
-  0%,
-  100% {
-    opacity: 0.6;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-.maquette-loader-grid {
-  display: grid;
-  grid-template-columns: 7fr 5fr;
-  gap: 0.35rem;
-}
-
-.maquette-loader-asset {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 0.25rem;
-  height: 3.5rem;
-  padding: 0.3rem;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.04);
-  overflow: hidden;
-}
-
-.maquette-loader-icon {
-  width: 0.9rem;
-  height: 0.9rem;
-  border-radius: 4px;
-  background: rgba(37, 99, 235, 0.4);
-}
-
-.maquette-loader-shimmer {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  background: linear-gradient(90deg, #2563eb, #f59e0b, transparent);
-}
-
-.maquette-loader-side {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.maquette-loader-note {
-  height: 1.7rem;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.maquette-loader-note-amber {
-  box-shadow: inset 3px 0 0 rgba(245, 158, 11, 0.5);
-}
-
-.maquette-loader-note-blue {
-  box-shadow: inset 3px 0 0 rgba(56, 189, 248, 0.5);
-}
-
-.maquette-loader-timeline {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding-top: 0.4rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  font-family: monospace;
-  font-size: 0.55rem;
-  color: var(--muted);
-}
-
-.maquette-loader-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #fbbf24;
-  animation: maquette-pulse 1.5s ease-in-out infinite;
-}
-
-.maquette-loader-track {
-  flex: 1;
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.1);
-  overflow: hidden;
-}
-
-.maquette-loader-fill {
-  display: block;
-  width: 66%;
-  height: 100%;
-  background: linear-gradient(90deg, #2563eb, #f59e0b);
-}
-
-.maquette-loader-title {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #fff;
-}
-
-.maquette-loader-step {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.04);
-  font-family: monospace;
-  font-size: 0.6rem;
-  color: rgba(253, 230, 138, 0.9);
-  animation: maquette-fade 0.3s ease-out;
-}
-
-.maquette-loader-step::before {
-  content: '';
-  width: 0.6rem;
-  height: 0.6rem;
-  border: 2px solid rgba(251, 191, 36, 0.3);
-  border-top-color: #fbbf24;
-  border-radius: 50%;
-  animation: maquette-spin 0.9s linear infinite;
-}
-
-@keyframes maquette-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes maquette-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  background: rgba(11, 13, 18, 0.75);
+  white-space: nowrap;
 }
 
 .dot {

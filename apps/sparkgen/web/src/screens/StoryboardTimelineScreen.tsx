@@ -665,7 +665,7 @@ export function StoryboardTimelineScreen({
           ref={view.viewportRef}
           data-tour="timeline-canvas"
           hidden={editingScene !== null}
-          className={`tl-viewport tl-matrix${view.dragging ? ' is-dragging' : ''}`}
+          className={`tl-viewport${view.dragging ? ' is-dragging' : ''}`}
           onPointerDown={(e) => {
             setMenu(null);
             setLinkMenu(null);
@@ -675,7 +675,6 @@ export function StoryboardTimelineScreen({
           onPointerUp={view.viewportProps.onPointerUp}
           onPointerCancel={view.viewportProps.onPointerCancel}
         >
-          <MatrixRain />
           {(mockups || statusSlot) && (
             <div className="tl-top-dock" onPointerDown={(e) => e.stopPropagation()}>
               {mockups && (
@@ -834,6 +833,7 @@ export function StoryboardTimelineScreen({
                             <ScenePreview html={n.scene.html} title={n.scene.titre} />
                           ) : isGenerating(n.scene.id) ? (
                             <div className="tl-thumb-generating" role="img" aria-label="Génération en cours">
+                              <MatrixRain />
                               <span className="tl-thumb-generating-label small">Génération en cours…</span>
                             </div>
                           ) : (
@@ -926,8 +926,7 @@ export function StoryboardTimelineScreen({
         </div>
 
         {editingScene && (
-          <div className="tl-edit tl-matrix">
-            <MatrixRain />
+          <div className="tl-edit">
             <div className="tl-edit-head">
               <button
                 type="button"

@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { errorMessage, regenerateMockups, regenerateScene, updateTheme, validateTheme, type Scene, type Theme } from '../api.ts';
 import { cheminJob } from '../paths.ts';
+import { MatrixRain } from '../components/MatrixRain.tsx';
 import { ScenePreview } from '../components/ScenePreview.tsx';
 import { StoryboardTimelineScreen } from './StoryboardTimelineScreen.tsx';
 import { StoryboardProgress, StoryboardSkeletonTimeline } from './StoryboardSkeletonTimeline.tsx';
@@ -10,100 +11,20 @@ import { useJob } from '../useJob.ts';
 import { Button } from '@sparks/ui/Button';
 import { useNotify } from '../notify.tsx';
 
-const LOADER_STEPS = [
-  'Analyse intelligente du script...',
-  'Génération de la palette & styles...',
-  'Composition des scènes visuelles...',
-  'Finalisation des wireframes interactifs...',
-];
-
-// Maquette de chargement reprise de l'export Stitch ; ses styles sont dans les classes .maquette-loader* de styles.css.
-// Le loader est dessiné à taille fixe puis mis à l'échelle pour occuper 60 % de la zone (largeur et hauteur), en vignette comme en grand.
-const LOADER_ZONE_RATIO = 0.6;
-
-function PaintingLoader() {
-  const [step, setStep] = useState(0);
-  const [scale, setScale] = useState(1);
-  const rootRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const id = setInterval(() => setStep((s) => (s + 1) % LOADER_STEPS.length), 1800);
-    return () => clearInterval(id);
-  }, []);
-
-  // offsetWidth/offsetHeight ignorent le transform : on mesure la taille naturelle, pas la taille mise à l'échelle.
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    const zone = root?.parentElement;
-    if (!root || !zone) return;
-    const fit = () =>
-      setScale(
-        Math.min(
-          (zone.clientWidth * LOADER_ZONE_RATIO) / root.offsetWidth,
-          (zone.clientHeight * LOADER_ZONE_RATIO) / root.offsetHeight,
-        ),
-      );
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(zone);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div className="maquette-loader" role="status" ref={rootRef} style={{ transform: `scale(${scale})` }}>
-      <div className="maquette-loader-card">
-        <div className="maquette-loader-scan" />
-        <div className="maquette-loader-head">
-          <span className="maquette-loader-dots">
-            <i />
-            <i />
-            <i />
-          </span>
-          <span className="maquette-loader-file">scene_01.sparks</span>
-          <span />
-        </div>
-        <div className="maquette-loader-body">
-          <div className="maquette-loader-row">
-            <span className="maquette-loader-bar maquette-loader-bar-title" />
-            <span className="maquette-loader-tag" />
-          </div>
-          <div className="maquette-loader-grid">
-            <div className="maquette-loader-asset">
-              <span className="maquette-loader-icon" />
-              <span className="maquette-loader-bar maquette-loader-bar-short" />
-              <span className="maquette-loader-shimmer" />
-            </div>
-            <div className="maquette-loader-side">
-              <span className="maquette-loader-note maquette-loader-note-amber" />
-              <span className="maquette-loader-note maquette-loader-note-blue" />
-            </div>
-          </div>
-        </div>
-        <div className="maquette-loader-timeline">
-          <span className="maquette-loader-dot" />
-          <span className="maquette-loader-track">
-            <span className="maquette-loader-fill" />
-          </span>
-          <span>00:06</span>
-        </div>
-      </div>
-      <span className="maquette-loader-title">Maquette en cours…</span>
-      <span key={step} className="maquette-loader-step">
-        {LOADER_STEPS[step]}
-      </span>
-    </div>
-  );
-}
-
 // La maquette, avec un bouton par-dessus pour la sélectionner : l'iframe ne reçoit donc aucun clic.
 function SceneMedia({ scene, generating }: { scene: Scene; generating: boolean }) {
   return (
     <div className="preview">
       {scene.html ? (
         <ScenePreview html={scene.html} title={scene.titre} />
+      ) : generating ? (
+        <div className="preview-placeholder matrix-host" role="status">
+          <MatrixRain />
+          <span className="preview-placeholder-label">Maquette en cours…</span>
+        </div>
       ) : (
-        <div className={generating ? 'preview-placeholder painting' : 'preview-placeholder'}>
-          {generating ? <PaintingLoader /> : scene.html ? 'Maquette indisponible' : 'Scène vide : éditez-la pour générer sa maquette'}
+        <div className="preview-placeholder">
+          {scene.html ? 'Maquette indisponible' : 'Scène vide : éditez-la pour générer sa maquette'}
         </div>
       )}
     </div>
