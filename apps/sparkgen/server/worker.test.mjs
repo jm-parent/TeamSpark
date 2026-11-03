@@ -74,6 +74,36 @@ describe('plan', () => {
     const result = await producePlan({ ask: async () => '{}', script: 'S' });
     assert.equal(result.ok, false);
   });
+
+  test('une scène interactive garde ses choix ; une cible absente devient une sortie vide (null)', () => {
+    const reply = JSON.stringify({
+      theme: PLAN.theme,
+      scenes: [
+        { id: 's1', titre: 'Q', duree: 6, description: 'D', animation: 'A', type: 'interactive', choix: [{ libelle: 'Oui', cible: 's2' }, { libelle: 'Non' }] },
+        { id: 's2', titre: 'Oui', duree: 5, description: 'D', animation: 'A' },
+      ],
+    });
+    const { ok, value } = parsePlanReply(reply, 'S');
+    assert.equal(ok, true);
+    assert.equal(value.scenes[0].type, 'interactive');
+    assert.deepEqual(value.scenes[0].choix, [{ libelle: 'Oui', cible: 's2' }, { libelle: 'Non', cible: null }]);
+  });
+
+  test('un choix qui pointe vers une scène absente du plan déclenche un nouvel essai', async () => {
+    const invalid = { ...PLAN, scenes: [{ ...PLAN.scenes[0], type: 'interactive', choix: [{ libelle: 'Oui', cible: 's9' }, { libelle: 'Non', cible: null }] }, PLAN.scenes[1]] };
+    const valid = { ...PLAN, scenes: [{ ...PLAN.scenes[0], type: 'interactive', choix: [{ libelle: 'Oui', cible: 's2' }, { libelle: 'Non', cible: null }] }, PLAN.scenes[1]] };
+    const prompts = [];
+    const replies = [JSON.stringify(invalid), JSON.stringify(valid)];
+    const result = await producePlan({ ask: async (p) => (prompts.push(p), replies.shift()), script: 'S' });
+    assert.equal(result.ok, true);
+    assert.match(prompts[1], /cible « s9 » introuvable/);
+  });
+
+  test('le prompt de plan décrit la scène interactive, ses choix et la sortie vide', () => {
+    const prompt = buildPlanPrompt({ script: 'S' });
+    assert.match(prompt, /"type": "interactive"/);
+    assert.match(prompt, /sinon null/);
+  });
 });
 
 describe('runWorker', () => {

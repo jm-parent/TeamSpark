@@ -1,5 +1,6 @@
 import { CHOIX_MAX, CHOIX_MIN, DESIGN_OPTIONS, STORYBOARD_LIMITS, describeDesign, themeErrors } from './storyboard.mjs';
 
+
 // Le contenu fourni par l'utilisateur est une donnée : on neutralise une éventuelle balise de fermeture pour qu'il ne sorte pas de son bloc.
 const fence = (text) => String(text ?? '').replaceAll('</', '<\\/');
 
@@ -30,6 +31,7 @@ export function buildImproveScriptPrompt({ script = '' } = {}) {
     SCRIPT_FORMAT,
     `Chaque scène dure de ${STORYBOARD_LIMITS.sceneMin} à ${STORYBOARD_LIMITS.sceneMax} secondes ; la durée totale ne dépasse pas ${STORYBOARD_LIMITS.totalMax} secondes ; au plus ${STORYBOARD_LIMITS.scenesMax} scènes.`,
     'Conserve les durées, animations et thème déjà indiqués ; complète ceux qui manquent. Écris dans la langue du script (français par défaut).',
+    'Si une scène propose un choix au spectateur ou deux sorties, rends chaque option explicite : libellé court et scène d’arrivée (par exemple « Oui → scène 2a »). N’invente aucun choix absent du script.',
     '',
     `<script>\n${fence(script)}\n</script>`,
     '',
@@ -46,6 +48,15 @@ const PLAN_SCHEMA = `{
       "duree": 8,
       "description": "Ce qui se passe à l'écran, en une ou deux phrases.",
       "animation": "Le titre glisse depuis la gauche, puis les icônes apparaissent une à une."
+    },
+    {
+      "id": "s2",
+      "type": "interactive",
+      "titre": "Le choix",
+      "duree": 6,
+      "description": "Question posée au spectateur, avec ses réponses affichées comme boutons.",
+      "animation": "Les deux boutons glissent depuis le bas.",
+      "choix": [{ "libelle": "Oui", "cible": "s3" }, { "libelle": "Non", "cible": null }]
     }
   ]
 }`;
@@ -57,6 +68,9 @@ const PLAN_RULES = [
   '- titre, description et animation non vides ; l’animation décrit les mouvements concrets (entrées, transitions, mises en avant).',
   '- theme : reprends celui du script, sinon propose-en un cohérent ; couleurs = 1 à 6 valeurs CSS hexadécimales.',
   `- theme.design : reprends le style visuel du script, sinon propose-le ; chaque champ prend une seule valeur parmi : ${designChoices()}. Ce champ est optionnel : omets-le si rien ne s’y prête.`,
+  `- Scène interactive : si le script décrit un choix pour le spectateur ou une scène à deux sorties (« le spectateur choisit », « deux sorties », « oui ou non »…), cette scène a "type": "interactive" et "choix" : de ${CHOIX_MIN} à ${CHOIX_MAX} options, chacune avec un "libelle" court (le texte du bouton) et une "cible" : l’id de la scène du plan où mène l’option si le script le dit, sinon null.`,
+  '- Ne crée jamais de lien que le script n’indique pas. Sans choix dans le script, n’ajoute ni type ni choix ; une scène non interactive n’a pas de choix.',
+  '- Une cible désigne toujours une scène du plan, jamais une scène absente.',
   '- Écris dans la langue du script (français par défaut).',
 ];
 

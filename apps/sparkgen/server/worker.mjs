@@ -43,6 +43,7 @@ export function extractJson(text) {
 }
 
 // Le plan du modèle (thème + scènes) devient un storyboard v2 ; le script vient de l'utilisateur, jamais du modèle.
+// Une option de choix sans cible (« sortie à vide ») est explicitement posée à null.
 export function parsePlanReply(reply, script) {
   let value;
   try {
@@ -50,9 +51,16 @@ export function parsePlanReply(reply, script) {
   } catch (e) {
     return { ok: false, errors: [e.message] };
   }
-  const scenes = Array.isArray(value?.scenes) ? value.scenes.map(({ html, ...scene }) => scene) : value?.scenes;
+  const scenes = Array.isArray(value?.scenes) ? value.scenes.map(withoutHtml) : value?.scenes;
   return validateStoryboard({ version: 2, script, theme: value?.theme, scenes });
 }
+
+function withoutHtml({ html, ...scene }) {
+  if (!Array.isArray(scene.choix)) return scene;
+  const choix = scene.choix.map((c) => (c !== null && typeof c === 'object' ? { ...c, cible: c.cible ?? null } : c));
+  return { ...scene, choix };
+}
+
 
 // Un seul nouvel essai, avec les erreurs de validation renvoyées au modèle. `ask(prompt)` est injectable (tests sans réseau).
 export async function producePlan({ ask, script, emit = () => {} }) {
