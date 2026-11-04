@@ -5,6 +5,9 @@ export type StepState = 'pending' | 'active' | 'done';
 export interface Step {
   label: string;
   state: StepState;
+  startedAt: number | null;
+  endedAt: number | null;
+  log: string[];
 }
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'error';

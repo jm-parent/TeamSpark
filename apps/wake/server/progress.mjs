@@ -17,18 +17,47 @@ const RULES = [
   [5, /ffmpeg|encode|mp4/i],
 ];
 
+// Journal borné par étape : la réponse de polling reste légère.
+const LOG_LINES = 150;
+const LINE_CHARS = 200;
+
 export function createProgressTracker() {
   let current = 0;
+  const startedAt = STEPS.map(() => null);
+  const endedAt = STEPS.map(() => null);
+  const logs = STEPS.map(() => []);
+  startedAt[0] = Date.now();
+
+  const note = (line) => {
+    logs[current] = [...logs[current], line.slice(0, LINE_CHARS)].slice(-LOG_LINES);
+  };
+
   return {
     observe(text) {
+      let next = current;
       for (const [index, pattern] of RULES) {
-        if (index > current && pattern.test(text)) current = index;
+        if (index > next && pattern.test(text)) next = index;
       }
+      if (next > current) {
+        endedAt[current] = Date.now();
+        current = next;
+        startedAt[current] ??= Date.now();
+      }
+      note(text);
+    },
+    log(text) {
+      note(text);
+    },
+    finish() {
+      endedAt[current] ??= Date.now();
     },
     snapshot(finished = false) {
       return STEPS.map((label, index) => ({
         label,
         state: finished || index < current ? 'done' : index === current ? 'active' : 'pending',
+        startedAt: startedAt[index],
+        endedAt: endedAt[index],
+        log: logs[index],
       }));
     },
   };

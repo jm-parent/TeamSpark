@@ -20,7 +20,8 @@ Nouvelle application TeamSpark « Wake » : l'utilisateur envoie une image, choi
 ## Ce qui est implémenté
 - Workspace `apps/wake` : API Hono (`server/`) et interface React/Vite (`web/`).
 - API : `GET /api/wake/styles`, `POST /api/wake/jobs` (multipart : `image`, `style`), `GET /api/wake/jobs/:id`, `GET /api/wake/jobs/:id/video` (`?download=1` pour le téléchargement), `GET /api/wake/jobs/:id/source`.
-- Parcours web : Upload → Style → Générer → Progression → Résultat. L'identifiant du job est gardé dans `localStorage` pour reprendre après rechargement.
+- Parcours web : Upload → Style → Consigne → Générer → Progression → Résultat. L'identifiant du job est gardé dans `localStorage` pour reprendre après rechargement.
+- Écran de progression calqué sur Spark Studio : barre « Avancement global », puis une carte repliable par étape (état, durée, nombre de lignes) qui contient le journal de l'étape. Le journal suit la fin pendant que l'étape tourne ; les cartes sont repliées sauf en cas d'erreur. Les traces viennent des appels d'outils du worker (`tracker.observe`) et des erreurs (`tracker.log`) ; le serveur renvoie `startedAt`, `endedAt` et `log` par étape dans la réponse de polling.
 - Comparateur avant/après : image d'origine en fond, vidéo découpée à droite du curseur. Souris, tactile et clavier (flèches, Maj pour les grands pas, Début/Fin), rôle `slider`.
 - Scripts racine : `wake:dev`, `wake:build`, `wake:test`.
 - Dockerfile : sur le modèle de SparkGen. Le moteur est cloné depuis `lemo-wake` (scripts dans `skills/wake/scripts`, installés avec `npm ci`), Chromium via `playwright-core`, lien `CHROME=/usr/local/bin/wake-chrome`.

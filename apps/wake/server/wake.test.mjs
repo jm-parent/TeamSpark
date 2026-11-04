@@ -71,6 +71,20 @@ test('la progression ne recule jamais et se termine à 100 %', () => {
   assert.equal(STEPS.length, 6);
 });
 
+test('chaque étape garde son journal et ses horodatages', () => {
+  const tracker = createProgressTracker();
+  tracker.observe('view image');
+  tracker.observe('ffmpeg encode mp4');
+  tracker.log('Erreur : quota dépassé');
+  const steps = tracker.snapshot();
+  assert.deepEqual(steps[0].log, ['view image']);
+  assert.deepEqual(steps[5].log, ['ffmpeg encode mp4', 'Erreur : quota dépassé']);
+  assert.ok(steps[0].startedAt && steps[0].endedAt);
+  assert.ok(steps[5].startedAt && steps[5].endedAt === null);
+  tracker.finish();
+  assert.ok(tracker.snapshot(true)[5].endedAt);
+});
+
 test('l’API répond aux cas d’erreur sans lancer de worker', async () => {
   const app = createApp({ startJob: () => assert.fail('ne doit pas être appelé'), token: () => '', skillDir: null, jobsDir: tmpdir() });
   const form = (fields) => {

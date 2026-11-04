@@ -61,9 +61,15 @@ export function createApp({ startJob = startWorker, token = githubToken, jobsDir
         model,
         onEvent: (event) => {
           if (event.type === 'tool') job.tracker.observe(`${event.name} ${event.args}`);
-          if (event.type === 'error') setJobStatus(job.id, 'running', event.message);
+          if (event.type === 'error') {
+            job.tracker.log(`Erreur : ${event.message}`);
+            setJobStatus(job.id, 'running', event.message);
+          }
         },
-        onEnd: (ok, message) => setJobStatus(job.id, ok ? 'done' : 'error', ok ? null : message),
+        onEnd: (ok, message) => {
+          if (ok) job.tracker.finish();
+          setJobStatus(job.id, ok ? 'done' : 'error', ok ? null : message);
+        },
       });
     } catch (err) {
       setJobStatus(job.id, 'error', err.message);
