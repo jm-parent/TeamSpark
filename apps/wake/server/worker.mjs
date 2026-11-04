@@ -15,6 +15,7 @@ console.log = console.error;
 const jobDir = process.env.WAKE_JOB_DIR;
 const skillDir = process.env.WAKE_SKILL_DIR;
 const style = JSON.parse(process.env.WAKE_STYLE ?? '{}');
+const userPrompt = process.env.WAKE_USER_PROMPT ?? '';
 const timeoutMs = Number(process.env.WAKE_TIMEOUT_MS ?? 25 * 60_000);
 const IDLE_AFTER_OUTPUT_MS = Number(process.env.WAKE_IDLE_AFTER_OUTPUT_MS ?? 2 * 60_000);
 const WATCH_EVERY_MS = 5_000;
@@ -88,7 +89,7 @@ async function main() {
     if (now - started > timeoutMs) return finish(outputReady(), outputReady() ? null : 'Délai dépassé sans vidéo.');
   }, WATCH_EVERY_MS);
 
-  await session.send({ prompt: buildPrompt({ jobDir, skillDir, sourcePath, style }) });
+  await session.send({ prompt: buildPrompt({ jobDir, skillDir, sourcePath, style, userPrompt }) });
 }
 
 main().catch(async (error) => {

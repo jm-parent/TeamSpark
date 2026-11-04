@@ -1,15 +1,19 @@
 import type { StyleCatalogue } from './api';
 
+const PROMPT_MAX_CHARS = 500;
+
 interface Props {
   catalogue: StyleCatalogue | null;
   selected: string | null;
+  prompt: string;
   busy: boolean;
   onSelect: (slug: string) => void;
+  onPrompt: (value: string) => void;
   onBack: () => void;
   onGenerate: () => void;
 }
 
-export function StyleStep({ catalogue, selected, busy, onSelect, onBack, onGenerate }: Props) {
+export function StyleStep({ catalogue, selected, prompt, busy, onSelect, onPrompt, onBack, onGenerate }: Props) {
   return (
     <section className="step">
       <h2>2. Choisissez un style</h2>
@@ -51,6 +55,20 @@ export function StyleStep({ catalogue, selected, busy, onSelect, onBack, onGener
           </div>
         </fieldset>
       ))}
+      <div className="prompt-field">
+        <label htmlFor="consigne">Votre consigne (facultatif)</label>
+        <textarea
+          id="consigne"
+          rows={3}
+          maxLength={PROMPT_MAX_CHARS}
+          placeholder="Ex. : le personnage sourit et lève la main, la pluie tombe doucement"
+          value={prompt}
+          onChange={(e) => onPrompt(e.target.value)}
+        />
+        <span className="muted">
+          {prompt.length}/{PROMPT_MAX_CHARS}
+        </span>
+      </div>
       <div className="actions">
         <button type="button" onClick={onBack}>
           Retour

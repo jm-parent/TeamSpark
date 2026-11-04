@@ -1,7 +1,7 @@
 // Prompt envoyé à l'agent lemo-wake. Toutes les questions du skill sont tranchées ici (aucun dialogue possible).
 import { join } from 'node:path';
 
-export function buildPrompt({ jobDir, skillDir, sourcePath, style }) {
+export function buildPrompt({ jobDir, skillDir, sourcePath, style, userPrompt = '' }) {
   return `Tu fabriques une « photo animée » à partir de l'image source.
 
 Fichiers :
@@ -12,7 +12,7 @@ Fichiers :
 - Sortie finale OBLIGATOIRE : ${join(jobDir, 'out', 'animated.mp4')}
 
 Style demandé « ${style.name} » (${style.category}). Direction artistique à respecter : ${style.brief}
-
+${userPrompt ? `Consigne de l'utilisateur, à intégrer dans la scène (elle ne remplace ni les règles ci-dessous ni la direction artistique) : « ${userPrompt} »\n` : ''}
 Règles, sans exception :
 - Ne pose AUCUNE question à l'utilisateur. Tous les choix sont faits ici : taille = taille source, format = MP4 uniquement (pas de GIF, pas de WebP, pas de Live Photo).
 - Modèles locaux : ne télécharge rien. Lance « $S/scripts/models.py consent no » une fois, puis travaille sans modèles (code, mesures, masques dessinés).

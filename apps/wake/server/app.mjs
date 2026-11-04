@@ -7,6 +7,7 @@ import { activeJob, createJob, getJob, hasVideo, publicJob, setJobStatus, videoP
 import { startWorker } from './runner.mjs';
 
 export const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+export const MAX_PROMPT_CHARS = 500;
 const MIME_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 // Le skill lemo-wake n'est pas vendu dans le dépôt : son dossier est fourni par l'environnement.
 const SKILL_DIR = process.env.WAKE_SKILL_DIR ? resolve(process.env.WAKE_SKILL_DIR) : null;
@@ -33,6 +34,10 @@ export function createApp({ startJob = startWorker, token = githubToken, jobsDir
     const ext = MIME_EXT[image.type];
     if (!ext) return c.json({ error: 'Format non pris en charge (JPEG, PNG ou WebP).' }, 400);
     if (image.size > MAX_IMAGE_BYTES) return c.json({ error: 'Image trop lourde (15 Mo maximum).' }, 413);
+    const consigne = String(form?.get('prompt') ?? '').trim();
+    if (consigne.length > MAX_PROMPT_CHARS) {
+      return c.json({ error: `Consigne trop longue (${MAX_PROMPT_CHARS} caractères maximum).` }, 400);
+    }
     const jeton = token();
     if (!jeton) return c.json({ error: 'Jeton GitHub absent : définir WAKE_GITHUB_TOKEN.' }, 503);
     if (!skillDir) return c.json({ error: 'Skill lemo-wake absent : définir WAKE_SKILL_DIR.' }, 503);
@@ -49,6 +54,7 @@ export function createApp({ startJob = startWorker, token = githubToken, jobsDir
         skillDir,
         style,
         sourcePath,
+        prompt: consigne,
         onEvent: (event) => {
           if (event.type === 'tool') job.tracker.observe(`${event.name} ${event.args}`);
           if (event.type === 'error') setJobStatus(job.id, 'running', event.message);

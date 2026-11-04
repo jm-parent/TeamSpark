@@ -41,10 +41,11 @@ export async function fetchStyles(): Promise<StyleCatalogue> {
   return response.json();
 }
 
-export async function createJob(image: File, styleSlug: string): Promise<Job> {
+export async function createJob(image: File, styleSlug: string, prompt: string): Promise<Job> {
   const body = new FormData();
   body.append('image', image);
   body.append('style', styleSlug);
+  if (prompt.trim()) body.append('prompt', prompt.trim());
   const response = await fetch(`${BASE}/jobs`, { method: 'POST', body });
   if (!response.ok) throw new Error(await readError(response));
   return response.json();

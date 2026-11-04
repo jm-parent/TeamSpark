@@ -12,7 +12,7 @@ const KILL_GRACE_MS = 10_000;
 // Variables d'environnement jamais transmises au worker (il reçoit le jeton par stdin).
 const SECRET_ENV = /SECRET|TOKEN|PASSWORD|API_KEY/i;
 
-export function workerEnv({ jobDir, skillDir, sourcePath, style, timeoutMs }) {
+export function workerEnv({ jobDir, skillDir, sourcePath, style, prompt = '', timeoutMs }) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !SECRET_ENV.test(k)));
   return {
     ...env,
@@ -20,6 +20,7 @@ export function workerEnv({ jobDir, skillDir, sourcePath, style, timeoutMs }) {
     WAKE_SKILL_DIR: skillDir,
     WAKE_SOURCE_PATH: sourcePath,
     WAKE_STYLE: JSON.stringify(style),
+    WAKE_USER_PROMPT: prompt,
     WAKE_TIMEOUT_MS: String(timeoutMs),
   };
 }
@@ -39,10 +40,10 @@ export function killTree(child) {
 
 // Démarre le worker d'un job. onEnd(ok, message) est appelé une seule fois :
 // ok seulement si le worker a émis « done » et quitté avec le code 0.
-export function startWorker({ token, jobDir, skillDir, sourcePath, style, timeoutMs = DEFAULT_TIMEOUT_MS, onEvent = () => {}, onEnd = () => {} }) {
+export function startWorker({ token, jobDir, skillDir, sourcePath, style, prompt = '', timeoutMs = DEFAULT_TIMEOUT_MS, onEvent = () => {}, onEnd = () => {} }) {
   if (!token) throw new Error('Jeton GitHub absent.');
   const child = spawn(process.execPath, [WORKER], {
-    env: workerEnv({ jobDir, skillDir, sourcePath, style, timeoutMs }),
+    env: workerEnv({ jobDir, skillDir, sourcePath, style, prompt, timeoutMs }),
     stdio: ['pipe', 'pipe', 'inherit'],
     detached: process.platform !== 'win32',
   });

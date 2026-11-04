@@ -18,6 +18,7 @@ export function App() {
   const [file, setFile] = useState<File | null>(null);
   const [catalogue, setCatalogue] = useState<StyleCatalogue | null>(null);
   const [styleSlug, setStyleSlug] = useState<string | null>(null);
+  const [prompt, setPrompt] = useState('');
   const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,7 +60,7 @@ export function App() {
     setBusy(true);
     setError(null);
     try {
-      const created = await createJob(file, styleSlug);
+      const created = await createJob(file, styleSlug, prompt);
       localStorage.setItem(JOB_KEY, created.id);
       setJob(created);
       setPhase('progress');
@@ -75,6 +76,7 @@ export function App() {
     setJob(null);
     setFile(null);
     setStyleSlug(null);
+    setPrompt('');
     setError(null);
     setPhase('upload');
   }
@@ -107,8 +109,10 @@ export function App() {
         <StyleStep
           catalogue={catalogue}
           selected={styleSlug}
+          prompt={prompt}
           busy={busy}
           onSelect={setStyleSlug}
+          onPrompt={setPrompt}
           onBack={() => setPhase('upload')}
           onGenerate={generate}
         />

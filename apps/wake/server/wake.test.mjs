@@ -8,6 +8,8 @@ import { CATEGORIES, STYLES } from './styles.mjs';
 import { decideRequest } from './permissions.mjs';
 import { createProgressTracker, STEPS } from './progress.mjs';
 import { createApp } from './app.mjs';
+import { buildPrompt } from './prompt.mjs';
+import { workerEnv } from './runner.mjs';
 
 const jobDir = join(tmpdir(), 'wake-job');
 const skillDir = join(tmpdir(), 'wake-skill');
@@ -85,6 +87,47 @@ test('l’API répond aux cas d’erreur sans lancer de worker', async () => {
   assert.equal((await app.request('/api/wake/jobs', form({ image: png, style: STYLES[0].slug }))).status, 503);
   assert.equal((await app.request('/api/wake/jobs/pas-un-id')).status, 404);
   assert.equal((await app.request('/api/wake/jobs/pas-un-id/video')).status, 404);
+});
+
+test('la consigne est transmise au worker et intégrée au prompt, bornée à 500 caractères', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-api-'));
+  let launched = null;
+  try {
+    const app = createApp({
+      startJob: (opts) => { launched = opts; },
+      token: () => 'jeton-test',
+      skillDir,
+      jobsDir: dir,
+    });
+    const post = (prompt) => {
+      const body = new FormData();
+      body.append('image', new File([new Uint8Array([1, 2, 3])], 'a.jpg', { type: 'image/jpeg' }));
+      body.append('style', STYLES[0].slug);
+      if (prompt !== undefined) body.append('prompt', prompt);
+      return app.request('/api/wake/jobs', { method: 'POST', body });
+    };
+
+    assert.equal((await post('x'.repeat(501))).status, 400);
+    assert.equal(launched, null, 'pas de lancement si la consigne est trop longue');
+
+    assert.equal((await post('  la pluie tombe  ')).status, 202);
+    assert.equal(launched.prompt, 'la pluie tombe');
+    launched.onEnd(false, 'fin');
+    assert.equal((await post()).status, 202);
+    assert.equal(launched.prompt, '', 'consigne absente = chaîne vide');
+    launched.onEnd(false, 'fin');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('la consigne atteint l’environnement du worker et le prompt agent', () => {
+  const env = workerEnv({ jobDir: '/j', skillDir: '/s', sourcePath: '/src', style: STYLES[0], prompt: 'un chat', timeoutMs: 1000 });
+  assert.equal(env.WAKE_USER_PROMPT, 'un chat');
+  const withConsigne = buildPrompt({ jobDir: '/j', skillDir: '/s', sourcePath: '/src', style: STYLES[0], userPrompt: 'un chat' });
+  assert.match(withConsigne, /Consigne de l'utilisateur[^\n]*« un chat »/);
+  const sans = buildPrompt({ jobDir: '/j', skillDir: '/s', sourcePath: '/src', style: STYLES[0] });
+  assert.doesNotMatch(sans, /Consigne de l'utilisateur/);
 });
 
 test('un échec synchrone au lancement libère le verrou', async () => {
