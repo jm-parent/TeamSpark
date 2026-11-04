@@ -9,12 +9,12 @@ import { fileURLToPath } from 'node:url';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { requireSession } from '@sparks/auth';
 import { activeJobId, cancelJob, createJob, endJob, getJob, isActiveJob, readRequest, readStoryboard, reopenJob, restoreJob } from './jobs.mjs';
-import { STORYBOARD_LIMITS, validateStoryboard } from './storyboard.mjs';
+import { STORYBOARD_LIMITS, isZone, sameLabels, validateStoryboard } from './storyboard.mjs';
 import { buildImproveScriptPrompt, buildRefineScenePrompt, buildThemeImportPrompt, parseRefinedScene, parseThemeImportReply } from './prompts.mjs';
 import { createSdkAsk, writeAtomic } from './worker.mjs';
 import { killTree, startWorker as defaultStartWorker } from './runner.mjs';
 import { averagesOf, buildRecord, byLogin, createUsageStore, summarizeUsage, toCsv, totalsOf } from './usage.mjs';
-import { appendUsage, frameCount, isFrozen, readHyperframes, readInteractive, readUsageEvents, readVideo, videoFile, writeHyperframes, writeInteractive, writeVideo } from './video.mjs';
+import { appendUsage, frameCount, isFrozen, measureZones, readHyperframes, readInteractive, readUsageEvents, readVideo, videoFile, writeHyperframes, writeInteractive, writeVideo } from './video.mjs';
 import { INTERACTIVE_ZIP, planStory } from './interactive.mjs';
 import { HF_MP4 } from './hyperframes.mjs';
 import { SessionError, TITLE_MAX, createSessions, defaultTitle } from './sessions.mjs';
@@ -41,6 +41,16 @@ const INTERACTIVE_TIMEOUT_MS = 4 * RENDER_TIMEOUT_MS;
 // HyperFrames compose la vidéo en agent (HTML, vérification, rendu) : plus long qu'un rendu direct.
 const HYPERFRAMES_TIMEOUT_MS = 30 * 60_000;
 const FROZEN_ERROR = 'Storyboard figé : la vidéo a été lancée.';
+
+// Un choix garde sa zone si son libellé ne change pas (affinage, changement de cible) ; une zone envoyée explicitement prime.
+function keepZones(choix, previous = []) {
+  if (!Array.isArray(choix)) return choix;
+  return choix.map((c, i) => {
+    const before = previous[i];
+    if (c === null || typeof c !== 'object' || c.zone !== undefined || !before?.zone || before.libelle !== c.libelle) return c;
+    return { ...c, zone: before.zone };
+  });
+}
 const THEME_PENDING_ERROR = 'Design à valider avant de générer les maquettes.';
 const EVENT_LIMIT = 20;
 // HyperFrames produit un journal d'appels d'outils : on garde davantage de lignes que pour la génération.
@@ -492,7 +502,7 @@ export function createApp({
         scene.type = body.type;
         if (body.type !== 'interactive') delete scene.choix;
       }
-      if (body.choix !== undefined) scene.choix = body.choix;
+      if (body.choix !== undefined) scene.choix = keepZones(body.choix, storyboard.scenes[index].choix);
       if (body.position !== undefined) scene.position = body.position;
       // '' rétablit le comportement par défaut (scène suivante dans la liste).
       if (body.suivant === '') delete scene.suivant;
@@ -719,6 +729,38 @@ export function createApp({
         throw err;
       }
       return c.json({ status: reopened.status }, 202);
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+
+  // Détection des boutons d'une scène interactive, à la demande. Sans boutons trouvés, renvoie `detected: false` (200) :
+  // les zones déjà posées sont conservées et l'utilisateur les placera en mode édition.
+  api.post('/jobs/:id/scenes/:sceneId/detect', async (c) => {
+    try {
+      const { job, index } = ownScene(c);
+      if (isFrozen(job.dir)) return c.json({ error: FROZEN_ERROR }, 409);
+      const before = readStoryboard(job.id)?.scenes?.[index];
+      if (before?.type !== 'interactive') return c.json({ error: 'La détection ne concerne que les scènes interactives.' }, 400);
+      if (!before.html) return c.json({ error: 'Pas encore de maquette à analyser.' }, 409);
+      const labels = before.choix.map((choix) => choix.libelle);
+      // Une erreur de navigateur n'est pas une erreur de l'API : elle se traduit par « non détecté ».
+      const found = await measureZones({ scenes: [before], labels }).catch(() => null);
+
+      // Relecture après le await : la scène peut avoir été modifiée pendant la détection.
+      const storyboard = readStoryboard(job.id);
+      const current = storyboard?.scenes?.[index];
+      if (!current || current.id !== before.id) return c.json({ error: 'Scène introuvable.' }, 404);
+      if (current.html !== before.html || !sameLabels(current.choix, labels))
+        return c.json({ error: 'La scène a changé pendant la détection : relancez-la.' }, 409);
+      if (!Array.isArray(found) || found.length !== labels.length || !found.every(isZone)) return c.json({ detected: false, scene: current });
+
+      const scene = { ...current, choix: current.choix.map((choix, i) => ({ ...choix, zone: found[i] })) };
+      const next = { ...storyboard, scenes: storyboard.scenes.map((s, i) => (i === index ? scene : s)) };
+      const checked = validateStoryboard(next);
+      if (!checked.ok) return c.json({ error: checked.errors.slice(0, 5).join(' ') }, 400);
+      await saveStoryboard(job, next);
+      return c.json({ detected: true, scene });
     } catch (err) {
       return fail(c, err);
     }

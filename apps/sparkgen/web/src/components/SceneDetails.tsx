@@ -3,6 +3,7 @@ import Card from '@sparks/ui/Card';
 import { Button } from '@sparks/ui/Button';
 import { Textarea } from '@sparks/ui/Textarea';
 import {
+  detectZones,
   errorMessage,
   refineScene,
   regenerateScene,
@@ -11,6 +12,7 @@ import {
   type SceneChanges,
 } from '../api.ts';
 import { useNotify } from '../notify.tsx';
+import { ButtonZoneStatus } from './ButtonZoneStatus.tsx';
 import { isSceneDirty, regenerateBlockReason, saveStatusLabel } from '../sceneEdit.ts';
 
 // Miroir de STORYBOARD_LIMITS et de validateScene (server/storyboard.mjs) : le serveur reste la référence.
@@ -21,7 +23,7 @@ const DUREE_PRESETS = [5, 8, 12, 15, 20];
 const HEAD = 'flex items-center justify-between gap-2';
 const CARD_TITLE = 'text-[0.8rem] font-semibold uppercase tracking-[0.04em] text-fg-2';
 
-type Busy = 'save' | 'regenerate' | null;
+type Busy = 'save' | 'regenerate' | 'detect' | null;
 
 type RefineResult = { description: string; duree?: number; choix?: string[] };
 type RefineKeep = { description: boolean; duree: boolean; choix: boolean };
@@ -234,6 +236,16 @@ export function SceneDetails({
       onChanged();
     });
 
+  const detect = () =>
+    run('detect', async () => {
+      const { detected } = await detectZones(jobId, scene.id);
+      notify(
+        detected ? 'info' : 'warning',
+        detected ? 'Boutons détectés sur la maquette.' : 'Détection impossible : placez les boutons en mode édition.',
+      );
+      onChanged();
+    });
+
   return (
     <aside className="flex flex-col gap-3">
       {actions}
@@ -302,6 +314,16 @@ export function SceneDetails({
           ))}
         </div>
       </section>
+
+      {scene.type === 'interactive' && (
+        <ButtonZoneStatus
+          choix={scene.choix ?? []}
+          hasPreview={hasPreview}
+          canDetect={editable && hasPreview && busy === null}
+          detecting={busy === 'detect'}
+          onDetect={detect}
+        />
+      )}
 
       {outputs}
 

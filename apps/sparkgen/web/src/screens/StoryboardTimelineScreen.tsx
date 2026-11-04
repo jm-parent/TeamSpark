@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { CanvasZoomControls } from '../components/CanvasZoomControls.tsx';
+import { ButtonZoneEditor } from '../components/ButtonZoneEditor.tsx';
 import { ScenePreview } from '../components/ScenePreview.tsx';
 import { MatrixRain } from '../components/MatrixRain.tsx';
 import { useCanvasView } from '../useCanvasView.ts';
@@ -940,7 +941,18 @@ export function StoryboardTimelineScreen({
                 </svg>
               </button>
             </div>
-            <div className="tl-edit-preview">{renderPreview(editingScene)}</div>
+            <div className="tl-edit-preview">
+              {renderPreview(editingScene)}
+              {editingScene.type === 'interactive' && editingScene.html && (editingScene.choix?.length ?? 0) > 0 && (
+                <ButtonZoneEditor
+                  key={editingScene.id}
+                  jobId={jobId}
+                  scene={editingScene}
+                  editable={linkable}
+                  onChanged={onChanged}
+                />
+              )}
+            </div>
           </div>
         )}
 

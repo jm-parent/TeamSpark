@@ -82,7 +82,7 @@ export function planStory({ scenes, sorties = [] }) {
       scenes: members,
       choix: interactive ? last.choix.map((c) => {
         if (c.cible === null) throw new Error(`Choix « ${c.libelle} » non relié : reliez-le avant de générer la vidéo.`);
-        return { libelle: c.libelle, cible: resolve(c.cible) };
+        return { libelle: c.libelle, cible: resolve(c.cible), ...(c.zone ? { zone: c.zone } : {}) };
       }) : [],
       suite: interactive ? null : resolve(nextIdOf(scenes, index)),
     };
@@ -272,9 +272,13 @@ export async function renderInteractive({ jobDir, plan, render, emit = () => {},
     emit({ type: 'log', text: `Segment ${k + 1}/${total}` });
     const segmentStarted = Date.now();
     onProgress({ segment: k, segments: total, label: seg.scenes[0]?.titre, segmentStartedAt: new Date(segmentStarted).toISOString() });
-    const { zones } = await render({ scenes: seg.scenes, output: join(jobDir, segmentFile(k)), labels: seg.choix.map((c) => c.libelle) });
+    // Zones enregistrées (détection à la génération ou placement manuel) : la détection ne tourne que pour les choix qui n'en ont pas.
+    const stored = seg.choix.map((c) => c.zone ?? null);
+    const labels = stored.some((z) => !z) ? seg.choix.map((c) => c.libelle) : null;
+    const { zones: detected } = await render({ scenes: seg.scenes, output: join(jobDir, segmentFile(k)), labels });
     emit({ type: 'timing', step: `segment-${k + 1}`, durationMs: Date.now() - segmentStarted });
-    const missing = seg.choix.filter((_, i) => !zones?.[i]).map((c) => `« ${c.libelle} »`);
+    const zones = stored.map((z, i) => z ?? detected?.[i] ?? null);
+    const missing = seg.choix.filter((_, i) => !zones[i]).map((c) => `« ${c.libelle} »`);
     if (missing.length) throw new Error(`Choix introuvable dans la maquette (segment ${k + 1}) : ${missing.join(', ')}. Le libellé doit être le texte affiché sur le bouton : régénérez la maquette de la scène interactive de ce segment.`);
     seg.choix.forEach((choix, i) => (choix.zone = zones[i]));
     onProgress({ segment: k + 1, segments: total });

@@ -14,6 +14,10 @@ export type Position = { x: number; y: number };
 export const CHOIX_MIN = 2;
 export const CHOIX_MAX = 4;
 
+// Zone d'un bouton sur la maquette 16:9, en pourcentages du cadre (0-100).
+export type Zone = { x: number; y: number; w: number; h: number };
+export type Choix = { libelle: string; cible: string | null; zone?: Zone };
+
 export type Scene = {
   id: string;
   titre: string;
@@ -27,8 +31,9 @@ export type Scene = {
   // Storyboard interactif : une scène `interactive` pose une question et envoie vers `choix` (de 2 à 4).
   // `suivant` : absent = scène suivante de la liste, null = fin, sinon id d'une scène ou d'une fin.
   type?: 'scene' | 'interactive';
-  // `cible` null : choix pas encore relié (la génération vidéo le refuse).
-  choix?: { libelle: string; cible: string | null }[];
+  // `cible` null : choix pas encore relié (la génération vidéo le refuse). `zone` absente : bouton non localisé.
+  choix?: Choix[];
+
   suivant?: string | null;
   // Place sur le canevas de timeline.
   position?: Position;
@@ -171,7 +176,8 @@ export type SceneChanges = {
   duree?: number;
   palette?: string[];
   type?: 'scene' | 'interactive';
-  choix?: { libelle: string; cible: string | null }[];
+  choix?: Choix[];
+
   // '' rétablit la scène suivante par défaut ; null termine l'histoire.
   suivant?: string | null;
   position?: Position;
@@ -259,6 +265,15 @@ export const regenerateScene = (jobId: string, sceneId: string) =>
     { method: 'POST' },
     'Régénération de la maquette impossible.',
   );
+
+// Relance la détection des boutons sur la maquette. `detected: false` : pas de boutons trouvés, à placer à la main.
+export const detectZones = (jobId: string, sceneId: string) =>
+  request<{ detected: boolean; scene: Scene }>(
+    `${scenePath(jobId, sceneId)}/detect`,
+    { method: 'POST' },
+    'Détection des boutons impossible.',
+  );
+
 
 export const validateTheme = (jobId: string) =>
   request<{ themeValidated: true }>(

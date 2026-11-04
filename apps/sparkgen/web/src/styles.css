@@ -233,6 +233,7 @@ body {
 }
 
 .tl-edit-preview {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -245,6 +246,90 @@ body {
 .tl-edit-preview .preview {
   width: min(100cqw, calc(100cqh * 16 / 9));
   aspect-ratio: 16 / 9;
+}
+
+/* Boutons d'une scène interactive, posés sur l'aperçu : même cadre 16:9 que la maquette, en pourcentages. */
+.zone-stage {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(100cqw, calc(100cqh * 16 / 9));
+  aspect-ratio: 16 / 9;
+  pointer-events: none;
+  touch-action: none;
+}
+
+.zone-box {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  border: 2px dashed var(--tl-interactive);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tl-interactive) 25%, transparent);
+  pointer-events: auto;
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+}
+
+.zone-label {
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 8px;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
+  pointer-events: none;
+}
+
+.zone-handle {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 3px;
+  background: var(--tl-interactive);
+  cursor: nwse-resize;
+}
+
+.zone-toolbar {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 6px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background-color: var(--panel);
+  white-space: nowrap;
+}
+
+.zone-status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.zone-status-ok {
+  color: var(--tl-sortie);
+  font-weight: 500;
+}
+
+.zone-status-warn {
+  color: var(--tl-interactive);
 }
 
 /* Pluie de code (MatrixRain) : le canevas est peint sous le contenu de son hôte, qui doit créer son propre contexte d'empilement. */

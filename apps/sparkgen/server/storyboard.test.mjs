@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isPalette, themeErrors, validateStoryboard } from './storyboard.mjs';
+import { isPalette, isZone, themeErrors, validateStoryboard } from './storyboard.mjs';
 import { scene, storyboard } from './storyboard.fixture.mjs';
 
 test('un storyboard v2 valide est accepté, avec ou sans html', () => {
@@ -54,4 +54,19 @@ test('un choix interactif peut rester non relié (cible null)', () => {
   const choix = [{ libelle: 'A', cible: null }, { libelle: 'B', cible: null }];
   assert.equal(validateStoryboard(storyboard([scene('s1', { type: 'interactive', choix })])).ok, true);
   assert.equal(validateStoryboard(storyboard([scene('s1', { type: 'interactive', choix: [{ libelle: 'A', cible: '' }, { libelle: 'B', cible: null }] })])).ok, false);
+});
+
+test('une zone de bouton est un rectangle en % du cadre, dans les bornes', () => {
+  assert.equal(isZone({ x: 10, y: 40, w: 20, h: 15 }), true);
+  assert.equal(isZone({ x: 0, y: 0, w: 100, h: 100 }), true);
+  assert.equal(isZone({ x: -1, y: 0, w: 20, h: 15 }), false);
+  assert.equal(isZone({ x: 10, y: 40, w: 0, h: 15 }), false);
+  assert.equal(isZone({ x: 10, y: 40, w: 20 }), false);
+});
+
+test('une scène interactive refuse une zone de bouton invalide', () => {
+  const choix = [{ libelle: 'A', cible: null, zone: { x: 150, y: 0, w: 20, h: 10 } }, { libelle: 'B', cible: null }];
+  assert.equal(validateStoryboard(storyboard([scene('s1', { type: 'interactive', choix })])).ok, false);
+  choix[0].zone = { x: 10, y: 40, w: 20, h: 15 };
+  assert.equal(validateStoryboard(storyboard([scene('s1', { type: 'interactive', choix })])).ok, true);
 });

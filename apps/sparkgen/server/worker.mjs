@@ -11,8 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { CopilotClient } from '@github/copilot-sdk';
 import { buildPlanPrompt, buildRepairPrompt, buildSceneHtmlPrompt } from './prompts.mjs';
 import { sanitizeHtml } from './sanitize.mjs';
-import { validateStoryboard } from './storyboard.mjs';
-import { readVideo, renderVideo, writeHyperframes, writeInteractive, writeVideo } from './video.mjs';
+import { isZone, sameLabels, validateStoryboard } from './storyboard.mjs';
+import { measureZones, readVideo, renderVideo, writeHyperframes, writeInteractive, writeVideo } from './video.mjs';
 import { planStory, renderInteractive } from './interactive.mjs';
 import { renderSegmentHyperframes } from './hyperframes-render.mjs';
 import { HF_MP4, HF_OUTPUT, decideHyperframesPermission, describeHyperframesActivity, describeToolFailure, hyperframesPrompt } from './hyperframes.mjs';
@@ -104,18 +104,41 @@ export async function produceMockups({ ask, storyboard, save, emit = () => {} })
 }
 
 // Une seule maquette. Lève une erreur sans toucher à `html` : l'ancienne maquette reste si la nouvelle échoue.
-export async function produceMockup({ ask, storyboard, index, save, emit = () => {} }) {
+// Pour une scène interactive, les boutons sont détectés tout de suite pour prévenir l'erreur avant le rendu vidéo.
+export async function produceMockup({ ask, storyboard, index, save, emit = () => {}, detect = measureZones }) {
   const scene = storyboard.scenes[index];
   scene.html = sanitizeHtml(await ask(buildSceneHtmlPrompt({ storyboard, index }), `scene-${index + 1}`));
   save(storyboard);
   emit({ type: 'step', id: scene.id });
+  if (scene.type === 'interactive') await detectButtons({ storyboard, scene, save, emit, detect });
+}
+
+// Détection des boutons d'une scène interactive. Ne lève jamais d'erreur : un échec garde la maquette et les zones déjà
+// enregistrées (placement manuel), et l'utilisateur peut placer les boutons en mode édition.
+export async function detectButtons({ storyboard, scene, save, emit = () => {}, detect = measureZones }) {
+  const labels = scene.choix.map((c) => c.libelle);
+  let zones = null;
+  try {
+    const found = await detect({ scenes: [scene], labels });
+    if (Array.isArray(found) && found.length === labels.length && found.every(isZone)) zones = found;
+  } catch (e) {
+    emit({ type: 'warning', text: `Scène « ${scene.titre} » : détection des boutons impossible (${e.message})` });
+    return;
+  }
+  if (zones) {
+    save(storyboard, { id: scene.id, labels, zones });
+    emit({ type: 'log', text: `Scène « ${scene.titre} » : boutons détectés` });
+  } else {
+    emit({ type: 'warning', text: `Scène « ${scene.titre} » : boutons non détectés, placez-les en mode édition.` });
+  }
 }
 
 // Les maquettes sont écrites dans le storyboard **actuel** du disque : seul `html` est repris de la copie
 // en mémoire. Ainsi les liens et positions modifiés pendant la génération ne sont pas écrasés.
+// Les zones détectées ne s'appliquent que si les libellés du disque sont toujours ceux mesurés (sinon elles seraient fausses).
 // ponytail: relit et réécrit le fichier entier à chaque maquette ; suffisant pour quelques dizaines de scènes.
 export function saveMockups(path) {
-  return (storyboard) => {
+  return (storyboard, detection = null) => {
     const current = readJson(path) ?? storyboard;
     const fresh = new Map(storyboard.scenes.map((s) => [s.id, s]));
     for (const scene of current.scenes) {
@@ -123,6 +146,8 @@ export function saveMockups(path) {
       if (!source) continue;
       if (source.html === undefined) delete scene.html;
       else scene.html = source.html;
+      if (detection?.id === scene.id && sameLabels(scene.choix, detection.labels))
+        scene.choix = scene.choix.map((c, i) => ({ ...c, zone: detection.zones[i] }));
     }
     writeAtomic(path, JSON.stringify(current, null, 2));
   };

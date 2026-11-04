@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildImproveScriptPrompt, buildPlanPrompt, buildSceneHtmlPrompt, parseThemeImportReply } from './prompts.mjs';
-import { extractJson, MOCKUP_CONCURRENCY, parsePlanReply, producePlan, runWorker, saveMockups } from './worker.mjs';
+import { detectButtons, extractJson, MOCKUP_CONCURRENCY, parsePlanReply, producePlan, runWorker, saveMockups } from './worker.mjs';
 import { scene, storyboard } from './storyboard.fixture.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -230,6 +230,69 @@ describe('régénération d’une scène', () => {
     const dir = jobWithScript();
     writeFileSync(join(dir, 'scene.json'), JSON.stringify({ sceneId: 's1' }));
     await assert.rejects(runWorker({ mode: 'scene', jobDir: dir, ask: async () => '', emit: () => {} }), /Storyboard introuvable/);
+  });
+});
+
+describe('détection des boutons', () => {
+  const ZONES = [{ x: 10, y: 40, w: 20, h: 15 }, { x: 60, y: 40, w: 20, h: 15 }];
+  const quiz = (choix = [{ libelle: 'Oui', cible: null }, { libelle: 'Non', cible: null }]) => scene('q', { type: 'interactive', choix });
+
+  test('les zones trouvées sont enregistrées, mesurées sur les libellés de la scène', async () => {
+    const dir = jobWithScript();
+    const path = join(dir, 'storyboard.json');
+    const sb = storyboard([quiz()]);
+    writeFileSync(path, JSON.stringify(sb));
+    const seen = [];
+    await detectButtons({
+      storyboard: sb,
+      scene: sb.scenes[0],
+      save: saveMockups(path),
+      detect: async (args) => {
+        seen.push(args.labels);
+        return ZONES;
+      },
+    });
+    assert.deepEqual(seen, [['Oui', 'Non']]);
+    assert.deepEqual(read(dir).scenes[0].choix.map((c) => c.zone), ZONES);
+  });
+
+  test('sans zone pour chaque bouton, rien n’est enregistré et un avertissement est émis', async () => {
+    const dir = jobWithScript();
+    const path = join(dir, 'storyboard.json');
+    const sb = storyboard([quiz()]);
+    writeFileSync(path, JSON.stringify(sb));
+    const events = [];
+    await detectButtons({ storyboard: sb, scene: sb.scenes[0], save: saveMockups(path), emit: (e) => events.push(e), detect: async () => [ZONES[0], null] });
+    assert.equal(read(dir).scenes[0].choix[0].zone, undefined);
+    assert.ok(events.some((e) => e.type === 'warning' && /placez-les en mode édition/.test(e.text)));
+  });
+
+  test('une erreur de détection ne lève pas et garde les zones déjà enregistrées', async () => {
+    const dir = jobWithScript();
+    const path = join(dir, 'storyboard.json');
+    const saved = quiz([{ libelle: 'Oui', cible: null, zone: ZONES[0] }, { libelle: 'Non', cible: null, zone: ZONES[1] }]);
+    const sb = storyboard([saved]);
+    writeFileSync(path, JSON.stringify(sb));
+    const events = [];
+    await detectButtons({
+      storyboard: sb,
+      scene: sb.scenes[0],
+      save: saveMockups(path),
+      emit: (e) => events.push(e),
+      detect: async () => {
+        throw new Error('Chromium absent');
+      },
+    });
+    assert.deepEqual(read(dir).scenes[0].choix.map((c) => c.zone), ZONES);
+    assert.ok(events.some((e) => e.type === 'warning' && /Chromium absent/.test(e.text)));
+  });
+
+  test('des zones mesurées sur d’autres libellés ne sont pas enregistrées', () => {
+    const dir = jobWithScript();
+    const path = join(dir, 'storyboard.json');
+    writeFileSync(path, JSON.stringify(storyboard([quiz([{ libelle: 'Oui', cible: null }, { libelle: 'Peut-être', cible: null }])])));
+    saveMockups(path)(storyboard([quiz()]), { id: 'q', labels: ['Oui', 'Non'], zones: ZONES });
+    assert.equal(read(dir).scenes[0].choix[0].zone, undefined);
   });
 });
 

@@ -109,6 +109,35 @@ test('les zones mesurées sur la vidéo sont reprises dans le manifeste', async 
   }
 });
 
+test('les zones déjà enregistrées ne sont pas re-détectées', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sparkgen-interactive-'));
+  try {
+    const zones = [{ x: 10, y: 40, w: 20, h: 15 }, { x: 60, y: 40, w: 20, h: 15 }];
+    const plan = planStory({
+      scenes: [
+        s('q', { type: 'interactive', choix: [{ libelle: 'Oui', cible: 'a', zone: zones[0] }, { libelle: 'Non', cible: 'b', zone: zones[1] }] }),
+        s('a', { suivant: null }),
+        s('b', { suivant: null }),
+      ],
+      sorties: [],
+    });
+    const labels = [];
+    await renderInteractive({
+      jobDir: dir,
+      plan,
+      readFile: () => Buffer.alloc(0),
+      render: async (args) => {
+        labels.push(args.labels);
+        return { zones: [] };
+      },
+    });
+    assert.deepEqual(labels, plan.segments.map(() => null));
+    assert.deepEqual(manifestFor(plan).segments[0].choix.map((c) => c.zone), zones);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('la progression annonce le titre de la séquence avant son rendu', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'sparkgen-interactive-'));
   try {

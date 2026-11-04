@@ -19,6 +19,13 @@ export const CHOIX_MIN = 2;
 export const CHOIX_MAX = 4;
 // Position d'un nœud sur le canevas de timeline (coordonnées en pixels, sans effet sur le rendu).
 const isPosition = (v) => isObject(v) && Number.isFinite(v.x) && Number.isFinite(v.y);
+// Zone cliquable d'un choix, en pourcentages du cadre (0-100) : position du coin haut-gauche et taille.
+export const isZone = (v) =>
+  isObject(v) &&
+  [v.x, v.y].every((n) => Number.isFinite(n) && n >= 0 && n <= 100) &&
+  [v.w, v.h].every((n) => Number.isFinite(n) && n > 0 && n <= 100);
+// Vrai si les choix portent exactement ces libellés, dans cet ordre (les zones mesurées sur d'autres libellés ne s'appliquent pas).
+export const sameLabels = (choix, labels) => Array.isArray(choix) && choix.length === labels.length && choix.every((c, i) => c.libelle === labels[i]);
 // Palette propre à une scène : 0 (couleurs du thème) à 2 couleurs #rrggbb.
 export const isPalette = (v) =>
   Array.isArray(v) && v.length <= STORYBOARD_LIMITS.paletteMax && v.every((c) => typeof c === 'string' && HEX_COLOR.test(c));
@@ -95,6 +102,8 @@ function validateScene(scene, i, ids, errors) {
     const count = Array.isArray(scene.choix) ? scene.choix.length : 0;
     const valid = count >= CHOIX_MIN && count <= CHOIX_MAX && scene.choix.every((c) => isObject(c) && nonEmpty(c.libelle) && (c.cible === null || nonEmpty(c.cible)));
     if (!valid) errors.push(`${label} : une scène interactive a de ${CHOIX_MIN} à ${CHOIX_MAX} choix (libellé, et cible ou null si non reliée).`);
+    else if (scene.choix.some((c) => c.zone !== undefined && !isZone(c.zone)))
+      errors.push(`${label} : zone de bouton invalide (x, y entre 0 et 100 ; w, h entre 0 et 100, non nuls).`);
   } else if (scene.choix !== undefined) errors.push(`${label} : les choix ne concernent que les scènes interactives.`);
   if (scene.position !== undefined && !isPosition(scene.position)) errors.push(`${label} : position invalide.`);
 
