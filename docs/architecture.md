@@ -16,7 +16,7 @@ flowchart LR
   end
   proxy -->|"/studio/* (préfixe retiré)<br/>/ext/* (extension)"| studio["Studio — ingress interne"]
   proxy -->|"/gen/* (préfixe retiré)"| gen["StoryBoard (sparkgen) — ingress interne"]
-  proxy -->|"/wake/* (préfixe retiré, session requise)"| wake["Spark Wake (apps/wake) — ingress interne"]
+  proxy -->|"/wake/* (préfixe retiré, session requise)"| wake["Wake (apps/wake) — ingress interne"]
   oauth -->|"cookie sparks_session<br/>(jeton GitHub chiffré AES-256-GCM)"| user
   gh[("GitHub OAuth")] <--> oauth
   auth[["packages/auth"]] -.-> sparks & studio & gen

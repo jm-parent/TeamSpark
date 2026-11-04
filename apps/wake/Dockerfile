@@ -1,4 +1,4 @@
-# TeamSpark Spark Wake : API + front + moteur lemo-wake, sur l'image de base commune (docker/base.Dockerfile).
+# TeamSpark Wake : API + front + moteur lemo-wake, sur l'image de base commune (docker/base.Dockerfile).
 # Build depuis la racine du dépôt :
 #   docker build -f docker/base.Dockerfile -t teamspark-base docker
 #   docker build -f apps/wake/Dockerfile -t teamspark-wake .

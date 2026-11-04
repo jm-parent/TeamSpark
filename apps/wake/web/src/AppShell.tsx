@@ -27,7 +27,7 @@ export function AppShell({ etape, children }: { etape: number; children: ReactNo
   return (
     <>
       <AppHeader
-        app="Spark Wake"
+        app="Wake"
         appHref="/wake/"
         crumb={
           <>

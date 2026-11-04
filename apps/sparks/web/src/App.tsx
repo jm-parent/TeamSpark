@@ -52,7 +52,7 @@ const APPS: { name: string; text: string; image: ReactNode; href: string; extern
     cta: 'Ouvrir StoryBoard →',
   },
   {
-    name: 'Spark Wake',
+    name: 'Wake',
     text: 'Transformez une photo en vidéo animée : déposez une image, choisissez un style parmi la bibliothèque Lemo-Opuscar, puis comparez avant et après.',
     image: art(
       <>
@@ -62,7 +62,7 @@ const APPS: { name: string; text: string; image: ReactNode; href: string; extern
       </>,
     ),
     href: '/wake/',
-    cta: 'Ouvrir Spark Wake →',
+    cta: 'Ouvrir Wake →',
   },
 ];
 

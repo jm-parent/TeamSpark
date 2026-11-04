@@ -18,5 +18,5 @@ if (existsSync(distDir)) {
 }
 
 serve({ fetch: app.fetch, port: PORT }, () => {
-  console.log(`Spark Wake sur http://localhost:${PORT}`);
+  console.log(`Wake sur http://localhost:${PORT}`);
 });
