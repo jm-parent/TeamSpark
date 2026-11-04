@@ -26,15 +26,19 @@ ARG GIT_SHA=dev
 RUN HOME=/root npm run wake:build
 
 # Moteur lemo-wake : clone épinglé, dépendances du script de rendu.
-# Épingler LEMO_WAKE_REF sur un commit précis dès qu'il est choisi.
-ARG LEMO_WAKE_REF=main
+# Commit lemo-wake épinglé (SHA complet) : la build est reproductible. Mettre à jour volontairement.
+ARG LEMO_WAKE_REF=f070df8bdf891d792012aabc054582b16e04f759
 USER root
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl python3 \
  && rm -rf /var/lib/apt/lists/* \
  && curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
-RUN git clone --depth 1 --branch "${LEMO_WAKE_REF}" https://github.com/lemomo-ai/lemo-wake /opt/lemo-wake \
- && cd /opt/lemo-wake/skills/wake/scripts && HOME=/root npm ci --omit=dev
+RUN git init -q /opt/lemo-wake \
+ && cd /opt/lemo-wake \
+ && git remote add origin https://github.com/lemomo-ai/lemo-wake \
+ && git fetch -q --depth 1 origin "${LEMO_WAKE_REF}" \
+ && git checkout -q FETCH_HEAD \
+ && cd skills/wake/scripts && HOME=/root npm ci --omit=dev
 
 # Chromium pour le rendu, installé dans un chemin lisible par `sparks`, exposé via CHROME (attendu par lemo-wake).
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright

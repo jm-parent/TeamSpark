@@ -42,7 +42,7 @@ Nouvelle application TeamSpark « Spark Wake » : l'utilisateur envoie une image
 - **Passe-plat Opuscar** : les styles sont des consignes de texte, pas les fichiers de style complets.
 - **Qualité sans modèles locaux** : détourage limité, mouvement discret.
 - **Licence CC BY-NC 4.0** : l'usage reste interne et non commercial.
-- **Docker** : `LEMO_WAKE_REF` vaut `main` et n'est pas figé sur un commit (actuellement `f070df8`).
+- **Docker** : `LEMO_WAKE_REF` est figé sur le commit `f070df8bdf891d792012aabc054582b16e04f759` (récupération par SHA). Pour le mettre à jour, changer ce SHA dans `apps/wake/Dockerfile` et redéployer.
 - **Jeton GitHub (`WAKE_GITHUB_TOKEN`)** : requis par le provisioning dev. Choix du jeton à trancher (compte de service recommandé plutôt qu'un jeton personnel).
 - **Production** : pas d'app Wake en production. Une release échouerait pour `wake` tant qu'elle n'existe pas.
 - **Audit npm** : 8 vulnérabilités signalées à l'installation (non traitées).

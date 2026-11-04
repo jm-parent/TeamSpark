@@ -51,6 +51,19 @@ const APPS: { name: string; text: string; image: ReactNode; href: string; extern
     href: '/gen/',
     cta: 'Ouvrir StoryBoard →',
   },
+  {
+    name: 'Spark Wake',
+    text: 'Transformez une photo en vidéo animée : déposez une image, choisissez un style parmi la bibliothèque Lemo-Opuscar, puis comparez avant et après.',
+    image: art(
+      <>
+        <rect x="34" y="12" width="92" height="66" rx="8" />
+        <path d="M34 45h92" />
+        <path d="m70 30 22 12-22 12z" />
+      </>,
+    ),
+    href: '/wake/',
+    cta: 'Ouvrir Spark Wake →',
+  },
 ];
 
 function Shell({ children, right }: { children: ReactNode; right: ReactNode }) {
