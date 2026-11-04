@@ -13,6 +13,7 @@ const WEB_DIST = fileURLToPath(new URL('../web/dist', import.meta.url));
 export const targets = (env = process.env) => ({
   '/studio': env.STUDIO_URL ?? 'http://localhost:3001',
   '/gen': env.GEN_URL ?? 'http://localhost:3002',
+  '/wake': env.WAKE_URL ?? 'http://localhost:3003',
 });
 
 export function createApp({ env = process.env, fetchImpl, serveFront = true } = {}) {
@@ -41,6 +42,9 @@ export function createApp({ env = process.env, fetchImpl, serveFront = true } = 
   // Gen : la page et son API sont ouvertes à tout compte connecté ; seules les statistiques restent réservées aux administrateurs (contrôle côté Gen).
   app.use('/gen', requireSession);
   app.use('/gen/*', requireSession);
+  // Wake génère à partir du jeton GitHub du service : l'accès est réservé aux comptes connectés.
+  app.use('/wake', requireSession);
+  app.use('/wake/*', requireSession);
 
   // Le préfixe est retiré : Studio et Gen servent toujours depuis leur racine. Le cookie est transmis, chaque app vérifie elle-même la session.
   const forward = (base, path) => (c) => {

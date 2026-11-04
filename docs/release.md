@@ -13,7 +13,7 @@ flowchart LR
 
 | | Dev | Production |
 |---|---|---|
-| Container Apps | `teamspark-sparks-dev`, `teamspark-studio-dev`, `teamspark-sparkgen-dev` | `teamspark-sparks`, `teamspark-studio`, `teamspark-sparkgen` |
+| Container Apps | `teamspark-sparks-dev`, `teamspark-studio-dev`, `teamspark-sparkgen-dev`, `teamspark-wake-dev` | `teamspark-sparks`, `teamspark-studio`, `teamspark-sparkgen` (Wake n'a pas encore de production) |
 | Déclencheur | chaque merge sur `main` | publication d'une GitHub Release `vX.Y.Z` |
 | Validation | aucune (la PR a passé la CI) | approbation manuelle (environnement GitHub `production`) |
 | Image | construite dans ACR, tag = sha | la même, promue (aucun build) |
@@ -26,7 +26,7 @@ Les données de dev étant celles de la production, les tests en dev écrivent d
 ## Au quotidien
 
 1. Ouvrir une pull request : `ci.yml` exécute les tests et les builds. Protéger `main` en exigeant ce contrôle, car `deploy-dev.yml` suppose un `main` vert.
-2. Merger : `deploy-dev.yml` construit et déploie en dev uniquement les apps touchées (filtres dans `.github/filters.yml`). Un test de fumée vérifie ensuite `<sparks dev>/healthz`, `/studio/` ou `/gen/`.
+2. Merger : `deploy-dev.yml` construit et déploie en dev uniquement les apps touchées (filtres dans `.github/filters.yml`). Un test de fumée vérifie ensuite `<sparks dev>/healthz`, `/studio/`, `/gen/` ou `/wake/` (401 sans session, comme Gen).
 3. Tester en dev sur `https://teamspark-sparks-dev.<domaine>`.
 4. Quand le dev est bon, publier la release (le commit ciblé doit être sur `main`) :
 
@@ -62,7 +62,7 @@ Lancer à la main le workflow **Release** (`workflow_dispatch`) avec l'ancien ta
    infra/provision.sh dev
    ```
 
-   Le script crée les trois apps (ingress interne pour Studio et Gen, externe pour Sparks), donne `AcrPull` à leurs identités, `Storage Blob Data Contributor` et `Cognitive Services OpenAI User` à Studio, et copie la configuration Studio de production (modèle, Foundry, administrateurs, Blob).
+   Le script crée les quatre apps (ingress interne pour Studio, Gen et Wake, externe pour Sparks), donne `AcrPull` à leurs identités, `Storage Blob Data Contributor` et `Cognitive Services OpenAI User` à Studio, et copie la configuration Studio de production (modèle, Foundry, administrateurs, Blob). Wake reçoit `WAKE_GITHUB_TOKEN` (secret) : sans lui, les jobs échouent, l'app reste joignable.
 5. **Variable `SPARKS_URL`** dans chaque environnement GitHub (URL publique de Sparks, affichée par le script) : elle sert au test de fumée.
 6. **Premier déploiement dev** : lancer **Deploy dev** à la main avec `all` coché, car les apps `-dev` n'ont pas encore d'image.
 7. **Protection de branche** sur `main` : exiger le contrôle `CI / test`.
@@ -89,4 +89,4 @@ La production actuelle (Studio et Gen en ingress public, chacun avec son OAuth) 
 | `.github/workflows/azure-static-web-apps.yml` | preview du portail par pull request |
 | `.github/filters.yml` | quelles apps chaque chemin modifié concerne |
 | `infra/provision.sh` | création et configuration des Container Apps d'un environnement |
-| `docker/base.Dockerfile` | image de base commune à Studio et Gen |
+| `docker/base.Dockerfile` | image de base commune à Studio, Gen et Wake |

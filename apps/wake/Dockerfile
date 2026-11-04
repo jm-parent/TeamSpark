@@ -3,7 +3,7 @@
 #   docker build -f docker/base.Dockerfile -t teamspark-base docker
 #   docker build -f apps/wake/Dockerfile -t teamspark-wake .
 # Le jeton GitHub n'est jamais dans l'image : le passer au lancement (WAKE_GITHUB_TOKEN).
-# Image non encore construite ni testée en conteneur.
+# Image construite et vérifiée (API, front, Chrome, ffmpeg, uv) ; le rendu complet est validé en dev.
 ARG BASE_IMAGE=teamspark-base
 FROM ${BASE_IMAGE}
 
@@ -34,11 +34,11 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
 RUN git clone --depth 1 --branch "${LEMO_WAKE_REF}" https://github.com/lemomo-ai/lemo-wake /opt/lemo-wake \
- && cd /opt/lemo-wake/scripts && HOME=/root npm install --omit=dev
+ && cd /opt/lemo-wake/skills/wake/scripts && HOME=/root npm ci --omit=dev
 
 # Chromium pour le rendu, installé dans un chemin lisible par `sparks`, exposé via CHROME (attendu par lemo-wake).
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-RUN cd /opt/lemo-wake/scripts && HOME=/root npx --yes playwright install --with-deps chromium \
+RUN cd /opt/lemo-wake/skills/wake/scripts && HOME=/root ./node_modules/.bin/playwright-core install --with-deps chromium \
  && chmod -R a+rX /ms-playwright /opt/lemo-wake \
  && ln -s "$(find /ms-playwright -type f -name chrome -path '*chrome-linux*' | head -n 1)" /usr/local/bin/wake-chrome \
  && mkdir -p /data/wake-jobs && chown sparks /data/wake-jobs

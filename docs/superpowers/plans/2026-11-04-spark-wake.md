@@ -23,14 +23,18 @@ Nouvelle application TeamSpark « Spark Wake » : l'utilisateur envoie une image
 - Parcours web : Upload → Style → Générer → Progression → Résultat. L'identifiant du job est gardé dans `localStorage` pour reprendre après rechargement.
 - Comparateur avant/après : image d'origine en fond, vidéo découpée à droite du curseur. Souris, tactile et clavier (flèches, Maj pour les grands pas, Début/Fin), rôle `slider`.
 - Scripts racine : `wake:dev`, `wake:build`, `wake:test`.
-- Dockerfile : écrit sur le modèle de SparkGen, **non construit**.
+- Dockerfile : sur le modèle de SparkGen. Le moteur est cloné depuis `lemo-wake` (scripts dans `skills/wake/scripts`, installés avec `npm ci`), Chromium via `playwright-core`, lien `CHROME=/usr/local/bin/wake-chrome`.
+- Passerelle Sparks : `/wake` et `/wake/*` derrière la session (comme `/gen`), préfixe retiré avant transfert vers `WAKE_URL`. Relais Vite de dev vers le port 5175.
+- Pipeline : `wake` ajouté aux filtres, au job `deploy-dev` (via `deploy-app.yml`, cas `wake`, smoke test attendu 401 sur `/wake/`) et au `docs/release.md`. `release.yml` volontairement inchangé tant qu'il n'existe pas d'app Wake en production.
+- Provisioning : `infra/provision.sh dev` crée `teamspark-wake-dev` (ingress interne 3003, 1 à 2 réplicas, 4 Gi, secret `wake-github-token`) et renseigne `WAKE_URL` sur Sparks.
 
 ## Résultats de vérification
 - Spike moteur (run 9) : MP4 valide, produit sans modèles locaux.
 - Génération de bout en bout via l'API (image `diable.jpg`, style Watercolor Brush) : job `done`, MP4 H.264 1180×662, 30 fps, 5 s, téléchargé en HTTP 200.
 - Premier essai en échec « Jeton absent » : le worker fermait l'entrée avant d'avoir lu la ligne (`rl.close()` avant `resolve()`). Corrigé, puis validé par le second essai.
 - Interface vérifiée avec Playwright sur Edge : écran résultat rendu, glisser du curseur à 20 % effectif, aucune erreur console.
-- Tests : `npm run wake:test` (14 tests, dont un cas de non-régression pour un échec synchrone au lancement).
+- Docker : image `teamspark-wake` construite (après correction du chemin des scripts lemo-wake). Test de fumée du conteneur : page 200, `GET /api/wake/styles` 200, Chrome, ffmpeg, uv et python3 présents.
+- Tests complets (`npm test --workspaces --if-present`) : tous verts.
 
 ## Risques et points ouverts
 - **Blocage de session** : lors du spike, 3 runs sur 5 n'ont jamais atteint `session.idle`. Le watchdog couvre ce cas, mais la cause n'est pas identifiée.
@@ -38,6 +42,8 @@ Nouvelle application TeamSpark « Spark Wake » : l'utilisateur envoie une image
 - **Passe-plat Opuscar** : les styles sont des consignes de texte, pas les fichiers de style complets.
 - **Qualité sans modèles locaux** : détourage limité, mouvement discret.
 - **Licence CC BY-NC 4.0** : l'usage reste interne et non commercial.
-- **Docker** : non testé. `LEMO_WAKE_REF` vaut `main` et n'est pas figé sur un commit.
+- **Docker** : `LEMO_WAKE_REF` vaut `main` et n'est pas figé sur un commit (actuellement `f070df8`).
+- **Jeton GitHub (`WAKE_GITHUB_TOKEN`)** : requis par le provisioning dev. Choix du jeton à trancher (compte de service recommandé plutôt qu'un jeton personnel).
+- **Production** : pas d'app Wake en production. Une release échouerait pour `wake` tant qu'elle n'existe pas.
 - **Audit npm** : 8 vulnérabilités signalées à l'installation (non traitées).
 - **Stockage** : jobs en mémoire, perdus au redémarrage du serveur. Un seul job actif à la fois (409 sinon).

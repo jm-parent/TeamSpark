@@ -19,14 +19,23 @@ const fakeUpstream = async (req) => {
 };
 
 const app = createApp({
-  env: { STUDIO_URL: 'http://studio.internal:3001', GEN_URL: 'http://gen.internal:3002' },
+  env: { STUDIO_URL: 'http://studio.internal:3001', GEN_URL: 'http://gen.internal:3002', WAKE_URL: 'http://wake.internal:3003' },
   fetchImpl: (req) => fakeUpstream(req),
   serveFront: false,
 });
 const cookie = `${COOKIE}=${seal({ token: 't', id: 1, login: 'jm', exp: Date.now() + 60_000 })}`;
 
 test('cibles par défaut en local', () => {
-  assert.deepEqual(targets({}), { '/studio': 'http://localhost:3001', '/gen': 'http://localhost:3002' });
+  assert.deepEqual(targets({}), { '/studio': 'http://localhost:3001', '/gen': 'http://localhost:3002', '/wake': 'http://localhost:3003' });
+});
+
+test('Wake : protégé par session, préfixe retiré vers la racine de Wake', async () => {
+  assert.equal((await app.request('http://sparks.test/wake/')).status, 401);
+  assert.equal((await app.request('http://sparks.test/wake/api/wake/styles')).status, 401);
+  seen.length = 0;
+  const res = await app.request('http://sparks.test/wake/api/wake/styles', { headers: { cookie } });
+  assert.equal((await res.json()).path, '/api/wake/styles');
+  assert.equal(seen[0].host, 'wake.internal:3003');
 });
 
 test('le préfixe est retiré et le cookie transmis, sans l’hôte du gateway', async () => {

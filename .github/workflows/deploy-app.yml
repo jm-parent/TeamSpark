@@ -1,13 +1,13 @@
 name: Deploy app
 
-# Déploie une app (sparks, studio ou sparkgen) dans un environnement.
+# Déploie une app (sparks, studio, sparkgen ou wake) dans un environnement.
 # - dev        : construit l'image du commit (ACR) puis la déploie.
 # - production : ne construit rien, promeut l'image déjà construite et validée en dev.
 on:
   workflow_call:
     inputs:
       app:
-        description: sparks | studio | sparkgen
+        description: sparks | studio | sparkgen | wake
         type: string
         required: true
       environment:
@@ -58,6 +58,8 @@ jobs:
             studio)   dockerfile=apps/studio/Dockerfile;   base=true;  path=/studio/; expect=200 ;;
             # Gen est réservé aux administrateurs : sans session, le gateway répond 401 avant tout relais.
             sparkgen) dockerfile=apps/sparkgen/Dockerfile; base=true;  path=/gen/; expect=401 ;;
+            # Wake exige une session comme Gen : sans cookie, le gateway répond 401.
+            wake)     dockerfile=apps/wake/Dockerfile;     base=true;  path=/wake/; expect=401 ;;
             *) echo "::error::App inconnue : $APP"; exit 1 ;;
           esac
           case "$TARGET" in

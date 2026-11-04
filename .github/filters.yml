@@ -21,3 +21,10 @@ sparkgen:
   - package.json
   - package-lock.json
   - .dockerignore
+wake:
+  - apps/wake/**
+  - packages/**
+  - docker/**
+  - package.json
+  - package-lock.json
+  - .dockerignore

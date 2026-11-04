@@ -23,6 +23,7 @@ jobs:
       sparks: ${{ inputs.all || steps.filter.outputs.sparks }}
       studio: ${{ inputs.all || steps.filter.outputs.studio }}
       sparkgen: ${{ inputs.all || steps.filter.outputs.sparkgen }}
+      wake: ${{ inputs.all || steps.filter.outputs.wake }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -57,5 +58,15 @@ jobs:
     secrets: inherit
     with:
       app: sparkgen
+      environment: dev
+      sha: ${{ github.sha }}
+
+  wake:
+    needs: changes
+    if: needs.changes.outputs.wake == 'true'
+    uses: ./.github/workflows/deploy-app.yml
+    secrets: inherit
+    with:
+      app: wake
       environment: dev
       sha: ${{ github.sha }}
