@@ -27,6 +27,7 @@ Nouvelle application TeamSpark « Spark Wake » : l'utilisateur envoie une image
 - Passerelle Sparks : `/wake` et `/wake/*` derrière la session (comme `/gen`), préfixe retiré avant transfert vers `WAKE_URL`. Relais Vite de dev vers le port 5175.
 - Pipeline : `wake` ajouté aux filtres, au job `deploy-dev` (via `deploy-app.yml`, cas `wake`, smoke test attendu 401 sur `/wake/`) et au `docs/release.md`. `release.yml` volontairement inchangé tant qu'il n'existe pas d'app Wake en production.
 - Provisioning : `infra/provision.sh dev` crée `teamspark-wake-dev` (ingress interne 3003, 1 à 2 réplicas, 4 Gi, secret `wake-github-token`) et renseigne `WAKE_URL` sur Sparks.
+- Intégration à la suite Sparks : `web/src/AppShell.tsx` reprend le gabarit de SparkGen. Il utilise `AppHeader` (marque Sparks, nom « Spark Wake », fil d'Ariane à 4 étapes Image / Style / Génération / Résultat), `AccountMenu` (profil, thème, déconnexion) et la version en pied de page. Le front charge `@sparks/ui/sparks.css` et les variables Sparks (`--canvas`, `--panel`, `--accent`, `--font-title`…). Les thèmes Magellan sombre, Océan et Forêt sont donc disponibles. `vite.config.ts` ajoute le plugin Tailwind (requis par `sparks.css`), la constante `__APP_VERSION__` et les relais de dev `/auth` et `/api/sparks`.
 
 ## Résultats de vérification
 - Spike moteur (run 9) : MP4 valide, produit sans modèles locaux.
@@ -45,5 +46,6 @@ Nouvelle application TeamSpark « Spark Wake » : l'utilisateur envoie une image
 - **Docker** : `LEMO_WAKE_REF` est figé sur le commit `f070df8bdf891d792012aabc054582b16e04f759` (récupération par SHA). Pour le mettre à jour, changer ce SHA dans `apps/wake/Dockerfile` et redéployer.
 - **Jeton GitHub (`WAKE_GITHUB_TOKEN`)** : requis par le provisioning dev. Choix du jeton à trancher (compte de service recommandé plutôt qu'un jeton personnel).
 - **Production** : pas d'app Wake en production. Une release échouerait pour `wake` tant qu'elle n'existe pas.
+- **Vérification visuelle partielle** : le shell, le thème Magellan sombre et le thème Forêt ont été contrôlés. Les écrans Style et Résultat n'ont pas été recontrôlés, car ils exigent un job réel.
 - **Audit npm** : 8 vulnérabilités signalées à l'installation (non traitées).
 - **Stockage** : jobs en mémoire, perdus au redémarrage du serveur. Un seul job actif à la fois (409 sinon).

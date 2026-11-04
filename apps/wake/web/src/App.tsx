@@ -4,8 +4,11 @@ import { UploadStep } from './UploadStep';
 import { StyleStep } from './StyleStep';
 import { ProgressStep } from './ProgressStep';
 import { ResultStep } from './ResultStep';
+import { AppShell } from './AppShell';
 
 type Phase = 'upload' | 'style' | 'progress' | 'result';
+
+const ETAPE_DE_PHASE: Record<Phase, number> = { upload: 0, style: 1, progress: 2, result: 3 };
 
 const JOB_KEY = 'wake.jobId';
 const POLL_MS = 2000;
@@ -77,9 +80,9 @@ export function App() {
   }
 
   return (
-    <main className="app">
+    <AppShell etape={ETAPE_DE_PHASE[phase]}>
       <header>
-        <h1>Spark Wake</h1>
+        <h1>Photo animée</h1>
         <p className="subtitle">Transformez une image en photo animée dans le style de votre choix.</p>
       </header>
 
@@ -116,6 +119,6 @@ export function App() {
       {phase === 'result' && job && (
         <ResultStep jobId={job.id} styleName={job.style.name} onRestart={restart} />
       )}
-    </main>
+    </AppShell>
   );
 }
