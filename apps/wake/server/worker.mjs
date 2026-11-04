@@ -1,0 +1,98 @@
+// Worker Wake : pilote lemo-wake via le SDK Copilot pour un job. Une ligne JSON par événement sur stdout.
+// Ne jamais attendre session.idle (il ne vient pas toujours) : on surveille le fichier de sortie et l'activité.
+import { appendFileSync, statSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+import { dirname, join } from 'node:path';
+import { CopilotClient } from '@github/copilot-sdk';
+import { createPermissionGate } from './permissions.mjs';
+import { buildPrompt } from './prompt.mjs';
+
+// Tout ce qui sort sur stdout doit être du JSON : les logs éventuels du SDK partent sur stderr.
+const emit = (event) =>
+  new Promise((resolve) => process.stdout.write(`${JSON.stringify(event)}\n`, resolve));
+console.log = console.error;
+
+const jobDir = process.env.WAKE_JOB_DIR;
+const skillDir = process.env.WAKE_SKILL_DIR;
+const style = JSON.parse(process.env.WAKE_STYLE ?? '{}');
+const timeoutMs = Number(process.env.WAKE_TIMEOUT_MS ?? 25 * 60_000);
+const IDLE_AFTER_OUTPUT_MS = Number(process.env.WAKE_IDLE_AFTER_OUTPUT_MS ?? 2 * 60_000);
+const WATCH_EVERY_MS = 5_000;
+const OUTPUT = join(jobDir, 'out', 'animated.mp4');
+const sourcePath = process.env.WAKE_SOURCE_PATH;
+
+function readToken() {
+  return new Promise((resolve, reject) => {
+    const rl = createInterface({ input: process.stdin });
+    rl.once('line', (line) => {
+      resolve(line.trim());
+      rl.close();
+    });
+    rl.once('close', () => reject(new Error('Jeton absent.')));
+  });
+}
+
+// Sortie prête : présente, non vide et plus de 3 s sans modification (évite de lire un fichier en cours d'écriture).
+function outputReady() {
+  try {
+    const s = statSync(OUTPUT);
+    return s.size > 0 && Date.now() - s.mtimeMs > 3_000;
+  } catch {
+    return false;
+  }
+}
+
+async function main() {
+  const token = await readToken();
+  const client = new CopilotClient({ useLoggedInUser: false, baseDirectory: join(jobDir, '.copilot') });
+  await client.start();
+
+  let finished = false;
+  let lastActivity = Date.now();
+  let timer = null;
+
+  const finish = async (ok, message) => {
+    if (finished) return;
+    finished = true;
+    clearInterval(timer);
+    await session.disconnect().catch(() => {});
+    await client.stop().catch(() => {});
+    await (ok ? emit({ type: 'done' }) : emit({ type: 'error', message: message ?? 'Échec.' }));
+    process.exit(ok ? 0 : 1);
+  };
+
+  const session = await client.createSession({
+    gitHubToken: token,
+    workingDirectory: jobDir,
+    skillDirectories: [dirname(skillDir)],
+    onPermissionRequest: createPermissionGate({ jobDir, skillDir }),
+  });
+
+  session.on((event) => {
+    lastActivity = Date.now();
+    const type = event.type;
+    if (type === 'tool.execution_start') {
+      const name = event.data?.toolName ?? '';
+      const args = JSON.stringify(event.data?.arguments ?? {}).slice(0, 500);
+      emit({ type: 'tool', name, args });
+    } else if (type === 'session.idle') {
+      if (outputReady()) finish(true);
+      else finish(false, 'Session terminée sans vidéo.');
+    }
+  });
+
+  const started = Date.now();
+  timer = setInterval(() => {
+    const now = Date.now();
+    if (outputReady() && now - lastActivity > IDLE_AFTER_OUTPUT_MS) return finish(true);
+    if (now - started > timeoutMs) return finish(outputReady(), outputReady() ? null : 'Délai dépassé sans vidéo.');
+  }, WATCH_EVERY_MS);
+
+  await session.send({ prompt: buildPrompt({ jobDir, skillDir, sourcePath, style }) });
+}
+
+main().catch(async (error) => {
+  appendFileSync(join(jobDir ?? '.', 'worker-error.log'), `${new Date().toISOString()} ${error?.stack ?? error}\n`);
+  await emit({ type: 'error', message: String(error?.message ?? error).slice(0, 300) });
+  process.exit(1);
+});

@@ -1,0 +1,56 @@
+# TeamSpark Spark Wake : API + front + moteur lemo-wake, sur l'image de base commune (docker/base.Dockerfile).
+# Build depuis la racine du dépôt :
+#   docker build -f docker/base.Dockerfile -t teamspark-base docker
+#   docker build -f apps/wake/Dockerfile -t teamspark-wake .
+# Le jeton GitHub n'est jamais dans l'image : le passer au lancement (WAKE_GITHUB_TOKEN).
+# Image non encore construite ni testée en conteneur.
+ARG BASE_IMAGE=teamspark-base
+FROM ${BASE_IMAGE}
+
+# npm ci exige les manifestes de tous les workspaces.
+COPY package.json package-lock.json ./
+COPY apps/teamspark/package.json apps/teamspark/
+COPY apps/studio/package.json apps/studio/
+COPY apps/extension/package.json apps/extension/
+COPY apps/sparkgen/package.json apps/sparkgen/
+COPY apps/sparks/package.json apps/sparks/
+COPY apps/wake/package.json apps/wake/
+COPY packages/auth/package.json packages/auth/
+COPY packages/ui/package.json packages/ui/
+COPY vendor vendor
+RUN HOME=/root npm ci
+
+COPY packages packages
+COPY apps/wake apps/wake
+ARG GIT_SHA=dev
+RUN HOME=/root npm run wake:build
+
+# Moteur lemo-wake : clone épinglé, dépendances du script de rendu.
+# Épingler LEMO_WAKE_REF sur un commit précis dès qu'il est choisi.
+ARG LEMO_WAKE_REF=main
+USER root
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends curl python3 \
+ && rm -rf /var/lib/apt/lists/* \
+ && curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
+RUN git clone --depth 1 --branch "${LEMO_WAKE_REF}" https://github.com/lemomo-ai/lemo-wake /opt/lemo-wake \
+ && cd /opt/lemo-wake/scripts && HOME=/root npm install --omit=dev
+
+# Chromium pour le rendu, installé dans un chemin lisible par `sparks`, exposé via CHROME (attendu par lemo-wake).
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN cd /opt/lemo-wake/scripts && HOME=/root npx --yes playwright install --with-deps chromium \
+ && chmod -R a+rX /ms-playwright /opt/lemo-wake \
+ && ln -s "$(find /ms-playwright -type f -name chrome -path '*chrome-linux*' | head -n 1)" /usr/local/bin/wake-chrome \
+ && mkdir -p /data/wake-jobs && chown sparks /data/wake-jobs
+
+USER sparks
+ENV NODE_ENV=production \
+    WAKE_PORT=3003 \
+    WAKE_JOBS_DIR=/data/wake-jobs \
+    WAKE_SKILL_DIR=/opt/lemo-wake/skills/wake \
+    CHROME=/usr/local/bin/wake-chrome
+
+RUN test -f "$WAKE_SKILL_DIR/SKILL.md" && test -f "$WAKE_SKILL_DIR/scripts/models.py"
+
+EXPOSE 3003
+CMD ["node", "apps/wake/server/index.mjs"]

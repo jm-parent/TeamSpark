@@ -1,0 +1,23 @@
+// Prompt envoyé à l'agent lemo-wake. Toutes les questions du skill sont tranchées ici (aucun dialogue possible).
+import { join } from 'node:path';
+
+export function buildPrompt({ jobDir, skillDir, sourcePath, style }) {
+  return `Tu fabriques une « photo animée » à partir de l'image source.
+
+Fichiers :
+- Image source : ${sourcePath} (copie dans le dossier de travail, tu peux la lire)
+- Dossier de travail (ton cwd) : ${jobDir}
+- Dossier du skill lemo-wake : ${skillDir}  (utilise ce chemin comme $S ; ignore les variables CLAUDE_SKILL_DIR / CLAUDE_PLUGIN_DATA)
+- Historique : ${join(jobDir, 'history.jsonl')}
+- Sortie finale OBLIGATOIRE : ${join(jobDir, 'out', 'animated.mp4')}
+
+Style demandé « ${style.name} » (${style.category}). Direction artistique à respecter : ${style.brief}
+
+Règles, sans exception :
+- Ne pose AUCUNE question à l'utilisateur. Tous les choix sont faits ici : taille = taille source, format = MP4 uniquement (pas de GIF, pas de WebP, pas de Live Photo).
+- Modèles locaux : ne télécharge rien. Lance « $S/scripts/models.py consent no » une fois, puis travaille sans modèles (code, mesures, masques dessinés).
+- N'appelle aucun autre skill et ne génère aucune image.
+- Images de contrôle : avant d'utiliser l'outil view sur une image, réduis-la à 1024 px maximum de côté (Pillow via uv). Ne visualise jamais une image de plus de 1 Mo.
+- Lis d'abord $S/SKILL.md et suis son déroulé (analyse, découpe, chorégraphie, rendu, boucle, encodage), en restant dans le dossier de travail.
+- Termine par un résumé court de deux lignes : le fichier produit et les compromis faits.`;
+}

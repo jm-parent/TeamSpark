@@ -1,0 +1,59 @@
+export type StepState = 'pending' | 'active' | 'done';
+
+export interface Step {
+  label: string;
+  state: StepState;
+}
+
+export type JobStatus = 'queued' | 'running' | 'done' | 'error';
+
+export interface Job {
+  id: string;
+  status: JobStatus;
+  error: string | null;
+  style: { slug: string; name: string };
+  steps: Step[];
+  hasVideo: boolean;
+}
+
+export interface Style {
+  slug: string;
+  name: string;
+  zh: string;
+  category: string;
+}
+
+export interface StyleCatalogue {
+  categories: string[];
+  styles: Style[];
+}
+
+async function readError(response: Response): Promise<string> {
+  const data = await response.json().catch(() => null);
+  return data?.error ?? `Erreur ${response.status}`;
+}
+
+export async function fetchStyles(): Promise<StyleCatalogue> {
+  const response = await fetch('/api/wake/styles');
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
+export async function createJob(image: File, styleSlug: string): Promise<Job> {
+  const body = new FormData();
+  body.append('image', image);
+  body.append('style', styleSlug);
+  const response = await fetch('/api/wake/jobs', { method: 'POST', body });
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
+export async function fetchJob(id: string): Promise<Job> {
+  const response = await fetch(`/api/wake/jobs/${encodeURIComponent(id)}`);
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
+export const videoUrl = (id: string) => `/api/wake/jobs/${encodeURIComponent(id)}/video`;
+export const downloadUrl = (id: string) => `${videoUrl(id)}?download=1`;
+export const sourceUrl = (id: string) => `/api/wake/jobs/${encodeURIComponent(id)}/source`;

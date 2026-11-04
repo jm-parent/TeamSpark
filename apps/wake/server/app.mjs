@@ -1,0 +1,91 @@
+// API Wake (Hono). Testable sans réseau : app.request(...) sur createApp().
+import { Hono } from 'hono';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { CATEGORIES, STYLES, findStyle } from './styles.mjs';
+import { activeJob, createJob, getJob, hasVideo, publicJob, setJobStatus, videoPath } from './jobs.mjs';
+import { startWorker } from './runner.mjs';
+
+export const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+const MIME_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+// Le skill lemo-wake n'est pas vendu dans le dépôt : son dossier est fourni par l'environnement.
+const SKILL_DIR = process.env.WAKE_SKILL_DIR ? resolve(process.env.WAKE_SKILL_DIR) : null;
+const JOBS_DIR = resolve(process.env.WAKE_JOBS_DIR ?? '.jobs');
+
+export const githubToken = () => process.env.WAKE_GITHUB_TOKEN || process.env.GH_TOKEN || '';
+
+export function createApp({ startJob = startWorker, token = githubToken, jobsDir = JOBS_DIR, skillDir = SKILL_DIR } = {}) {
+  const app = new Hono();
+
+  app.get('/api/wake/styles', (c) =>
+    c.json({
+      categories: CATEGORIES,
+      styles: STYLES.map(({ slug, name, zh, category }) => ({ slug, name, zh, category })),
+    }),
+  );
+
+  app.post('/api/wake/jobs', async (c) => {
+    const form = await c.req.formData().catch(() => null);
+    const image = form?.get('image');
+    const style = findStyle(String(form?.get('style') ?? ''));
+    if (!style) return c.json({ error: 'Style inconnu.' }, 400);
+    if (!(image instanceof File)) return c.json({ error: 'Image manquante.' }, 400);
+    const ext = MIME_EXT[image.type];
+    if (!ext) return c.json({ error: 'Format non pris en charge (JPEG, PNG ou WebP).' }, 400);
+    if (image.size > MAX_IMAGE_BYTES) return c.json({ error: 'Image trop lourde (15 Mo maximum).' }, 413);
+    const jeton = token();
+    if (!jeton) return c.json({ error: 'Jeton GitHub absent : définir WAKE_GITHUB_TOKEN.' }, 503);
+    if (!skillDir) return c.json({ error: 'Skill lemo-wake absent : définir WAKE_SKILL_DIR.' }, 503);
+    if (activeJob()) return c.json({ error: 'Une génération est déjà en cours.' }, 409);
+
+    const job = createJob({ jobsDir, style });
+    const sourcePath = join(job.dir, `source.${ext}`);
+    await writeFile(sourcePath, Buffer.from(await image.arrayBuffer()));
+    setJobStatus(job.id, 'running');
+    try {
+      startJob({
+        token: jeton,
+        jobDir: job.dir,
+        skillDir,
+        style,
+        sourcePath,
+        onEvent: (event) => {
+          if (event.type === 'tool') job.tracker.observe(`${event.name} ${event.args}`);
+          if (event.type === 'error') setJobStatus(job.id, 'running', event.message);
+        },
+        onEnd: (ok, message) => setJobStatus(job.id, ok ? 'done' : 'error', ok ? null : message),
+      });
+    } catch (err) {
+      setJobStatus(job.id, 'error', err.message);
+      return c.json({ error: err.message }, 500);
+    }
+    return c.json(publicJob(job), 202);
+  });
+
+  app.get('/api/wake/jobs/:id', (c) => {
+    const job = getJob(c.req.param('id'));
+    return job ? c.json(publicJob(job)) : c.json({ error: 'Job introuvable.' }, 404);
+  });
+
+  app.get('/api/wake/jobs/:id/video', async (c) => {
+    const job = getJob(c.req.param('id'));
+    if (!job || job.status !== 'done' || !hasVideo(job)) return c.json({ error: 'Vidéo indisponible.' }, 404);
+    const bytes = await readFile(videoPath(job));
+    const headers = { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store' };
+    if (c.req.query('download') === '1') {
+      headers['Content-Disposition'] = `attachment; filename="wake-${job.style.slug}-${job.id.slice(0, 8)}.mp4"`;
+    }
+    return c.body(bytes, 200, headers);
+  });
+
+  app.get('/api/wake/jobs/:id/source', async (c) => {
+    const job = getJob(c.req.param('id'));
+    if (!job) return c.json({ error: 'Job introuvable.' }, 404);
+    const file = (await readdir(job.dir).catch(() => [])).find((name) => /^source\.(jpg|png|webp)$/.test(name));
+    if (!file) return c.json({ error: 'Image source introuvable.' }, 404);
+    const type = Object.entries(MIME_EXT).find(([, ext]) => file.endsWith(`.${ext}`))[0];
+    return c.body(await readFile(join(job.dir, file)), 200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+  });
+
+  return app;
+}

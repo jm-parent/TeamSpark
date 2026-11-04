@@ -19,6 +19,9 @@
     "sparkgen:dev": "npm run dev -w apps/sparkgen",
     "sparkgen:build": "npm run build -w apps/sparkgen",
     "sparkgen:test": "npm test -w apps/sparkgen",
+    "wake:dev": "npm run dev -w apps/wake",
+    "wake:build": "npm run build -w apps/wake",
+    "wake:test": "npm test -w apps/wake",
     "extension:build": "npm run build -w apps/extension",
     "extension:test": "npm test -w apps/extension"
   }

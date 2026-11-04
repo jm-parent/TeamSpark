@@ -1,0 +1,138 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { CATEGORIES, STYLES } from './styles.mjs';
+import { decideRequest } from './permissions.mjs';
+import { createProgressTracker, STEPS } from './progress.mjs';
+import { createApp } from './app.mjs';
+
+const jobDir = join(tmpdir(), 'wake-job');
+const skillDir = join(tmpdir(), 'wake-skill');
+const scripts = join(skillDir, 'scripts');
+
+test('le catalogue contient 66 styles uniques rangés dans les catégories', () => {
+  assert.equal(STYLES.length, 66);
+  assert.equal(new Set(STYLES.map((s) => s.slug)).size, 66);
+  assert.equal(CATEGORIES.length, 11);
+  for (const style of STYLES) assert.ok(CATEGORIES.includes(style.category), style.slug);
+});
+
+test('la porte autorise les commandes PowerShell du skill et refuse le reste', () => {
+  const allow = (commandSegments) => decideRequest({ kind: 'shell', commandSegments }, { jobDir, skillDir }).kind;
+  assert.equal(allow([{ identifier: 'Get-ChildItem' }]), 'approve-once');
+  assert.equal(allow([{ identifier: 'python' }]), 'approve-once');
+  assert.equal(allow([{ identifier: 'Remove-Item' }]), 'reject');
+  assert.equal(allow([]), 'reject');
+});
+
+test('la porte accepte un appel & <scripts> et refuse un autre chemin', () => {
+  const expr = (fullCommandText) => ({ identifier: '<command with expression as name>', fullCommandText });
+  const decide = (seg) => decideRequest({ kind: 'shell', commandSegments: [seg] }, { jobDir, skillDir }).kind;
+  assert.equal(decide(expr(`& '${scripts}\\models.py' consent no`)), 'approve-once');
+  assert.equal(decide(expr(`& 'C:\\evil\\run.ps1'`)), 'reject');
+});
+
+test('la porte refuse les redirections d’écriture dans le shell', () => {
+  const kind = decideRequest(
+    { kind: 'shell', commandSegments: [{ identifier: 'node' }], hasWriteFileRedirection: true },
+    { jobDir, skillDir },
+  ).kind;
+  assert.equal(kind, 'reject');
+});
+
+test('la porte limite les écritures au dossier du job et les lectures au job ou au skill', () => {
+  const decide = (request) => decideRequest(request, { jobDir, skillDir }).kind;
+  assert.equal(decide({ kind: 'write', fileName: join(jobDir, 'out', 'a.mp4') }), 'approve-once');
+  assert.equal(decide({ kind: 'write', fileName: join(tmpdir(), 'other.txt') }), 'reject');
+  assert.equal(decide({ kind: 'read', path: join(skillDir, 'SKILL.md') }), 'approve-once');
+  assert.equal(decide({ kind: 'read', path: 'C:\\Windows\\win.ini' }), 'reject');
+  assert.equal(decide({ kind: 'mystere' }), 'reject');
+});
+
+test('la progression ne recule jamais et se termine à 100 %', () => {
+  const tracker = createProgressTracker();
+  tracker.observe('ffmpeg encode mp4');
+  tracker.observe('view image');
+  const states = tracker.snapshot().map((s) => s.state);
+  assert.deepEqual(states.slice(0, 5), ['done', 'done', 'done', 'done', 'done']);
+  assert.equal(states[5], 'active');
+  assert.ok(tracker.snapshot(true).every((s) => s.state === 'done'));
+  assert.equal(STEPS.length, 6);
+});
+
+test('l’API répond aux cas d’erreur sans lancer de worker', async () => {
+  const app = createApp({ startJob: () => assert.fail('ne doit pas être appelé'), token: () => '', skillDir: null, jobsDir: tmpdir() });
+  const form = (fields) => {
+    const body = new FormData();
+    for (const [k, v] of Object.entries(fields)) body.append(k, v);
+    return { method: 'POST', body };
+  };
+  const png = new File([new Uint8Array([1, 2, 3])], 'a.png', { type: 'image/png' });
+
+  assert.equal((await app.request('/api/wake/styles')).status, 200);
+  assert.equal((await app.request('/api/wake/jobs', form({ image: png, style: 'inconnu' }))).status, 400);
+  assert.equal((await app.request('/api/wake/jobs', form({ style: STYLES[0].slug }))).status, 400);
+  const gif = new File([new Uint8Array([1])], 'a.gif', { type: 'image/gif' });
+  assert.equal((await app.request('/api/wake/jobs', form({ image: gif, style: STYLES[0].slug }))).status, 400);
+  assert.equal((await app.request('/api/wake/jobs', form({ image: png, style: STYLES[0].slug }))).status, 503);
+  assert.equal((await app.request('/api/wake/jobs/pas-un-id')).status, 404);
+  assert.equal((await app.request('/api/wake/jobs/pas-un-id/video')).status, 404);
+});
+
+test('un échec synchrone au lancement libère le verrou', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-api-'));
+  try {
+    const app = createApp({
+      startJob: () => { throw new Error('lancement impossible'); },
+      token: () => 'jeton-test',
+      skillDir,
+      jobsDir: dir,
+    });
+    const post = () => {
+      const body = new FormData();
+      body.append('image', new File([new Uint8Array([1, 2, 3])], 'a.jpg', { type: 'image/jpeg' }));
+      body.append('style', STYLES[0].slug);
+      return app.request('/api/wake/jobs', { method: 'POST', body });
+    };
+    assert.equal((await post()).status, 500);
+    assert.equal((await post()).status, 500, 'le second essai n’est pas bloqué par un 409');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('l’API lance un job, refuse un second job pendant qu’il tourne, puis le libère', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-api-'));
+  let launched = null;
+  try {
+    const app = createApp({
+      startJob: (opts) => { launched = opts; },
+      token: () => 'jeton-test',
+      skillDir,
+      jobsDir: dir,
+    });
+    const post = () => {
+      const body = new FormData();
+      body.append('image', new File([new Uint8Array([1, 2, 3])], 'a.jpg', { type: 'image/jpeg' }));
+      body.append('style', STYLES[0].slug);
+      return app.request('/api/wake/jobs', { method: 'POST', body });
+    };
+
+    const first = await post();
+    assert.equal(first.status, 202);
+    const job = await first.json();
+    assert.match(job.id, /^[0-9a-f-]{36}$/);
+    assert.ok(launched, 'startJob appelé');
+    assert.equal(launched.token, 'jeton-test');
+    assert.equal((await post()).status, 409);
+
+    launched.onEnd(false, 'échec simulé');
+    const status = await app.request(`/api/wake/jobs/${job.id}`);
+    assert.equal((await status.json()).status, 'error');
+    assert.equal((await post()).status, 202);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
