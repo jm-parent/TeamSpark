@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { CopilotClient } from '@github/copilot-sdk';
 import { createPermissionGate } from './permissions.mjs';
 import { buildPrompt } from './prompt.mjs';
+import { DEFAULT_MODEL } from './models.mjs';
 
 // Tout ce qui sort sur stdout doit être du JSON : les logs éventuels du SDK partent sur stderr.
 const emit = (event) =>
@@ -16,6 +17,7 @@ const jobDir = process.env.WAKE_JOB_DIR;
 const skillDir = process.env.WAKE_SKILL_DIR;
 const style = JSON.parse(process.env.WAKE_STYLE ?? '{}');
 const userPrompt = process.env.WAKE_USER_PROMPT ?? '';
+const model = process.env.WAKE_MODEL || DEFAULT_MODEL;
 const timeoutMs = Number(process.env.WAKE_TIMEOUT_MS ?? 25 * 60_000);
 const IDLE_AFTER_OUTPUT_MS = Number(process.env.WAKE_IDLE_AFTER_OUTPUT_MS ?? 2 * 60_000);
 const WATCH_EVERY_MS = 5_000;
@@ -63,6 +65,7 @@ async function main() {
   };
 
   const session = await client.createSession({
+    model,
     gitHubToken: token,
     workingDirectory: jobDir,
     skillDirectories: [dirname(skillDir)],

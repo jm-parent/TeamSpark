@@ -10,6 +10,7 @@ import { createProgressTracker, STEPS } from './progress.mjs';
 import { createApp } from './app.mjs';
 import { buildPrompt } from './prompt.mjs';
 import { workerEnv } from './runner.mjs';
+import { DEFAULT_MODEL, MODELS, isKnownModel } from './models.mjs';
 
 const jobDir = join(tmpdir(), 'wake-job');
 const skillDir = join(tmpdir(), 'wake-skill');
@@ -128,6 +129,45 @@ test('la consigne atteint l’environnement du worker et le prompt agent', () =>
   assert.match(withConsigne, /Consigne de l'utilisateur[^\n]*« un chat »/);
   const sans = buildPrompt({ jobDir: '/j', skillDir: '/s', sourcePath: '/src', style: STYLES[0] });
   assert.doesNotMatch(sans, /Consigne de l'utilisateur/);
+});
+
+test('le modèle choisi est transmis au worker, Sonnet 5.5 par défaut, les inconnus sont refusés', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-api-'));
+  let launched = null;
+  try {
+    const app = createApp({
+      startJob: (opts) => { launched = opts; },
+      token: () => 'jeton-test',
+      skillDir,
+      jobsDir: dir,
+    });
+    const post = (model) => {
+      const body = new FormData();
+      body.append('image', new File([new Uint8Array([1, 2, 3])], 'a.jpg', { type: 'image/jpeg' }));
+      body.append('style', STYLES[0].slug);
+      if (model !== undefined) body.append('model', model);
+      return app.request('/api/wake/jobs', { method: 'POST', body });
+    };
+
+    assert.equal((await post('gpt-4')).status, 400);
+    assert.equal(launched, null, 'pas de lancement pour un modèle inconnu');
+
+    assert.equal((await post('claude-opus-5.5')).status, 202);
+    assert.equal(launched.model, 'claude-opus-5.5');
+    launched.onEnd(false, 'fin');
+    assert.equal((await post()).status, 202);
+    assert.equal(launched.model, DEFAULT_MODEL);
+    launched.onEnd(false, 'fin');
+
+    assert.equal(workerEnv({ jobDir: '/j', skillDir: '/s', sourcePath: '/src', style: STYLES[0], model: 'claude-haiku-5.5', timeoutMs: 1000 }).WAKE_MODEL, 'claude-haiku-5.5');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('les trois modèles proposés sont Haiku, Sonnet et Opus 5.5', () => {
+  assert.deepEqual(MODELS.map((m) => m.id), ['claude-haiku-5.5', 'claude-sonnet-5.5', 'claude-opus-5.5']);
+  assert.ok(isKnownModel(DEFAULT_MODEL));
 });
 
 test('un échec synchrone au lancement libère le verrou', async () => {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createJob, fetchJob, fetchStyles, type Job, type StyleCatalogue } from './api';
+import { DEFAULT_MODEL, type ModelId } from './models';
 import { UploadStep } from './UploadStep';
 import { StyleStep } from './StyleStep';
 import { ConsigneStep } from './ConsigneStep';
@@ -20,6 +21,7 @@ export function App() {
   const [catalogue, setCatalogue] = useState<StyleCatalogue | null>(null);
   const [styleSlug, setStyleSlug] = useState<string | null>(null);
   const [prompt, setPrompt] = useState('');
+  const [model, setModel] = useState<ModelId>(DEFAULT_MODEL);
   const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,7 +63,7 @@ export function App() {
     setBusy(true);
     setError(null);
     try {
-      const created = await createJob(file, styleSlug, prompt);
+      const created = await createJob(file, styleSlug, prompt, model);
       localStorage.setItem(JOB_KEY, created.id);
       setJob(created);
       setPhase('progress');
@@ -78,6 +80,7 @@ export function App() {
     setFile(null);
     setStyleSlug(null);
     setPrompt('');
+    setModel(DEFAULT_MODEL);
     setError(null);
     setPhase('upload');
   }
@@ -122,6 +125,8 @@ export function App() {
           prompt={prompt}
           busy={busy}
           onPrompt={setPrompt}
+          model={model}
+          onModel={setModel}
           onBack={() => setPhase('style')}
           onGenerate={generate}
         />

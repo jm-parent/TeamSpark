@@ -1,3 +1,5 @@
+import type { ModelId } from './models';
+
 export type StepState = 'pending' | 'active' | 'done';
 
 export interface Step {
@@ -41,10 +43,11 @@ export async function fetchStyles(): Promise<StyleCatalogue> {
   return response.json();
 }
 
-export async function createJob(image: File, styleSlug: string, prompt: string): Promise<Job> {
+export async function createJob(image: File, styleSlug: string, prompt: string, model: ModelId): Promise<Job> {
   const body = new FormData();
   body.append('image', image);
   body.append('style', styleSlug);
+  body.append('model', model);
   if (prompt.trim()) body.append('prompt', prompt.trim());
   const response = await fetch(`${BASE}/jobs`, { method: 'POST', body });
   if (!response.ok) throw new Error(await readError(response));

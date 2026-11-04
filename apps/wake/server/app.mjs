@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { CATEGORIES, STYLES, findStyle } from './styles.mjs';
 import { activeJob, createJob, getJob, hasVideo, publicJob, setJobStatus, videoPath } from './jobs.mjs';
 import { startWorker } from './runner.mjs';
+import { DEFAULT_MODEL, isKnownModel } from './models.mjs';
 
 export const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 export const MAX_PROMPT_CHARS = 500;
@@ -38,6 +39,8 @@ export function createApp({ startJob = startWorker, token = githubToken, jobsDir
     if (consigne.length > MAX_PROMPT_CHARS) {
       return c.json({ error: `Consigne trop longue (${MAX_PROMPT_CHARS} caractères maximum).` }, 400);
     }
+    const model = String(form?.get('model') ?? DEFAULT_MODEL);
+    if (!isKnownModel(model)) return c.json({ error: 'Modèle inconnu.' }, 400);
     const jeton = token();
     if (!jeton) return c.json({ error: 'Jeton GitHub absent : définir WAKE_GITHUB_TOKEN.' }, 503);
     if (!skillDir) return c.json({ error: 'Skill lemo-wake absent : définir WAKE_SKILL_DIR.' }, 503);
@@ -55,6 +58,7 @@ export function createApp({ startJob = startWorker, token = githubToken, jobsDir
         style,
         sourcePath,
         prompt: consigne,
+        model,
         onEvent: (event) => {
           if (event.type === 'tool') job.tracker.observe(`${event.name} ${event.args}`);
           if (event.type === 'error') setJobStatus(job.id, 'running', event.message);
