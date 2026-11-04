@@ -3,12 +3,12 @@ import { useEffect, useState } from 'react';
 interface Props {
   file: File | null;
   onFile: (file: File) => void;
-  onNext: () => void;
+  onValider: () => void;
 }
 
 const ACCEPT = 'image/jpeg,image/png,image/webp';
 
-export function UploadStep({ file, onFile, onNext }: Props) {
+export function UploadStep({ file, onFile, onValider }: Props) {
   const [preview, setPreview] = useState<string | null>(null);
 
   useEffect(() => {
@@ -45,8 +45,8 @@ export function UploadStep({ file, onFile, onNext }: Props) {
       </label>
       <p className="hint">JPEG, PNG ou WebP, 15 Mo maximum.</p>
       <div className="actions">
-        <button type="button" className="primary" disabled={!file} onClick={onNext}>
-          Continuer
+        <button type="button" className="primary" disabled={!file} onClick={onValider}>
+          Valider
         </button>
       </div>
     </section>

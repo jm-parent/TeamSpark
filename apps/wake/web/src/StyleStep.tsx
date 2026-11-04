@@ -5,10 +5,10 @@ interface Props {
   selected: string | null;
   onSelect: (slug: string) => void;
   onBack: () => void;
-  onNext: () => void;
+  onValider: () => void;
 }
 
-export function StyleStep({ catalogue, selected, onSelect, onBack, onNext }: Props) {
+export function StyleStep({ catalogue, selected, onSelect, onBack, onValider }: Props) {
   return (
     <section className="step">
       <h2>2. Choisissez un style</h2>
@@ -54,8 +54,8 @@ export function StyleStep({ catalogue, selected, onSelect, onBack, onNext }: Pro
         <button type="button" onClick={onBack}>
           Retour
         </button>
-        <button type="button" className="primary" disabled={!selected} onClick={onNext}>
-          Continuer
+        <button type="button" className="primary" disabled={!selected} onClick={onValider}>
+          Valider
         </button>
       </div>
     </section>

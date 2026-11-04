@@ -3,30 +3,19 @@ import { DEFAULT_MODEL, MODELS, type ModelId } from './models';
 const PROMPT_MAX_CHARS = 500;
 
 interface Props {
-  styleName: string;
   prompt: string;
-  busy: boolean;
   model: ModelId;
   onPrompt: (value: string) => void;
   onModel: (value: ModelId) => void;
   onBack: () => void;
-  onGenerate: () => void;
+  onValider: () => void;
 }
 
-export function ConsigneStep({
-  styleName,
-  prompt,
-  busy,
-  model,
-  onPrompt,
-  onModel,
-  onBack,
-  onGenerate,
-}: Props) {
+export function ConsigneStep({ prompt, model, onPrompt, onModel, onBack, onValider }: Props) {
   return (
     <section className="step">
       <h2>3. Consigne (facultatif)</h2>
-      <p className="hint">Style : {styleName}. Décrivez la scène à animer, ou passez cette étape.</p>
+      <p className="hint">Décrivez la scène à animer, ou laissez vide pour passer cette étape.</p>
       <div className="prompt-field">
         <label htmlFor="consigne">Votre consigne</label>
         <textarea
@@ -62,8 +51,8 @@ export function ConsigneStep({
         <button type="button" onClick={onBack}>
           Retour
         </button>
-        <button type="button" className="primary" disabled={busy} onClick={onGenerate}>
-          {busy ? 'Lancement…' : 'Générer'}
+        <button type="button" className="primary" onClick={onValider}>
+          Valider
         </button>
       </div>
     </section>
