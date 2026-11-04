@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { CATEGORIES, STYLES } from './styles.mjs';
 import { decideRequest } from './permissions.mjs';
 import { createProgressTracker, STEPS } from './progress.mjs';
@@ -17,6 +18,11 @@ test('le catalogue contient 66 styles uniques rangés dans les catégories', () 
   assert.equal(new Set(STYLES.map((s) => s.slug)).size, 66);
   assert.equal(CATEGORIES.length, 11);
   for (const style of STYLES) assert.ok(CATEGORIES.includes(style.category), style.slug);
+});
+
+test('chaque style a sa miniature webp dans web/public/styles', () => {
+  const thumbs = fileURLToPath(new URL('../web/public/styles/', import.meta.url));
+  for (const style of STYLES) assert.ok(existsSync(join(thumbs, `${style.slug}.webp`)), style.slug);
 });
 
 test('la porte autorise les commandes PowerShell du skill et refuse le reste', () => {

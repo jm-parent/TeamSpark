@@ -28,6 +28,12 @@ export function StyleStep({ catalogue, selected, busy, onSelect, onBack, onGener
                   aria-pressed={selected === style.slug}
                   onClick={() => onSelect(style.slug)}
                 >
+                  <img
+                    src={`${import.meta.env.BASE_URL}styles/${style.slug}.webp`}
+                    alt=""
+                    loading="lazy"
+                    className="style-thumb"
+                  />
                   <strong>{style.name}</strong>
                   <span lang="zh">{style.zh}</span>
                 </button>

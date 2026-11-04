@@ -38,9 +38,11 @@ h2 { font-family: var(--font-title); font-size: 1.25rem; margin: 0 0 12px; }
 .style-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
 .style-card {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
-  padding: 10px 12px; border: 1px solid var(--hairline); border-radius: 6px; background: var(--raised);
+  padding: 0 0 10px; overflow: hidden; border: 1px solid var(--hairline); border-radius: 6px; background: var(--raised);
   color: var(--text); cursor: pointer;
 }
+.style-card .style-thumb { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; margin-bottom: 8px; }
+.style-card strong, .style-card span { padding: 0 12px; }
 .style-card span { color: var(--muted); font-size: 0.9rem; }
 .style-card[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 
