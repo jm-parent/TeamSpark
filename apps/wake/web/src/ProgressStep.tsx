@@ -11,7 +11,7 @@ export function ProgressStep({ job, onRetry }: Props) {
   const failed = job.status === 'error';
   return (
     <section className="step">
-      <h2>3. Génération en cours</h2>
+      <h2>4. Génération en cours</h2>
       <p className="hint">Style : {job.style.name}. Comptez plusieurs minutes, ne fermez pas la page.</p>
       <ol className="steps" aria-live="polite">
         {job.steps.map((step) => (

@@ -3,7 +3,7 @@ import AccountMenu, { type Account } from '@sparks/ui/AccountMenu';
 import AppHeader from '@sparks/ui/AppHeader';
 
 // Étapes du parcours, dans l'ordre : le fil d'Ariane les affiche toutes, l'étape courante est marquée.
-const ETAPES = ['Image', 'Style', 'Génération', 'Résultat'];
+const ETAPES = ['Image', 'Style', 'Consigne', 'Génération', 'Résultat'];
 
 // Identité et rôle viennent du gateway Sparks ; sans session, on passe par la connexion unique.
 function useMe() {

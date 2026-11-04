@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { createJob, fetchJob, fetchStyles, type Job, type StyleCatalogue } from './api';
 import { UploadStep } from './UploadStep';
 import { StyleStep } from './StyleStep';
+import { ConsigneStep } from './ConsigneStep';
 import { ProgressStep } from './ProgressStep';
 import { ResultStep } from './ResultStep';
 import { AppShell } from './AppShell';
 
-type Phase = 'upload' | 'style' | 'progress' | 'result';
+type Phase = 'upload' | 'style' | 'consigne' | 'progress' | 'result';
 
-const ETAPE_DE_PHASE: Record<Phase, number> = { upload: 0, style: 1, progress: 2, result: 3 };
+const ETAPE_DE_PHASE: Record<Phase, number> = { upload: 0, style: 1, consigne: 2, progress: 3, result: 4 };
 
 const JOB_KEY = 'wake.jobId';
 const POLL_MS = 2000;
@@ -109,11 +110,19 @@ export function App() {
         <StyleStep
           catalogue={catalogue}
           selected={styleSlug}
+          onSelect={setStyleSlug}
+          onBack={() => setPhase('upload')}
+          onNext={() => setPhase('consigne')}
+        />
+      )}
+
+      {phase === 'consigne' && (
+        <ConsigneStep
+          styleName={catalogue?.styles.find((s) => s.slug === styleSlug)?.name ?? styleSlug ?? ''}
           prompt={prompt}
           busy={busy}
-          onSelect={setStyleSlug}
           onPrompt={setPrompt}
-          onBack={() => setPhase('upload')}
+          onBack={() => setPhase('style')}
           onGenerate={generate}
         />
       )}
