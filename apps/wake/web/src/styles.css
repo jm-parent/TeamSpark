@@ -45,6 +45,17 @@ h2 { font-family: var(--font-title); font-size: 1.25rem; margin: 0 0 12px; }
 .style-card strong, .style-card span { padding: 0 12px; }
 .style-card span { color: var(--muted); font-size: 0.9rem; }
 .style-card[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.style-card-skeleton { cursor: default; pointer-events: none; }
+.skeleton-bar {
+  display: block; border-radius: 4px;
+  background: linear-gradient(90deg, var(--raised) 0%, var(--hairline) 50%, var(--raised) 100%);
+  background-size: 200% 100%; animation: skeleton-shimmer 1.6s linear infinite;
+}
+.skeleton-thumb { width: 100%; aspect-ratio: 16 / 9; border-radius: 0; margin-bottom: 8px; }
+.skeleton-title { height: 14px; width: 70%; margin: 0 12px; }
+.skeleton-short { height: 12px; width: 40%; margin: 6px 12px 0; }
+@keyframes skeleton-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton-bar { animation: none; } }
 
 button, .button {
   font: inherit; padding: 10px 18px; border-radius: 6px; border: 1px solid var(--hairline);
