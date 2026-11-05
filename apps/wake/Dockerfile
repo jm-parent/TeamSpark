@@ -66,6 +66,11 @@ ENV NODE_ENV=production \
 # au build (choix de l'équipe) ; un volume monté sur /data masquerait ces fichiers, ne pas le faire.
 RUN uv run --script "$WAKE_SKILL_DIR/scripts/models.py" fetch all --yes
 
+# Dépendances PEP 723 mises en cache dans le home de sparks : les jobs n'ont pas besoin de PyPI. --help sort avant tout traitement.
+RUN for s in depth encode inpaint livephoto measure new_project qa reset segment sheet; do \
+      uv run --script "$WAKE_SKILL_DIR/scripts/$s.py" --help >/dev/null || exit 1; \
+    done
+
 RUN test -f "$WAKE_SKILL_DIR/SKILL.md" && test -f "$WAKE_SKILL_DIR/scripts/models.py"
 
 EXPOSE 3003
