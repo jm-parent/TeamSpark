@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
-import AccountMenu, { type Account } from '@sparks/ui/AccountMenu';
+import AccountMenu, { AccountIcon, type Account } from '@sparks/ui/AccountMenu';
 import AppHeader from '@sparks/ui/AppHeader';
 
 // Étapes du parcours, dans l'ordre : le fil d'Ariane les affiche toutes, l'étape courante est marquée.
@@ -20,7 +20,7 @@ function useMe() {
   return me;
 }
 
-export function AppShell({ etape, children }: { etape: number; children: ReactNode }) {
+export function AppShell({ etape, onStats, children }: { etape: number | null; onStats?: () => void; children: ReactNode }) {
   const me = useMe();
   const logout = () => fetch('/auth/logout', { method: 'POST' }).then(() => window.location.assign('/'));
 
@@ -30,16 +30,45 @@ export function AppShell({ etape, children }: { etape: number; children: ReactNo
         app="Wake"
         appHref="/wake/"
         crumb={
-          <>
-            {ETAPES.map((label, i) => (
-              <Fragment key={label}>
-                {i > 0 && <span aria-hidden="true">/</span>}
-                {i === etape ? <span aria-current="page">{label}</span> : <span>{label}</span>}
-              </Fragment>
-            ))}
-          </>
+          etape === null ? (
+            <span aria-current="page">Statistiques</span>
+          ) : (
+            <>
+              {ETAPES.map((label, i) => (
+                <Fragment key={label}>
+                  {i > 0 && <span aria-hidden="true">/</span>}
+                  {i === etape ? <span aria-current="page">{label}</span> : <span>{label}</span>}
+                </Fragment>
+              ))}
+            </>
+          )
         }
-        right={me && <AccountMenu account={me} onLogout={logout} />}
+        right={
+          me && (
+            <AccountMenu
+              account={me}
+              onLogout={logout}
+              items={
+                me.admin && onStats
+                  ? (close) => (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          close();
+                          onStats();
+                        }}
+                      >
+                        <AccountIcon>
+                          <path d="M4 20V10M10 20V4M16 20v-6M22 20H2" />
+                        </AccountIcon>
+                        Statistiques
+                      </button>
+                    )
+                  : undefined
+              }
+            />
+          )
+        }
       />
       <main className="app">{children}</main>
       <div className="version">v{__APP_VERSION__}</div>

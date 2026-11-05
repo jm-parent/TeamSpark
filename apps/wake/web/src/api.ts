@@ -63,6 +63,41 @@ export async function fetchJob(id: string): Promise<Job> {
   return response.json();
 }
 
+export interface StepStat {
+  label: string;
+  averageMs: number | null;
+  count: number;
+}
+
+export interface ModelStat {
+  id: string;
+  name: string;
+  runs: number;
+  done: number;
+  failed: number;
+  successRate: number | null;
+  cost: { low: number; mid: number; high: number };
+  costPerRun: number | null;
+  inputTokens: number;
+  outputTokens: number;
+  apiCalls: number;
+  averageApiMs: number | null;
+  averageDurationMs: number | null;
+  steps: StepStat[];
+}
+
+export interface AdminStats {
+  spread: number;
+  totalRuns: number;
+  models: ModelStat[];
+}
+
+export async function fetchAdminStats(): Promise<AdminStats> {
+  const response = await fetch(`${BASE}/admin/stats`);
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
 export const videoUrl = (id: string) => `${BASE}/jobs/${encodeURIComponent(id)}/video`;
 export const downloadUrl = (id: string) => `${videoUrl(id)}?download=1`;
 export const sourceUrl = (id: string) => `${BASE}/jobs/${encodeURIComponent(id)}/source`;

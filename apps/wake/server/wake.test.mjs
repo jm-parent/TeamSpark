@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +11,8 @@ import { createApp } from './app.mjs';
 import { buildPrompt } from './prompt.mjs';
 import { workerEnv } from './runner.mjs';
 import { DEFAULT_MODEL, MODELS, isKnownModel } from './models.mjs';
+import { aggregate, buildJobStat, readJobStats, STATS_FILE, writeJobStat } from './stats.mjs';
+import { isAdmin, parseLogins } from './admin.mjs';
 
 const jobDir = join(tmpdir(), 'wake-job');
 const skillDir = join(tmpdir(), 'wake-skill');
@@ -127,10 +129,10 @@ test('la consigne est transmise au worker et intégrée au prompt, bornée à 50
 
     assert.equal((await post('  la pluie tombe  ')).status, 202);
     assert.equal(launched.prompt, 'la pluie tombe');
-    launched.onEnd(false, 'fin');
+    await launched.onEnd(false, 'fin');
     assert.equal((await post()).status, 202);
     assert.equal(launched.prompt, '', 'consigne absente = chaîne vide');
-    launched.onEnd(false, 'fin');
+    await launched.onEnd(false, 'fin');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -231,11 +233,155 @@ test('l’API lance un job, refuse un second job pendant qu’il tourne, puis le
     assert.equal(launched.token, 'jeton-test');
     assert.equal((await post()).status, 409);
 
-    launched.onEnd(false, 'échec simulé');
+    await launched.onEnd(false, 'échec simulé');
     const status = await app.request(`/api/wake/jobs/${job.id}`);
     assert.equal((await status.json()).status, 'error');
     assert.equal((await post()).status, 202);
+    await launched.onEnd(false, 'fin');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`);
+
+const waitForFile = async (path) => {
+  for (let i = 0; i < 100 && !existsSync(path); i++) await new Promise((r) => setTimeout(r, 10));
+  return path;
+};
+
+test('buildJobStat normalise les usages et calcule la durée des étapes', () => {
+  const stat = buildJobStat({
+    id: 'j1',
+    model: 'claude-haiku-5.5',
+    status: 'error',
+    createdAt: 1000,
+    endedAt: 4000,
+    steps: [
+      { label: STEPS[0], startedAt: 1000, endedAt: 2500 },
+      { label: STEPS[1], startedAt: 2500, endedAt: null },
+    ],
+    usage: [{ inputTokens: '12', outputTokens: undefined, duration: 'x' }],
+  });
+  assert.equal(stat.durationMs, 3000);
+  assert.equal(stat.steps[0].durationMs, 1500);
+  assert.equal(stat.steps[1].durationMs, null);
+  assert.deepEqual(stat.usage, [{ model: 'claude-haiku-5.5', inputTokens: 12, outputTokens: 0, apiMs: 0 }]);
+});
+
+test('aggregate calcule réussite, coût en fourchette et durées moyennes par modèle', () => {
+  const sonnet = 'claude-sonnet-5.5';
+  const stats = [
+    buildJobStat({
+      id: 'a',
+      model: sonnet,
+      status: 'done',
+      createdAt: 1000,
+      endedAt: 61000,
+      steps: [{ label: STEPS[0], startedAt: 0, endedAt: 10000 }],
+      usage: [{ model: sonnet, inputTokens: 1_000_000, outputTokens: 0, duration: 500 }],
+    }),
+    buildJobStat({ id: 'b', model: sonnet, status: 'error', createdAt: 0, endedAt: 5000, steps: [], usage: [] }),
+  ];
+  const agg = aggregate(stats);
+  assert.equal(agg.totalRuns, 2);
+  assert.equal(agg.spread, 0.3);
+  const s = agg.models.find((m) => m.id === sonnet);
+  assert.equal(s.runs, 2);
+  assert.equal(s.done, 1);
+  assert.equal(s.failed, 1);
+  assert.equal(s.successRate, 0.5);
+  near(s.cost.mid, 2 * 0.89);
+  near(s.cost.low, 2 * 0.89 * 0.7);
+  near(s.cost.high, 2 * 0.89 * 1.3);
+  near(s.costPerRun, 0.89);
+  assert.equal(s.apiCalls, 1);
+  assert.equal(s.averageApiMs, 500);
+  assert.equal(s.averageDurationMs, 60000);
+  assert.deepEqual(s.steps[0], { label: STEPS[0], averageMs: 10000, count: 1 });
+  assert.deepEqual(s.steps[1], { label: STEPS[1], averageMs: null, count: 0 });
+  const haiku = agg.models.find((m) => m.id === 'claude-haiku-5.5');
+  assert.equal(haiku.runs, 0);
+  assert.equal(haiku.successRate, null);
+  assert.equal(haiku.cost.mid, 0);
+});
+
+test('readJobStats lit les stats.json et ignore les dossiers sans stats valides', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-stats-'));
+  try {
+    const good = join(dir, 'job-ok');
+    mkdirSync(good);
+    await writeJobStat(good, buildJobStat({ id: 'job-ok', model: DEFAULT_MODEL, status: 'done', createdAt: 0, endedAt: 1, steps: [], usage: [] }));
+    const broken = join(dir, 'job-casse');
+    mkdirSync(broken);
+    writeFileSync(join(broken, STATS_FILE), '{pas du json');
+    mkdirSync(join(dir, 'job-sans-stats'));
+    writeFileSync(join(dir, 'fichier.txt'), 'x');
+    assert.deepEqual((await readJobStats(dir)).map((s) => s.id), ['job-ok']);
+    assert.deepEqual(await readJobStats(join(dir, 'absent')), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('la fin d’un job écrit stats.json avec son modèle, ses usages et ses étapes', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-api-'));
+  let launched = null;
+  try {
+    const app = createApp({ startJob: (opts) => { launched = opts; }, token: () => 'jeton-test', skillDir, jobsDir: dir });
+    const body = new FormData();
+    body.append('image', new File([new Uint8Array([1, 2, 3])], 'a.jpg', { type: 'image/jpeg' }));
+    body.append('style', STYLES[0].slug);
+    body.append('model', 'claude-opus-5.5');
+    const job = await (await app.request('/api/wake/jobs', { method: 'POST', body })).json();
+    launched.onEvent({ type: 'usage', data: { model: 'claude-opus-5.5', inputTokens: 2000, outputTokens: 500, duration: 900 } });
+    launched.onEnd(true, 'fin');
+    const stat = JSON.parse(readFileSync(await waitForFile(join(dir, job.id, STATS_FILE)), 'utf8'));
+    assert.equal(stat.id, job.id);
+    assert.equal(stat.status, 'done');
+    assert.equal(stat.model, 'claude-opus-5.5');
+    assert.deepEqual(stat.usage, [{ model: 'claude-opus-5.5', inputTokens: 2000, outputTokens: 500, apiMs: 900 }]);
+    assert.equal(stat.steps.length, STEPS.length);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('les statistiques sont réservées aux administrateurs Wake', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-admin-'));
+  const previous = process.env.STUDIO_ADMINS;
+  try {
+    process.env.STUDIO_ADMINS = 'alice, Bob';
+    let user;
+    const app = createApp({
+      startJob: () => assert.fail('ne doit pas être appelé'),
+      token: () => '',
+      skillDir: null,
+      jobsDir: dir,
+      currentUser: async () => user,
+    });
+    assert.equal((await app.request('/api/wake/admin/stats')).status, 401);
+    user = { login: 'carol' };
+    assert.equal((await app.request('/api/wake/admin/stats')).status, 403);
+    user = { login: 'BOB' };
+    const res = await app.request('/api/wake/admin/stats');
+    assert.equal(res.status, 200);
+    const stats = await res.json();
+    assert.equal(stats.totalRuns, 0);
+    assert.equal(stats.models.length, MODELS.length);
+  } finally {
+    if (previous === undefined) delete process.env.STUDIO_ADMINS;
+    else process.env.STUDIO_ADMINS = previous;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('isAdmin normalise les identifiants et lit STUDIO_ADMINS', () => {
+  const env = { STUDIO_ADMINS: ' Alice ,bob,,ÉVE ' };
+  assert.equal(isAdmin('ALICE', env), true);
+  assert.equal(isAdmin('bob', env), true);
+  assert.equal(isAdmin('éve', env), false, 'un login hors ASCII est ignoré');
+  assert.equal(isAdmin(undefined, env), false);
+  assert.equal(isAdmin('alice', {}), false);
+  assert.deepEqual(parseLogins('a,,b'), ['a', 'b']);
 });

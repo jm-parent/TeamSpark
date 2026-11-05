@@ -79,6 +79,12 @@ async function main() {
       const name = event.data?.toolName ?? '';
       const args = JSON.stringify(event.data?.arguments ?? {}).slice(0, 500);
       emit({ type: 'tool', name, args });
+    } else if (type === 'assistant.usage') {
+      const d = event.data ?? {};
+      emit({
+        type: 'usage',
+        data: { model: d.model, inputTokens: d.inputTokens, outputTokens: d.outputTokens, duration: d.duration },
+      });
     } else if (type === 'session.idle') {
       if (outputReady()) finish(true);
       else finish(false, 'Session terminée sans vidéo.');

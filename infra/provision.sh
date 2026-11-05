@@ -108,9 +108,11 @@ configure_gen() {
 
 configure_wake() {
   az containerapp ingress update -g "$RG" -n "$WAKE" --type internal --target-port 3003 -o none
-  az containerapp secret set -g "$RG" -n "$WAKE" --secrets "wake-github-token=$WAKE_GITHUB_TOKEN" -o none
+  az containerapp secret set -g "$RG" -n "$WAKE" --secrets "wake-github-token=$WAKE_GITHUB_TOKEN" "session-secret=$SESSION_SECRET" -o none
+  # Même secret de session que Sparks (la session est scellée par le gateway) ; administrateurs pour la page Statistiques.
   az containerapp update -g "$RG" -n "$WAKE" --set-env-vars \
-    WAKE_PORT=3003 WAKE_GITHUB_TOKEN=secretref:wake-github-token -o none
+    WAKE_PORT=3003 WAKE_GITHUB_TOKEN=secretref:wake-github-token SESSION_SECRET=secretref:session-secret \
+    "STUDIO_ADMINS=$(prod_env STUDIO_ADMINS)" -o none
   # Sparks relaie /wake vers Wake ; l'accès passe par la session du gateway.
   az containerapp update -g "$RG" -n "$SPARKS" --set-env-vars "WAKE_URL=https://$WAKE.internal.$DOMAIN" -o none
 }

@@ -8,8 +8,10 @@ import { ProgressStep } from './ProgressStep';
 import { ResultStep } from './ResultStep';
 import { AppShell } from './AppShell';
 import { ChoixPanel, type Choix, type EtapeChoix } from './ChoixPanel';
+import { StatsView } from './StatsView';
 
 type Phase = 'upload' | 'style' | 'consigne' | 'progress' | 'result';
+type Vue = 'parcours' | 'stats';
 
 const ETAPE_DE_PHASE: Record<Phase, number> = { upload: 0, style: 1, consigne: 2, progress: 3, result: 4 };
 
@@ -27,6 +29,8 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [choix, setChoix] = useState<Choix>({});
+  // La page Statistiques remplace le parcours sans le réinitialiser : la génération en cours continue.
+  const [vue, setVue] = useState<Vue>('parcours');
 
   // Reprend une génération en cours après un rechargement de la page.
   useEffect(() => {
@@ -107,8 +111,16 @@ export function App() {
 
   const avantGeneration = phase === 'upload' || phase === 'style' || phase === 'consigne';
 
+  if (vue === 'stats') {
+    return (
+      <AppShell etape={null} onStats={() => setVue('stats')}>
+        <StatsView onBack={() => setVue('parcours')} />
+      </AppShell>
+    );
+  }
+
   return (
-    <AppShell etape={ETAPE_DE_PHASE[phase]}>
+    <AppShell etape={ETAPE_DE_PHASE[phase]} onStats={() => setVue('stats')}>
       <div className="workspace">
         <div className="workspace-main">
           <header>

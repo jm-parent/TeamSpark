@@ -1,11 +1,14 @@
 // API Wake (Hono). Testable sans réseau : app.request(...) sur createApp().
 import { Hono } from 'hono';
+import { session } from '@sparks/auth';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { CATEGORIES, STYLES, findStyle } from './styles.mjs';
 import { activeJob, createJob, getJob, hasVideo, publicJob, setJobStatus, videoPath } from './jobs.mjs';
 import { startWorker } from './runner.mjs';
 import { DEFAULT_MODEL, isKnownModel } from './models.mjs';
+import { isAdmin } from './admin.mjs';
+import { aggregate, buildJobStat, readJobStats, writeJobStat } from './stats.mjs';
 
 export const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 export const MAX_PROMPT_CHARS = 500;
@@ -16,7 +19,13 @@ const JOBS_DIR = resolve(process.env.WAKE_JOBS_DIR ?? '.jobs');
 
 export const githubToken = () => process.env.WAKE_GITHUB_TOKEN || process.env.GH_TOKEN || '';
 
-export function createApp({ startJob = startWorker, token = githubToken, jobsDir = JOBS_DIR, skillDir = SKILL_DIR } = {}) {
+export function createApp({
+  startJob = startWorker,
+  token = githubToken,
+  jobsDir = JOBS_DIR,
+  skillDir = SKILL_DIR,
+  currentUser = session,
+} = {}) {
   const app = new Hono();
 
   app.get('/api/wake/styles', (c) =>
@@ -50,6 +59,7 @@ export function createApp({ startJob = startWorker, token = githubToken, jobsDir
     const sourcePath = join(job.dir, `source.${ext}`);
     await writeFile(sourcePath, Buffer.from(await image.arrayBuffer()));
     setJobStatus(job.id, 'running');
+    const usage = [];
     try {
       startJob({
         token: jeton,
@@ -61,6 +71,7 @@ export function createApp({ startJob = startWorker, token = githubToken, jobsDir
         model,
         onEvent: (event) => {
           if (event.type === 'tool') job.tracker.observe(`${event.name} ${event.args}`);
+          if (event.type === 'usage') usage.push(event.data);
           if (event.type === 'error') {
             job.tracker.log(`Erreur : ${event.message}`);
             setJobStatus(job.id, 'running', event.message);
@@ -69,6 +80,16 @@ export function createApp({ startJob = startWorker, token = githubToken, jobsDir
         onEnd: (ok, message) => {
           if (ok) job.tracker.finish();
           setJobStatus(job.id, ok ? 'done' : 'error', ok ? null : message);
+          const stat = buildJobStat({
+            id: job.id,
+            model,
+            status: ok ? 'done' : 'error',
+            createdAt: job.createdAt,
+            endedAt: Date.now(),
+            steps: job.tracker.snapshot(ok),
+            usage,
+          });
+          return writeJobStat(job.dir, stat).catch((err) => job.tracker.log(`Statistiques non écrites : ${err.message}`));
         },
       });
     } catch (err) {
@@ -101,6 +122,13 @@ export function createApp({ startJob = startWorker, token = githubToken, jobsDir
     if (!file) return c.json({ error: 'Image source introuvable.' }, 404);
     const type = Object.entries(MIME_EXT).find(([, ext]) => file.endsWith(`.${ext}`))[0];
     return c.body(await readFile(join(job.dir, file)), 200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+  });
+
+  app.get('/api/wake/admin/stats', async (c) => {
+    const user = await currentUser(c);
+    if (!user) return c.json({ error: 'Connexion requise.' }, 401);
+    if (!isAdmin(user.login)) return c.json({ error: 'Réservé aux administrateurs.' }, 403);
+    return c.json(aggregate(await readJobStats(jobsDir)));
   });
 
   return app;
