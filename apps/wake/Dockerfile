@@ -41,10 +41,16 @@ RUN git init -q /opt/lemo-wake \
  && cd skills/wake/scripts && HOME=/root npm ci --omit=dev
 
 # Chromium pour le rendu, installé dans un chemin lisible par `sparks`, exposé via CHROME (attendu par lemo-wake).
+# wake-chrome : headless shell de Playwright (le Chromium complet plante au démarrage dans ce conteneur),
+# avec --no-sandbox, acceptable parce que le conteneur est isolé. Ne pas réutiliser hors de ce conteneur.
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 RUN cd /opt/lemo-wake/skills/wake/scripts && HOME=/root ./node_modules/.bin/playwright-core install --with-deps chromium \
  && chmod -R a+rX /ms-playwright /opt/lemo-wake \
- && ln -s "$(find /ms-playwright -type f -name chrome -path '*chrome-linux*' | head -n 1)" /usr/local/bin/wake-chrome \
+ && real="$(find /ms-playwright -type f -name chrome-headless-shell | head -n 1)" \
+ && { [ -n "$real" ] || real="$(find /ms-playwright -type f -name chrome -path '*chrome-linux*' | head -n 1)"; } \
+ && test -x "$real" \
+ && printf '#!/bin/sh\nexec "%s" --no-sandbox --disable-gpu --disable-dev-shm-usage "$@"\n' "$real" > /usr/local/bin/wake-chrome \
+ && chmod 755 /usr/local/bin/wake-chrome \
  && mkdir -p /data/wake-jobs && chown sparks /data/wake-jobs
 
 USER sparks
