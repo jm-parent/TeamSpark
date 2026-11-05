@@ -36,6 +36,7 @@ RUN apt-get update \
 RUN git init -q /opt/lemo-wake \
  && cd /opt/lemo-wake \
  && git remote add origin https://github.com/lemomo-ai/lemo-wake \
+ && git sparse-checkout set skills/wake \
  && git fetch -q --depth 1 origin "${LEMO_WAKE_REF}" \
  && git checkout -q FETCH_HEAD \
  && cd skills/wake/scripts && HOME=/root npm ci --omit=dev

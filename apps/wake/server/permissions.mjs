@@ -1,6 +1,9 @@
 // Porte de permissions du worker : n'autorise que les commandes et chemins nécessaires à lemo-wake.
 import { basename, join, resolve, sep } from 'node:path';
 
+// Filtre par nom d'exécutable : ce n'est PAS une frontière de sécurité. Les arguments ne sont pas contrôlés
+// (cat, cp, mv acceptent n'importe quel chemin ; python3 et uv run python -c exécutent du code arbitraire).
+// L'isolation réelle des jobs doit venir du conteneur ou du système, pas de cette liste.
 export const SHELL_COMMANDS = new Set([
   'node', 'npm', 'npx', 'uv', 'python', 'python3', 'py', 'ffmpeg', 'ffprobe', 'mkdir', 'ls', 'cat', 'cp', 'mv',
   'Set-Location', 'Test-Path', 'Get-Content', 'Get-ChildItem', 'Get-Item', 'Select-Object', 'Where-Object', 'Measure-Object', 'Out-String',

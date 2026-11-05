@@ -2,11 +2,12 @@
 // Ne jamais attendre session.idle (il ne vient pas toujours) : on surveille le fichier de sortie et l'activité.
 import { appendFileSync, statSync } from 'node:fs';
 import { createInterface } from 'node:readline';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { CopilotClient } from '@github/copilot-sdk';
 import { createPermissionGate } from './permissions.mjs';
 import { buildPrompt } from './prompt.mjs';
 import { DEFAULT_MODEL } from './models.mjs';
+import { createSkillsDir, removeSkillsDir } from './skills.mjs';
 
 // Tout ce qui sort sur stdout doit être du JSON : les logs éventuels du SDK partent sur stderr.
 const emit = (event) =>
@@ -23,6 +24,7 @@ const IDLE_AFTER_OUTPUT_MS = Number(process.env.WAKE_IDLE_AFTER_OUTPUT_MS ?? 2 *
 const WATCH_EVERY_MS = 5_000;
 const OUTPUT = join(jobDir, 'out', 'animated.mp4');
 const sourcePath = process.env.WAKE_SOURCE_PATH;
+let skillsDir = null;
 
 function readToken() {
   return new Promise((resolve, reject) => {
@@ -53,6 +55,7 @@ async function main() {
   let finished = false;
   let lastActivity = Date.now();
   let timer = null;
+  skillsDir = createSkillsDir(skillDir);
 
   const finish = async (ok, message) => {
     if (finished) return;
@@ -60,6 +63,7 @@ async function main() {
     clearInterval(timer);
     await session.disconnect().catch(() => {});
     await client.stop().catch(() => {});
+    removeSkillsDir(skillsDir);
     await (ok ? emit({ type: 'done' }) : emit({ type: 'error', message: message ?? 'Échec.' }));
     process.exit(ok ? 0 : 1);
   };
@@ -68,7 +72,7 @@ async function main() {
     model,
     gitHubToken: token,
     workingDirectory: jobDir,
-    skillDirectories: [dirname(skillDir)],
+    skillDirectories: [skillsDir],
     onPermissionRequest: createPermissionGate({ jobDir, skillDir }),
   });
 
@@ -102,6 +106,7 @@ async function main() {
 
 main().catch(async (error) => {
   appendFileSync(join(jobDir ?? '.', 'worker-error.log'), `${new Date().toISOString()} ${error?.stack ?? error}\n`);
+  if (skillsDir) removeSkillsDir(skillsDir);
   await emit({ type: 'error', message: String(error?.message ?? error).slice(0, 300) });
   process.exit(1);
 });

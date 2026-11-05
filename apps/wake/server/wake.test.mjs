@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CATEGORIES, STYLES } from './styles.mjs';
 import { improveMessage, IMPROVE_SYSTEM } from './improve.mjs';
 import { decideRequest } from './permissions.mjs';
+import { createSkillsDir, removeSkillsDir } from './skills.mjs';
 import { createProgressTracker, STEPS } from './progress.mjs';
 import { createApp } from './app.mjs';
 import { buildPrompt } from './prompt.mjs';
@@ -97,6 +98,21 @@ test('l’amélioration répond 503 sans jeton et 502 si l’appel échoue', asy
     jobsDir: tmpdir(),
   });
   assert.equal((await postImprove(enEchec, { prompt: 'idée' })).status, 502);
+});
+
+test('le dossier de skills ne contient que wake, et son nettoyage ne touche pas le skill', () => {
+  const skill = mkdtempSync(join(tmpdir(), 'wake-skill-test-'));
+  writeFileSync(join(skill, 'SKILL.md'), '---\nname: wake\n---\n');
+  const root = createSkillsDir(skill);
+  try {
+    assert.deepEqual(readdirSync(root), ['wake']);
+    assert.equal(existsSync(join(root, 'wake', 'SKILL.md')), true);
+  } finally {
+    removeSkillsDir(root);
+  }
+  assert.equal(existsSync(root), false);
+  assert.equal(existsSync(join(skill, 'SKILL.md')), true);
+  rmSync(skill, { recursive: true, force: true });
 });
 
 test('la porte autorise les commandes PowerShell du skill et refuse le reste', () => {
