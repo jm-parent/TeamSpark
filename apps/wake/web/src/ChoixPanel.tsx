@@ -7,6 +7,8 @@ export type EtapeChoix = 'upload' | 'style' | 'consigne';
 // slug à null = pas de style (la génération se fait sans direction artistique).
 export interface Choix {
   image?: File;
+  // Image d'une génération rouverte depuis l'historique : servie par l'API, pas de fichier local.
+  imageSrc?: string;
   style?: { slug: string | null; name: string; icone?: string };
   prompt?: string;
   model?: ModelId;
@@ -31,6 +33,7 @@ export function ChoixPanel({ choix, onEdit, generation }: Props) {
     return () => URL.revokeObjectURL(url);
   }, [choix.image]);
 
+  const thumb = imageUrl ?? choix.imageSrc;
   const modelName = choix.model ? MODELS.find((m) => m.id === choix.model)?.name : undefined;
   const consigneValidee = choix.prompt !== undefined;
   const manquants: string[] = [];
@@ -45,9 +48,9 @@ export function ChoixPanel({ choix, onEdit, generation }: Props) {
       <ul className="choix-list">
         <Emplacement
           titre="Image"
-          rempli={Boolean(choix.image)}
-          detail={choix.image?.name}
-          apercu={imageUrl && <img src={imageUrl} alt="" className="choix-thumb" />}
+          rempli={Boolean(thumb)}
+          detail={choix.image?.name ?? 'Image source'}
+          apercu={thumb && <img src={thumb} alt="" className="choix-thumb" />}
           vide="À choisir"
           onEdit={onEdit && (() => onEdit('upload'))}
         />

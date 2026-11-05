@@ -4,7 +4,21 @@ import { session } from '@sparks/auth';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { CATEGORIES, STYLES, findStyle } from './styles.mjs';
-import { activeJob, createJob, getJob, hasVideo, publicJob, setJobStatus, videoPath } from './jobs.mjs';
+import {
+  activeJob,
+  createJob,
+  getJob,
+  hasVideo,
+  isLive,
+  listJobs,
+  loadJobs,
+  publicJob,
+  removeJob,
+  renameJob,
+  setJobStatus,
+  TITLE_MAX,
+  videoPath,
+} from './jobs.mjs';
 import { startWorker } from './runner.mjs';
 import { DEFAULT_MODEL, isKnownModel } from './models.mjs';
 import { improveDescription, IMPROVE_MAX_CHARS } from './improve.mjs';
@@ -20,6 +34,8 @@ const JOBS_DIR = resolve(process.env.WAKE_JOBS_DIR ?? '.jobs');
 
 export const githubToken = () => process.env.WAKE_GITHUB_TOKEN || process.env.GH_TOKEN || '';
 
+const ownerOf = (user) => (user ? String(user.id ?? user.login) : null);
+
 export function createApp({
   startJob = startWorker,
   improver = improveDescription,
@@ -29,6 +45,14 @@ export function createApp({
   currentUser = session,
 } = {}) {
   const app = new Hono();
+  loadJobs(jobsDir);
+
+  // Un job ne se montre qu'à son propriétaire ; un job sans propriétaire (session absente au lancement) reste ouvert.
+  const ownJob = async (c) => {
+    const job = getJob(c.req.param('id'));
+    if (!job) return null;
+    return !job.owner || ownerOf(await currentUser(c)) === job.owner ? job : null;
+  };
 
   app.get('/api/wake/styles', (c) =>
     c.json({
@@ -79,9 +103,10 @@ export function createApp({
     const jeton = token();
     if (!jeton) return c.json({ error: 'Jeton GitHub absent : définir WAKE_GITHUB_TOKEN.' }, 503);
     if (!skillDir) return c.json({ error: 'Skill lemo-wake absent : définir WAKE_SKILL_DIR.' }, 503);
+    const owner = ownerOf(await currentUser(c));
     if (activeJob()) return c.json({ error: 'Une génération est déjà en cours.' }, 409);
 
-    const job = createJob({ jobsDir, style });
+    const job = createJob({ jobsDir, style, owner, prompt: consigne, model });
     const sourcePath = join(job.dir, `source.${ext}`);
     await writeFile(sourcePath, Buffer.from(await image.arrayBuffer()));
     setJobStatus(job.id, 'running');
@@ -125,24 +150,48 @@ export function createApp({
     return c.json(publicJob(job), 202);
   });
 
-  app.get('/api/wake/jobs/:id', (c) => {
-    const job = getJob(c.req.param('id'));
+  app.get('/api/wake/jobs/:id', async (c) => {
+    const job = await ownJob(c);
     return job ? c.json(publicJob(job)) : c.json({ error: 'Job introuvable.' }, 404);
   });
 
   app.get('/api/wake/jobs/:id/video', async (c) => {
-    const job = getJob(c.req.param('id'));
+    const job = await ownJob(c);
     if (!job || job.status !== 'done' || !hasVideo(job)) return c.json({ error: 'Vidéo indisponible.' }, 404);
     const bytes = await readFile(videoPath(job));
     const headers = { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store' };
     if (c.req.query('download') === '1') {
-      headers['Content-Disposition'] = `attachment; filename="wake-${job.style.slug}-${job.id.slice(0, 8)}.mp4"`;
+      headers['Content-Disposition'] = `attachment; filename="wake-${job.style?.slug ?? 'sans-style'}-${job.id.slice(0, 8)}.mp4"`;
     }
     return c.body(bytes, 200, headers);
   });
 
+  // Historique du compte : générations en cours à rejoindre, terminées à rouvrir (7 jours).
+  app.get('/api/wake/history', async (c) => {
+    const owner = ownerOf(await currentUser(c));
+    if (!owner) return c.json({ error: 'Connexion requise.' }, 401);
+    return c.json({ items: listJobs(owner) });
+  });
+
+  app.patch('/api/wake/history/:id', async (c) => {
+    const job = await ownJob(c);
+    if (!job) return c.json({ error: 'Session introuvable.' }, 404);
+    const title = String((await c.req.json().catch(() => null))?.title ?? '').trim();
+    if (!title || title.length > TITLE_MAX) return c.json({ error: `Titre de 1 à ${TITLE_MAX} caractères.` }, 400);
+    renameJob(job, title);
+    return c.json({ ok: true });
+  });
+
+  app.delete('/api/wake/history/:id', async (c) => {
+    const job = await ownJob(c);
+    if (!job) return c.json({ error: 'Session introuvable.' }, 404);
+    if (isLive(job)) return c.json({ error: 'Génération en cours : attendez sa fin pour la supprimer.' }, 409);
+    removeJob(job);
+    return c.json({ ok: true });
+  });
+
   app.get('/api/wake/jobs/:id/source', async (c) => {
-    const job = getJob(c.req.param('id'));
+    const job = await ownJob(c);
     if (!job) return c.json({ error: 'Job introuvable.' }, 404);
     const file = (await readdir(job.dir).catch(() => [])).find((name) => /^source\.(jpg|png|webp)$/.test(name));
     if (!file) return c.json({ error: 'Image source introuvable.' }, 404);

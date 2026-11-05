@@ -14,6 +14,7 @@ import { workerEnv } from './runner.mjs';
 import { DEFAULT_MODEL, MODELS, isKnownModel } from './models.mjs';
 import { aggregate, buildJobStat, readJobStats, STATS_FILE, writeJobStat } from './stats.mjs';
 import { isAdmin, parseLogins } from './admin.mjs';
+import { listJobs, RETENTION_MS } from './jobs.mjs';
 
 const jobDir = join(tmpdir(), 'wake-job');
 const skillDir = join(tmpdir(), 'wake-skill');
@@ -501,4 +502,105 @@ test('isAdmin normalise les identifiants et lit STUDIO_ADMINS', () => {
   assert.equal(isAdmin(undefined, env), false);
   assert.equal(isAdmin('alice', {}), false);
   assert.deepEqual(parseLogins('a,,b'), ['a', 'b']);
+});
+
+const postJob = (app, prompt) => {
+  const body = new FormData();
+  body.append('image', new File([new Uint8Array([1, 2, 3])], 'a.jpg', { type: 'image/jpeg' }));
+  body.append('style', STYLES[0].slug);
+  if (prompt) body.append('prompt', prompt);
+  return app.request('/api/wake/jobs', { method: 'POST', body });
+};
+
+test('l’historique liste les générations du compte, les rouvre et permet de les renommer ou supprimer', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-hist-'));
+  let launched = null;
+  let user = { id: 1, login: 'alice' };
+  try {
+    const app = createApp({ startJob: (opts) => { launched = opts; }, token: () => 'jeton-test', skillDir, jobsDir: dir, currentUser: async () => user });
+    const job = await (await postJob(app, 'la pluie tombe\nsur la ville')).json();
+    assert.equal(job.title, 'la pluie tombe');
+    assert.match(job.prompt, /^la pluie tombe\r?\nsur la ville$/);
+
+    const list = async () => (await (await app.request('/api/wake/history')).json()).items;
+    const [running] = await list();
+    assert.equal(running.id, job.id);
+    assert.equal(running.status, 'running');
+    assert.equal(running.expiresAt, null);
+    const del = () => app.request(`/api/wake/history/${job.id}`, { method: 'DELETE' });
+    assert.equal((await del()).status, 409, 'pas de suppression pendant la génération');
+
+    user = { id: 2, login: 'bob' };
+    assert.deepEqual(await list(), [], 'un autre compte ne voit pas le job');
+    assert.equal((await app.request(`/api/wake/jobs/${job.id}`)).status, 404);
+    assert.equal((await app.request(`/api/wake/jobs/${job.id}/source`)).status, 404);
+    user = undefined;
+    assert.equal((await app.request('/api/wake/history')).status, 401);
+    user = { id: 1, login: 'alice' };
+
+    await launched.onEnd(false, 'échec simulé');
+    const meta = JSON.parse(readFileSync(join(dir, job.id, 'meta.json'), 'utf8'));
+    assert.equal(meta.status, 'error');
+    assert.equal(meta.owner, '1');
+    assert.equal(meta.steps.length, STEPS.length);
+
+    const rename = (title) =>
+      app.request(`/api/wake/history/${job.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title }) });
+    assert.equal((await rename('  ')).status, 400);
+    assert.equal((await rename('x'.repeat(81))).status, 400);
+    assert.equal((await rename('Orage')).status, 200);
+    assert.equal((await list())[0].title, 'Orage');
+
+    writeFileSync(join(dir, job.id, STATS_FILE), '{}');
+    assert.equal((await del()).status, 200);
+    assert.deepEqual(await list(), []);
+    assert.equal((await app.request(`/api/wake/jobs/${job.id}`)).status, 404);
+    assert.ok(existsSync(join(dir, job.id, STATS_FILE)), 'les statistiques survivent à la suppression');
+    assert.ok(!existsSync(join(dir, job.id, 'meta.json')));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('au démarrage, les jobs sont rechargés du disque et un job interrompu passe en échec', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-reload-'));
+  try {
+    const save = (id, meta) => {
+      mkdirSync(join(dir, id, 'out'), { recursive: true });
+      writeFileSync(join(dir, id, 'meta.json'), JSON.stringify({ owner: 'reload', title: 't', style: null, createdAt: Date.now(), endedAt: null, ...meta }));
+    };
+    const coupe = '0b9c1d2e-3f40-4a51-8b62-7c83d94e5f60';
+    const fini = '1b9c1d2e-3f40-4a51-8b62-7c83d94e5f60';
+    save(coupe, { status: 'running' });
+    save(fini, { status: 'done', endedAt: Date.now(), steps: STEPS.map((label) => ({ label, state: 'done', startedAt: 1, endedAt: 2, log: [] })) });
+    writeFileSync(join(dir, fini, 'out', 'animated.mp4'), 'mp4');
+
+    const app = createApp({ startJob: () => assert.fail('ne doit pas être appelé'), token: () => '', skillDir: null, jobsDir: dir, currentUser: async () => ({ id: 'reload' }) });
+    const interrompu = await (await app.request(`/api/wake/jobs/${coupe}`)).json();
+    assert.equal(interrompu.status, 'error');
+    assert.match(interrompu.error, /interrompue/);
+    assert.equal(interrompu.steps.length, STEPS.length);
+    const termine = await (await app.request(`/api/wake/jobs/${fini}`)).json();
+    assert.equal(termine.hasVideo, true);
+    assert.equal((await app.request(`/api/wake/jobs/${fini}/video`)).status, 200);
+    const { items } = await (await app.request('/api/wake/history')).json();
+    assert.deepEqual(items.map((i) => i.id).sort(), [coupe, fini]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('une génération finie depuis plus de 7 jours disparaît de l’historique', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-expire-'));
+  let launched = null;
+  try {
+    const app = createApp({ startJob: (opts) => { launched = opts; }, token: () => 'jeton-test', skillDir, jobsDir: dir, currentUser: async () => ({ id: 7 }) });
+    const job = await (await postJob(app)).json();
+    await launched.onEnd(false, 'fin');
+    assert.equal(listJobs('7').length, 1);
+    assert.equal(listJobs('7', Date.now() + RETENTION_MS + 60_000).length, 0);
+    assert.ok(!existsSync(join(dir, job.id, 'meta.json')));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

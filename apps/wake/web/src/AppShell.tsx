@@ -20,7 +20,19 @@ function useMe() {
   return me;
 }
 
-export function AppShell({ etape, onStats, children }: { etape: number | null; onStats?: () => void; children: ReactNode }) {
+export function AppShell({
+  etape,
+  page,
+  onStats,
+  onHistory,
+  children,
+}: {
+  etape: number | null;
+  page?: string;
+  onStats?: () => void;
+  onHistory?: () => void;
+  children: ReactNode;
+}) {
   const me = useMe();
   const logout = () => fetch('/auth/logout', { method: 'POST' }).then(() => window.location.assign('/'));
 
@@ -31,7 +43,7 @@ export function AppShell({ etape, onStats, children }: { etape: number | null; o
         appHref="/wake/"
         crumb={
           etape === null ? (
-            <span aria-current="page">Statistiques</span>
+            <span aria-current="page">{page}</span>
           ) : (
             <>
               {ETAPES.map((label, i) => (
@@ -48,24 +60,38 @@ export function AppShell({ etape, onStats, children }: { etape: number | null; o
             <AccountMenu
               account={me}
               onLogout={logout}
-              items={
-                me.admin && onStats
-                  ? (close) => (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          close();
-                          onStats();
-                        }}
-                      >
-                        <AccountIcon>
-                          <path d="M4 20V10M10 20V4M16 20v-6M22 20H2" />
-                        </AccountIcon>
-                        Statistiques
-                      </button>
-                    )
-                  : undefined
-              }
+              items={(close) => (
+                <>
+                  {onHistory && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        close();
+                        onHistory();
+                      }}
+                    >
+                      <AccountIcon>
+                        <path d="M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />
+                      </AccountIcon>
+                      Historique
+                    </button>
+                  )}
+                  {me.admin && onStats && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        close();
+                        onStats();
+                      }}
+                    >
+                      <AccountIcon>
+                        <path d="M4 20V10M10 20V4M16 20v-6M22 20H2" />
+                      </AccountIcon>
+                      Statistiques
+                    </button>
+                  )}
+                </>
+              )}
             />
           )
         }

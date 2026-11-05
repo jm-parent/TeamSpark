@@ -14,10 +14,24 @@ export type JobStatus = 'queued' | 'running' | 'done' | 'error';
 
 export interface Job {
   id: string;
+  title: string;
   status: JobStatus;
   error: string | null;
   style: { slug: string; name: string } | null;
+  prompt: string;
+  model: ModelId | null;
   steps: Step[];
+  hasVideo: boolean;
+}
+
+export interface HistoryItem {
+  id: string;
+  title: string;
+  status: JobStatus;
+  style: { slug: string; name: string } | null;
+  createdAt: number;
+  endedAt: number | null;
+  expiresAt: number | null;
   hasVideo: boolean;
 }
 
@@ -108,6 +122,26 @@ export async function fetchAdminStats(): Promise<AdminStats> {
   const response = await fetch(`${BASE}/admin/stats`);
   if (!response.ok) throw new Error(await readError(response));
   return response.json();
+}
+
+export async function fetchHistory(): Promise<HistoryItem[]> {
+  const response = await fetch(`${BASE}/history`);
+  if (!response.ok) throw new Error(await readError(response));
+  return (await response.json()).items;
+}
+
+export async function renameHistory(id: string, title: string): Promise<void> {
+  const response = await fetch(`${BASE}/history/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title }),
+  });
+  if (!response.ok) throw new Error(await readError(response));
+}
+
+export async function deleteHistory(id: string): Promise<void> {
+  const response = await fetch(`${BASE}/history/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  if (!response.ok) throw new Error(await readError(response));
 }
 
 export const videoUrl = (id: string) => `${BASE}/jobs/${encodeURIComponent(id)}/video`;

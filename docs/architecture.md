@@ -204,6 +204,12 @@ StoryBoard (dossier `apps/sparkgen`, route `/gen/`) est une app indépendante : 
 - **Conteneur** (`apps/sparkgen/Dockerfile`) : même principe que Studio (Node 24, utilisateur uid 10001, `/data/jobs`), sur l'image de base commune. Cette image (Chrome, ffmpeg, Hyperframes) n'est plus nécessaire depuis la suppression du rendu vidéo : à alléger séparément. Déploiement par `.github/workflows/deploy-app.yml` (`az acr build` puis `az containerapp update` sur `teamspark-sparkgen`).
 - **Sécurité** : le script est une donnée pour l'IA, jamais une instruction ; le token Copilot passe par stdin ; le worker n'a aucun outil.
 
+## Wake (apps/wake) : historique
+
+- **Sessions** (`server/jobs.mjs`, entrée « Historique » du menu du compte, `HistoryView.tsx`) : chaque génération écrit `meta.json` dans son dossier (`WAKE_JOBS_DIR/{id}/` : compte, titre, style, consigne, modèle, statut, dates, étapes à la fin). Au démarrage, les jobs sont rechargés du disque ; un job resté en cours passe en échec (« interrompue par un redémarrage »). On peut quitter la page pendant une génération : `GET /api/wake/history` liste les générations du compte, « Rejoindre » rouvre le suivi, « Ouvrir » le résultat, avec le panneau « Vos choix » restauré. `PATCH /api/wake/history/:id` renomme (1 à 80 caractères), `DELETE` supprime (409 pendant une génération). Rétention : 7 jours après la fin ; la suppression (manuelle ou à l'expiration) garde `stats.json` pour les statistiques admin. Pas de brouillon.
+- **Accès** : un job (état, vidéo, source, historique) n'est servi qu'au compte qui l'a lancé (404 sinon).
+- **Limite** : `WAKE_JOBS_DIR` n'est pas un volume persistant en Container App ; un redéploiement vide l'historique et les statistiques.
+
 ## Points d'attention
 
 - La page Studio ne parle à l'extension que par `postMessage` sur la même origine ; l'extension envoie ensuite la visite directement à l'API (hors cookie), avec un jeton à usage unique valable une heure.

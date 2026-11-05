@@ -72,7 +72,7 @@ export function ProgressStep({ job, onRetry }: Props) {
   return (
     <section className="step">
       <h2>4. Génération en cours</h2>
-      <p className="hint">{job.style ? `Style : ${job.style.name}.` : 'Sans style.'} Comptez plusieurs minutes, ne fermez pas la page.</p>
+      <p className="hint">{job.style ? `Style : ${job.style.name}.` : 'Sans style.'} Comptez plusieurs minutes. Vous pouvez quitter la page : la génération continue et se retrouve dans l’Historique (menu du compte).</p>
       <div className="meter-head" aria-live="polite">
         <div>
           <b>Avancement global</b>

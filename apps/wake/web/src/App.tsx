@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { createJob, fetchJob, fetchStyles, type Job, type StyleCatalogue } from './api';
+import { createJob, fetchJob, fetchStyles, sourceUrl, type Job, type StyleCatalogue } from './api';
 import { DEFAULT_MODEL, type ModelId } from './models';
 import { UploadStep } from './UploadStep';
 import { SANS_STYLE, SANS_STYLE_NAME, StyleStep } from './StyleStep';
@@ -9,9 +9,10 @@ import { ResultStep } from './ResultStep';
 import { AppShell } from './AppShell';
 import { ChoixPanel, type Choix, type EtapeChoix } from './ChoixPanel';
 import { StatsView } from './StatsView';
+import { HistoryView } from './HistoryView';
 
 type Phase = 'upload' | 'style' | 'consigne' | 'progress' | 'result';
-type Vue = 'parcours' | 'stats';
+type Vue = 'parcours' | 'stats' | 'historique';
 
 const ETAPE_DE_PHASE: Record<Phase, number> = { upload: 0, style: 1, consigne: 2, progress: 3, result: 4 };
 
@@ -29,20 +30,30 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [choix, setChoix] = useState<Choix>({});
-  // La page Statistiques remplace le parcours sans le réinitialiser : la génération en cours continue.
+  // Les pages Statistiques et Historique remplacent le parcours sans le réinitialiser : la génération en cours continue.
   const [vue, setVue] = useState<Vue>('parcours');
 
-  // Reprend une génération en cours après un rechargement de la page.
+  // Remet le parcours sur une génération existante : suivi si elle tourne ou a échoué, résultat si elle est finie.
+  function reprendre(restored: Job) {
+    localStorage.setItem(JOB_KEY, restored.id);
+    setJob(restored);
+    setError(null);
+    setStyleSlug(restored.style?.slug ?? SANS_STYLE);
+    setChoix({
+      imageSrc: sourceUrl(restored.id),
+      style: restored.style ?? { slug: null, name: SANS_STYLE_NAME },
+      prompt: restored.prompt,
+      model: restored.model ?? undefined,
+    });
+    setPhase(restored.status === 'done' ? 'result' : 'progress');
+  }
+
+  // Reprend la dernière génération après un rechargement de la page.
   useEffect(() => {
     const id = localStorage.getItem(JOB_KEY);
     if (!id) return;
     fetchJob(id)
-      .then((restored) => {
-        setJob(restored);
-        setStyleSlug(restored.style?.slug ?? SANS_STYLE);
-        setChoix({ style: restored.style ?? { slug: null, name: SANS_STYLE_NAME } });
-        setPhase(restored.status === 'done' ? 'result' : 'progress');
-      })
+      .then(reprendre)
       .catch(() => localStorage.removeItem(JOB_KEY));
   }, []);
 
@@ -119,16 +130,32 @@ export function App() {
 
   const avantGeneration = phase === 'upload' || phase === 'style' || phase === 'consigne';
 
+  const pages = { onStats: () => setVue('stats'), onHistory: () => setVue('historique') };
+
   if (vue === 'stats') {
     return (
-      <AppShell etape={null} onStats={() => setVue('stats')}>
+      <AppShell etape={null} page="Statistiques" {...pages}>
         <StatsView onBack={() => setVue('parcours')} />
       </AppShell>
     );
   }
 
+  if (vue === 'historique') {
+    return (
+      <AppShell etape={null} page="Historique" {...pages}>
+        <HistoryView
+          onBack={() => setVue('parcours')}
+          onOpen={async (id) => {
+            reprendre(await fetchJob(id));
+            setVue('parcours');
+          }}
+        />
+      </AppShell>
+    );
+  }
+
   return (
-    <AppShell etape={ETAPE_DE_PHASE[phase]} onStats={() => setVue('stats')}>
+    <AppShell etape={ETAPE_DE_PHASE[phase]} {...pages}>
       <div className="workspace">
         <div className="workspace-main">
           <header>

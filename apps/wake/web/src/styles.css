@@ -192,6 +192,25 @@ button:focus-visible, .button:focus-visible, .style-card:focus-visible { outline
 .stats-steps th { color: var(--muted); font-weight: 600; }
 .stats-steps th:not(:first-child), .stats-steps td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 
+.history-list { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 8px; }
+.history-item {
+  display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: var(--panel);
+  border: 1px solid var(--hairline); border-radius: 8px; box-shadow: var(--shadow);
+}
+.history-main { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.history-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-rename {
+  font: inherit; color: inherit; padding: 6px 10px; background: var(--raised);
+  border: 1px solid var(--accent); border-radius: 6px;
+}
+.history-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 0.9rem; }
+.history-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.history-actions button { padding: 8px 14px; }
+.history-actions .danger { border-color: var(--danger); color: var(--danger); }
+.badge { padding: 2px 8px; border-radius: 999px; font-size: 0.8rem; background: var(--accent-soft); color: var(--accent-text); }
+.badge.ok { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.badge.ko { background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
+
 .before-after {
   position: relative; width: 100%; border-radius: 8px; overflow: hidden; background: var(--field);
   touch-action: none; user-select: none; cursor: ew-resize;
@@ -219,6 +238,8 @@ button:focus-visible, .button:focus-visible, .style-card:focus-visible { outline
 @media (max-width: 860px) {
   .workspace { grid-template-columns: minmax(0, 1fr); }
   .choix-panel { position: static; }
+  .history-item { flex-wrap: wrap; }
+  .history-actions { width: 100%; justify-content: flex-start; }
 }
 
 @media (prefers-reduced-motion: reduce) {
