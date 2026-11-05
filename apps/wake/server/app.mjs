@@ -28,6 +28,8 @@ import { startWorker } from './runner.mjs';
 import { fitSource } from './source.mjs';
 import { convertToWebp } from './webp.mjs';
 import { writeZip } from './zip.mjs';
+import { QA_TEXT } from './qa.mjs';
+import { existsSync } from 'node:fs';
 
 import { DEFAULT_MODEL, isKnownModel } from './models.mjs';
 import { improveDescription, IMPROVE_MAX_CHARS } from './improve.mjs';
@@ -78,11 +80,13 @@ export function createApp({
   const buildPackage = async (job) => {
     const state = job.package;
     try {
+      const qa = join(job.dir, 'out', QA_TEXT);
       await writeZip(
         packagePath(job),
         [
           { name: downloadName(job, 'webp'), path: webpPath(job) },
           { name: downloadName(job, 'mp4'), path: videoPath(job) },
+          ...(existsSync(qa) ? [{ name: 'controle-qualite.txt', path: qa }] : []),
         ],
         {
           onProgress: (fraction) => {

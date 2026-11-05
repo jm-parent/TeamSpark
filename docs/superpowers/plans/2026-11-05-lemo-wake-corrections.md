@@ -49,3 +49,11 @@ Référence : skill amont lemo-wake, SHA `f070df8` (v1.1.0). Une tâche = un com
 - Job réel (image avant `a7de5e2`) : `jobs/a4841424-…/` contient `DIRECTOR.md`, `test-signal-alive/`, `history.jsonl` (1 ligne, `verdict` et `why` vides), `out/animated.mp4` (205 Ko), `out/animated.webp` (2,2 Mo, sous le plafond de 8 Mo). `qa.py` absent.
 - Constaté, MP4 à 30 fps : `encode.py` garde le fps du dossier de frames (`--fps` 30 par défaut, `encode.py:114`) pour le MP4 (`enc_mp4`, `encode.py:80-81`). Le fps réduit (12) ne s'applique qu'aux tiers WebP/GIF/sticker (`pick_frames`, `encode.py:75-77`). Le prompt ne fixe aucun fps. Ce n'est pas un bug de l'intégration, mais la consigne ne l'explique pas.
 - Décisions de JM : rendu réel autorisé. Usage non commercial (CC BY-NC-4.0). Le job réel a utilisé un jeton GitHub dans le conteneur (`WAKE_GITHUB_TOKEN`), autorisé par JM. Conteneur supprimé et données de test effacées après le job.
+
+## QA automatique après job (fait ; décision de JM : le worker lance qa.py)
+- `server/qa.mjs` : `runQa` trouve le premier `<slug>-alive/`, lance `uv run --script qa.py <src>/frames --src <src> --encode <slug>-alive/<slug>.encode.json --source <source>` et écrit `out/qa.txt` (sortie) et `out/qa.json`. Sans projet, écrit « non lancé ».
+- `server/worker.mjs` : appelé dans `finish` uniquement si le job réussit, avant `done`. Une erreur de qa est journalisée sur stderr et ne bloque pas la livraison.
+- `server/app.mjs` : `out/qa.txt` est ajouté au ZIP sous `controle-qualite.txt` s'il existe.
+- Choix : un FAIL est rapporté, il ne fait pas échouer le job (hypothèse à confirmer).
+- Vérifié : `npm run wake:test` 53/53 (dont 2 tests `qa.test.mjs`). `qa.py` réel dans l'image (`docker run --network none`, 5 frames générées par ffmpeg, sans rendu lemo-wake) : rc 0, JSON `level/item/msg` conforme à `qa.mjs`.
+- Non vérifié : passage dans un job réel (rendu coûteux, non lancé sans accord) ; l'image contenant ce code n'est pas reconstruite.

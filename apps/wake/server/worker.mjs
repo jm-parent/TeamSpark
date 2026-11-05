@@ -8,6 +8,7 @@ import { createPermissionGate } from './permissions.mjs';
 import { buildPrompt } from './prompt.mjs';
 import { DEFAULT_MODEL } from './models.mjs';
 import { createSkillsDir, removeSkillsDir } from './skills.mjs';
+import { runQa } from './qa.mjs';
 
 // Tout ce qui sort sur stdout doit être du JSON : les logs éventuels du SDK partent sur stderr.
 const emit = (event) =>
@@ -64,6 +65,7 @@ async function main() {
     await session.disconnect().catch(() => {});
     await client.stop().catch(() => {});
     removeSkillsDir(skillsDir);
+    if (ok) await runQa({ jobDir, skillDir, sourcePath }).catch((err) => console.error(`qa : ${err.message}`));
     await (ok ? emit({ type: 'done' }) : emit({ type: 'error', message: message ?? 'Échec.' }));
     process.exit(ok ? 0 : 1);
   };
