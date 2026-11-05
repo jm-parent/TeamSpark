@@ -7,7 +7,7 @@ export type EtapeChoix = 'upload' | 'style' | 'consigne';
 // slug à null = pas de style (la génération se fait sans direction artistique).
 export interface Choix {
   image?: File;
-  style?: { slug: string | null; name: string };
+  style?: { slug: string | null; name: string; icone?: string };
   prompt?: string;
   model?: ModelId;
 }
@@ -56,12 +56,10 @@ export function ChoixPanel({ choix, onEdit, generation }: Props) {
           rempli={Boolean(choix.style)}
           detail={choix.style?.name}
           apercu={
-            choix.style?.slug && (
-              <img
-                src={`${import.meta.env.BASE_URL}styles/${choix.style.slug}.webp`}
-                alt=""
-                className="choix-thumb"
-              />
+            choix.style?.icone && (
+              <span className="choix-thumb choix-glyph" aria-hidden="true">
+                {choix.style.icone}
+              </span>
             )
           }
           vide="À choisir"

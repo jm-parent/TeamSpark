@@ -7,6 +7,7 @@ import { CATEGORIES, STYLES, findStyle } from './styles.mjs';
 import { activeJob, createJob, getJob, hasVideo, publicJob, setJobStatus, videoPath } from './jobs.mjs';
 import { startWorker } from './runner.mjs';
 import { DEFAULT_MODEL, isKnownModel } from './models.mjs';
+import { improveDescription, IMPROVE_MAX_CHARS } from './improve.mjs';
 import { isAdmin } from './admin.mjs';
 import { aggregate, buildJobStat, readJobStats, writeJobStat } from './stats.mjs';
 
@@ -21,6 +22,7 @@ export const githubToken = () => process.env.WAKE_GITHUB_TOKEN || process.env.GH
 
 export function createApp({
   startJob = startWorker,
+  improver = improveDescription,
   token = githubToken,
   jobsDir = JOBS_DIR,
   skillDir = SKILL_DIR,
@@ -31,9 +33,31 @@ export function createApp({
   app.get('/api/wake/styles', (c) =>
     c.json({
       categories: CATEGORIES,
-      styles: STYLES.map(({ slug, name, zh, category }) => ({ slug, name, zh, category })),
+      styles: STYLES.map(({ slug, name, icone, category, resume }) => ({ slug, name, icone, category, resume })),
     }),
   );
+
+  app.post('/api/wake/prompt/improve', async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const consigne = String(body?.prompt ?? '').trim();
+    if (!consigne) return c.json({ error: 'Décrivez une première idée à améliorer.' }, 400);
+    if (consigne.length > MAX_PROMPT_CHARS) {
+      return c.json({ error: `Consigne trop longue (${MAX_PROMPT_CHARS} caractères maximum).` }, 400);
+    }
+    const slug = String(body?.style ?? '');
+    const style = slug ? findStyle(slug) : null;
+    if (slug && !style) return c.json({ error: 'Style inconnu.' }, 400);
+    const model = String(body?.model ?? DEFAULT_MODEL);
+    if (!isKnownModel(model)) return c.json({ error: 'Modèle inconnu.' }, 400);
+    const jeton = token();
+    if (!jeton) return c.json({ error: 'Jeton GitHub absent : définir WAKE_GITHUB_TOKEN.' }, 503);
+    try {
+      const prompt = await improver({ prompt: consigne, style, model, token: jeton });
+      return c.json({ prompt: prompt.slice(0, IMPROVE_MAX_CHARS) });
+    } catch (err) {
+      return c.json({ error: `Amélioration impossible : ${err.message}` }, 502);
+    }
+  });
 
   app.post('/api/wake/jobs', async (c) => {
     const form = await c.req.formData().catch(() => null);

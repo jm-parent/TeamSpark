@@ -63,6 +63,7 @@ export function App() {
         : {
             slug: styleSlug,
             name: catalogue?.styles.find((s) => s.slug === styleSlug)?.name ?? job?.style?.name ?? styleSlug,
+            icone: catalogue?.styles.find((s) => s.slug === styleSlug)?.icone,
           };
 
   const jobId = job?.id;
@@ -174,6 +175,7 @@ export function App() {
               model={model}
               onPrompt={setPrompt}
               onModel={setModel}
+              styleSlug={styleSlug && styleSlug !== SANS_STYLE ? styleSlug : null}
               onBack={() => setPhase('style')}
               onValider={() => setChoix((c) => ({ ...c, prompt, model }))}
             />

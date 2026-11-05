@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CATEGORIES, STYLES } from './styles.mjs';
+import { improveMessage } from './improve.mjs';
 import { decideRequest } from './permissions.mjs';
 import { createProgressTracker, STEPS } from './progress.mjs';
 import { createApp } from './app.mjs';
@@ -18,16 +19,72 @@ const jobDir = join(tmpdir(), 'wake-job');
 const skillDir = join(tmpdir(), 'wake-skill');
 const scripts = join(skillDir, 'scripts');
 
-test('le catalogue contient 66 styles uniques rangés dans les catégories', () => {
-  assert.equal(STYLES.length, 66);
-  assert.equal(new Set(STYLES.map((s) => s.slug)).size, 66);
-  assert.equal(CATEGORIES.length, 11);
-  for (const style of STYLES) assert.ok(CATEGORIES.includes(style.category), style.slug);
+const postImprove = (app, body) =>
+  app.request('/api/wake/prompt/improve', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+test('le catalogue propose 9 styles uniques rangés en 3 catégories, chacun avec son résumé', () => {
+  assert.equal(STYLES.length, 9);
+  assert.equal(new Set(STYLES.map((s) => s.slug)).size, 9);
+  assert.equal(CATEGORIES.length, 3);
+  for (const style of STYLES) {
+    assert.ok(CATEGORIES.includes(style.category), style.slug);
+    assert.ok(style.resume && style.icone && style.brief, style.slug);
+  }
 });
 
-test('chaque style a sa miniature webp dans web/public/styles', () => {
-  const thumbs = fileURLToPath(new URL('../web/public/styles/', import.meta.url));
-  for (const style of STYLES) assert.ok(existsSync(join(thumbs, `${style.slug}.webp`)), style.slug);
+test('le message d’amélioration reprend le style visé et la consigne', () => {
+  const avecStyle = improveMessage({ prompt: 'deux mariés', style: STYLES[0] });
+  assert.ok(avecStyle.includes(STYLES[0].brief));
+  assert.ok(avecStyle.includes('deux mariés'));
+  assert.ok(!improveMessage({ prompt: 'idée' }).includes('Style visé'));
+});
+
+test('l’API améliore la consigne et refuse les cas invalides sans appeler l’améliorateur', async () => {
+  let received = null;
+  const app = createApp({
+    improver: async (opts) => {
+      received = opts;
+      return 'x'.repeat(600);
+    },
+    token: () => 'jeton-test',
+    skillDir: null,
+    jobsDir: tmpdir(),
+  });
+  assert.equal((await postImprove(app, { prompt: '  ' })).status, 400);
+  assert.equal((await postImprove(app, { prompt: 'a'.repeat(501) })).status, 400);
+  assert.equal((await postImprove(app, { prompt: 'idée', style: 'inconnu' })).status, 400);
+  assert.equal((await postImprove(app, { prompt: 'idée', model: 'inconnu' })).status, 400);
+  assert.equal(received, null);
+
+  const ok = await postImprove(app, { prompt: 'deux mariés', style: STYLES[0].slug, model: DEFAULT_MODEL });
+  assert.equal(ok.status, 200);
+  assert.equal((await ok.json()).prompt.length, 500);
+  assert.equal(received.style.slug, STYLES[0].slug);
+  assert.equal(received.token, 'jeton-test');
+});
+
+test('l’amélioration répond 503 sans jeton et 502 si l’appel échoue', async () => {
+  const sansJeton = createApp({
+    improver: () => assert.fail('ne doit pas être appelé'),
+    token: () => '',
+    skillDir: null,
+    jobsDir: tmpdir(),
+  });
+  assert.equal((await postImprove(sansJeton, { prompt: 'idée' })).status, 503);
+
+  const enEchec = createApp({
+    improver: async () => {
+      throw new Error('délai dépassé');
+    },
+    token: () => 'jeton-test',
+    skillDir: null,
+    jobsDir: tmpdir(),
+  });
+  assert.equal((await postImprove(enEchec, { prompt: 'idée' })).status, 502);
 });
 
 test('la porte autorise les commandes PowerShell du skill et refuse le reste', () => {

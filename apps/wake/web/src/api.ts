@@ -24,8 +24,9 @@ export interface Job {
 export interface Style {
   slug: string;
   name: string;
-  zh: string;
+  icone: string;
   category: string;
+  resume: string;
 }
 
 export interface StyleCatalogue {
@@ -61,6 +62,17 @@ export async function fetchJob(id: string): Promise<Job> {
   const response = await fetch(`${BASE}/jobs/${encodeURIComponent(id)}`);
   if (!response.ok) throw new Error(await readError(response));
   return response.json();
+}
+
+export async function improvePrompt(prompt: string, styleSlug: string | null, model: ModelId): Promise<string> {
+  const response = await fetch(`${BASE}/prompt/improve`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt: prompt.trim(), style: styleSlug ?? '', model }),
+  });
+  if (!response.ok) throw new Error(await readError(response));
+  const data: { prompt: string } = await response.json();
+  return data.prompt;
 }
 
 export interface StepStat {

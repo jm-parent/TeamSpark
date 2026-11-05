@@ -56,14 +56,11 @@ export function StyleStep({ catalogue, selected, onSelect, onBack, onValider }: 
                   aria-pressed={selected === style.slug}
                   onClick={() => onSelect(style.slug)}
                 >
-                  <img
-                    src={`${import.meta.env.BASE_URL}styles/${style.slug}.webp`}
-                    alt=""
-                    loading="lazy"
-                    className="style-thumb"
-                  />
+                  <span className="style-thumb style-thumb-glyph" aria-hidden="true">
+                    {style.icone}
+                  </span>
                   <strong>{style.name}</strong>
-                  <span lang="zh">{style.zh}</span>
+                  <span>{style.resume}</span>
                 </button>
               ))}
           </div>

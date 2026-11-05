@@ -80,6 +80,11 @@ h2 { font-family: var(--font-title); font-size: 1.25rem; margin: 0 0 12px; }
   background: repeating-linear-gradient(45deg, var(--raised) 0 8px, var(--hairline) 8px 9px);
   color: var(--muted); font-size: 2rem;
 }
+.style-card .style-thumb-glyph {
+  display: flex; align-items: center; justify-content: center;
+  background: var(--accent); color: var(--on-accent); font-size: 2.5rem;
+}
+.choix-glyph { display: flex; align-items: center; justify-content: center; background: var(--accent); color: var(--on-accent); font-size: 1.25rem; }
 .style-card strong, .style-card span { padding: 0 12px; }
 .style-card span { color: var(--muted); font-size: 0.9rem; }
 .style-card[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
@@ -110,7 +115,9 @@ button:focus-visible, .button:focus-visible, .style-card:focus-visible { outline
   width: 100%; resize: vertical; font: inherit; color: inherit; padding: 10px 12px;
   background: var(--raised); border: 1px solid var(--hairline); border-radius: 8px;
 }
-.prompt-field .muted { justify-self: end; font-size: 0.85em; margin: 0; }
+.prompt-field .prompt-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.prompt-field .prompt-actions .muted { font-size: 0.85em; margin: 0; }
+.prompt-field > .muted { font-size: 0.85em; margin: 0; }
 
 .model-field { border: 0; padding: 0; margin: 24px 0 0; min-width: 0; }
 .model-field legend { font-weight: 600; margin-bottom: 8px; }

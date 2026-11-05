@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { improvePrompt } from './api';
 import { DEFAULT_MODEL, MODELS, type ModelId } from './models';
 
 const PROMPT_MAX_CHARS = 500;
@@ -5,13 +7,29 @@ const PROMPT_MAX_CHARS = 500;
 interface Props {
   prompt: string;
   model: ModelId;
+  styleSlug: string | null;
   onPrompt: (value: string) => void;
   onModel: (value: ModelId) => void;
   onBack: () => void;
   onValider: () => void;
 }
 
-export function ConsigneStep({ prompt, model, onPrompt, onModel, onBack, onValider }: Props) {
+export function ConsigneStep({ prompt, model, styleSlug, onPrompt, onModel, onBack, onValider }: Props) {
+  const [ameliorationEnCours, setAmeliorationEnCours] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+
+  async function ameliorer() {
+    setAmeliorationEnCours(true);
+    setErreur(null);
+    try {
+      onPrompt(await improvePrompt(prompt, styleSlug, model));
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : 'Amélioration impossible.');
+    } finally {
+      setAmeliorationEnCours(false);
+    }
+  }
+
   return (
     <section className="step">
       <h2>3. Consigne (facultatif)</h2>
@@ -26,9 +44,27 @@ export function ConsigneStep({ prompt, model, onPrompt, onModel, onBack, onValid
           value={prompt}
           onChange={(e) => onPrompt(e.target.value)}
         />
-        <span className="muted">
-          {prompt.length}/{PROMPT_MAX_CHARS}
+        <div className="prompt-actions">
+          <button
+            type="button"
+            onClick={ameliorer}
+            disabled={!prompt.trim() || ameliorationEnCours}
+            aria-describedby="consigne-aide"
+          >
+            {ameliorationEnCours ? 'Amélioration…' : 'Améliorer la description'}
+          </button>
+          <span className="muted">
+            {prompt.length}/{PROMPT_MAX_CHARS}
+          </span>
+        </div>
+        <span id="consigne-aide" className="muted">
+          L’IA reformule votre scène en mise en scène précise, sans changer votre idée.
         </span>
+        {erreur && (
+          <p className="alert" role="alert">
+            {erreur}
+          </p>
+        )}
       </div>
       <fieldset className="model-field">
         <legend>Modèle de génération</legend>
