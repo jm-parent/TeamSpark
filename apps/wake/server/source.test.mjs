@@ -41,8 +41,19 @@ test('un fichier qui n’est pas une image est rejeté', async () => {
   try {
     const fichier = join(dir, 'texte.png');
     writeFileSync(fichier, 'pas une image');
-    await assert.rejects(fitSource(fichier));
+    await assert.rejects(fitSource(fichier), { message: 'Image illisible.' });
     assert.deepEqual(readdirSync(dir), ['texte.png']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('un ffprobe absent remonte comme erreur serveur (ENOENT), pas comme image illisible', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-source-'));
+  try {
+    const fichier = join(dir, 'texte.png');
+    writeFileSync(fichier, 'pas une image');
+    await assert.rejects(fitSource(fichier, { ffprobe: join(dir, 'absent') }), { code: 'ENOENT' });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

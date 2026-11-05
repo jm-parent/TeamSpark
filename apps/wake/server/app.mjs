@@ -154,8 +154,9 @@ export function createApp({
     await writeFile(upload, Buffer.from(await image.arrayBuffer()));
     try {
       await prepareSource(upload);
-    } catch {
+    } catch (err) {
       await rm(upload, { force: true });
+      if (err.code === 'ENOENT') return c.json({ error: 'Traitement d’image indisponible sur le serveur (ffmpeg ou ffprobe absent).' }, 500);
       return c.json({ error: 'Image illisible ou non prise en charge.' }, 400);
     }
     const job = createJob({ jobsDir, style, owner, prompt: consigne, model });

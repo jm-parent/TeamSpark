@@ -7,14 +7,16 @@ Référence : skill amont lemo-wake, SHA `f070df8` (v1.1.0). Une tâche = un com
 - Le wrapper pointe sur le headless shell de Playwright. Le Chromium complet plante au démarrage dans le conteneur (trap 133), et `CHROME` court-circuite le tri de `findChromium` amont.
 - Vérifié : `wake-chrome --headless=new --dump-dom about:blank` renvoie `<html>`, code 0. `doctor.mjs` : `browser` et `browser start` en ok. Lancement Playwright minimal avec les arguments de `render.mjs` : ok (sans rendu).
 
-## T2 : Surface du shell et du skill upload (fait, sauf décision multi-locataire)
+## T2 : Surface du shell et du skill upload (fait ; isolation multi-locataire décidée : usage interne)
+- Décision de JM : usage interne de confiance. Pas d'isolation par job ni de dossier par utilisateur pour l'instant. Le worker peut donc lire les jobs voisins dans `WAKE_JOBS_DIR` ; c'est un risque accepté, à revoir si l'outil s'ouvre à des utilisateurs non fiables. Documenté ici, non implémenté.
+## T2 (détail) : Surface du shell et du skill upload
 - `apps/wake/server/skills.mjs` (nouveau) : `createSkillsDir` crée un dossier temporaire qui ne contient qu'un lien `wake` vers le skill ; `removeSkillsDir` le supprime. Le lien est hors du dossier du job, pour qu'il ne passe pas la garde d'écriture.
 - `apps/wake/server/worker.mjs` : `skillDirectories` pointe sur ce dossier, nettoyé à la fin et en cas d'erreur.
 - `apps/wake/Dockerfile` : `git sparse-checkout set skills/wake` avant le clone, donc `upload` et `layers` ne sont pas dans l'image. L'amont n'est pas modifié.
 - `apps/wake/server/permissions.mjs` : commentaire indiquant que le filtre par nom n'est pas une frontière de sécurité.
 - Vérifié : `npm run wake:test` (41/41, dont le test du dossier de skills) ; image reconstruite, `ls /opt/lemo-wake/skills` = `wake` ; `command -v gh` = absent (code 127).
 - Non vérifié : que le SDK ne charge que `wake` dans une vraie session (demande un jeton).
-- Décision à prendre : l'application est multi-locataire (`ownerOf`/`ownJob` dans `app.mjs`). Le filtre shell ne suffit pas. Options : un conteneur par job, ou un dossier de jobs par utilisateur sans accès aux voisins. Non implémenté.
+- Décision à prendre : (retirée) usage interne retenu par JM, voir l'en-tête de cette section.
 ## T3 : Modèles ONNX et consentement (fait)
 
 - Choix validé par JM : modèles préchargés au build (~600 Mo ajoutés à l'image).
@@ -36,10 +38,12 @@ Référence : skill amont lemo-wake, SHA `f070df8` (v1.1.0). Une tâche = un com
 - `apps/wake/server/app.mjs` : l'image est écrite dans un fichier temporaire, contrôlée et réduite avant `createJob`. Une image refusée répond 400 et ne crée aucun job. Le fichier est ensuite copié dans le dossier du job, et le temporaire est supprimé dans tous les cas.
 - Historique : `history.jsonl` est écrit dans le dossier de chaque job (`prompt.mjs`), donc il persiste avec le dossier du job sous `WAKE_JOBS_DIR` (`/data/wake-jobs` dans l'image). Il n'est pas partagé entre jobs. Choix volontaire : pas de persistance inter-jobs.
 - Vérifié : `npm run wake:test` (depuis la racine) 50/50. Une image 6000×3000 donne 2560×1280 (test unitaire et test endpoint) ; une petite image est inchangée ; un texte est refusé en 400 sans job ; un WebP au-dessus du plafond est refusé sans fichier restant ; un WebP sous le plafond est écrit sans `.part`.
-- Non vérifié : la taille d'un WebP issu d'un vrai job (les tests utilisent une vidéo de 1 s). Non vérifié aussi : si ffprobe est absent, l'erreur remonte en 400 « Image illisible » au lieu d'une erreur serveur. À corriger si retenu.
+- Non vérifié : la taille d'un WebP issu d'un vrai job (les tests utilisent une vidéo de 1 s).
+- Correctif (demande de JM) : si ffprobe ou ffmpeg est absent (ENOENT), `source.mjs` relance l'erreur telle quelle et `app.mjs` répond 500 « Traitement d’image indisponible… ». Une image invalide reste une 400. Test unitaire ajouté dans `source.test.mjs`. `npm run wake:test` : 51/51.
 ## T6 : Vérifications d'exécution (fait)
 - Image `teamspark-wake` reconstruite depuis HEAD (`docker build -t teamspark-wake -f apps/wake/Dockerfile .`, succès).
 - `docker run --rm --entrypoint sh teamspark-wake -c 'command -v gh; echo gh=$?'` : sortie `gh=127`, `gh` absent.
 - `node /opt/lemo-wake/skills/wake/scripts/doctor.mjs` (dans l'image) : Node 24.21.0, playwright-core 1.63.0, browser `/usr/local/bin/wake-chrome` ok, browser start ok, ffmpeg/ffprobe 5.1.9 ok, uv 0.13.7 ok, « 6/6 files present; download consent: yes; folder: /data/wake-models ». Code de sortie 0.
 - `uv run --script /opt/lemo-wake/skills/wake/scripts/qa.py --help` : code 0, aide affichée. Dépendances numpy et opencv-python-headless téléchargées depuis PyPI à l'exécution.
-- Jobs réels : aucun `jobs/<id>/` ni dossier `*-alive/` trouvé sur ce poste (ni `apps/wake/jobs`, ni volume Docker lié à wake). Non vérifié : `DIRECTOR.md`, `*-alive/`, `history.jsonl` d'un job réel. Demande un rendu, en attente de l'accord de JM.
+- Jobs réels : aucun `jobs/<id>/` ni dossier `*-alive/` trouvé sur ce poste (ni `apps/wake/jobs`, ni volume Docker lié à wake). Non vérifié : `DIRECTOR.md`, `*-alive/`, `history.jsonl` d'un job réel.
+- Décisions de JM : rendu réel autorisé. Usage non commercial (CC BY-NC-4.0). Le job réel demande un jeton GitHub dans le conteneur (`WAKE_GITHUB_TOKEN`) ; non exporté à ce stade, en attente de confirmation explicite.
