@@ -1,5 +1,5 @@
 // Statistiques de génération : un fichier stats.json par job, lu et agrégé à la demande.
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MODELS } from './models.mjs';
 import { STEPS } from './progress.mjs';
@@ -32,7 +32,12 @@ export function buildJobStat({ id, model, status, createdAt, endedAt, steps, usa
   };
 }
 
-export const writeJobStat = (dir, stat) => writeFile(join(dir, STATS_FILE), JSON.stringify(stat));
+export async function writeJobStat(dir, stat) {
+  const target = join(dir, STATS_FILE);
+  const temp = `${target}.tmp`;
+  await writeFile(temp, JSON.stringify(stat));
+  await rename(temp, target);
+}
 
 export async function readJobStats(jobsDir) {
   const entries = await readdir(jobsDir, { withFileTypes: true }).catch(() => []);
