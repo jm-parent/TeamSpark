@@ -18,7 +18,7 @@ Permettre aux designers de Wake d'animer une image, un portrait, un logo ou une 
 
 ## Décisions
 
-- Pas de génération d'image pour les vignettes : icône textuelle en attendant de vrais visuels.
+- Pas de génération d'image pour les vignettes : une carte avec une icône suffit, validé par le designer. Pas de vraies miniatures prévues pour l'instant.
 - L'amélioration tourne dans le processus de l'API, sans worker, car c'est un appel court sans fichiers.
 - Format de consigne : l'amélioration et le prompt sans consigne (avec style) produisent un scénario en `### Mouvement` suivi de 3 à 5 étapes numérotées, dans l'ordre du temps. Le texte reste sous 1 500 caractères, la limite de la consigne.
-- Une capture d'écran (application ou site) se traite comme une image : le style « Interface qui se remplit » décrit l'apparition des éléments dans l'ordre de lecture. Un second fichier (ex. cadre de téléphone vide) n'est pas encore accepté : une seule image par génération.
+- Une capture d'écran (application ou site) se traite comme une image : le style « Interface qui se remplit » décrit l'apparition des éléments dans l'ordre de lecture. Un second fichier (ex. cadre de téléphone vide) n'est pas accepté : une seule image par génération, choix validé par le designer.
