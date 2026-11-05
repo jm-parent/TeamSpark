@@ -12,6 +12,13 @@ export interface Step {
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'error';
 
+export interface PackageState {
+  status: 'running' | 'done' | 'error';
+  progress: number;
+  step: string;
+  error: string | null;
+}
+
 export interface Job {
   id: string;
   title: string;
@@ -22,6 +29,8 @@ export interface Job {
   model: ModelId | null;
   steps: Step[];
   hasVideo: boolean;
+  hasWebp: boolean;
+  package: PackageState | null;
 }
 
 export interface HistoryItem {
@@ -144,6 +153,14 @@ export async function deleteHistory(id: string): Promise<void> {
   if (!response.ok) throw new Error(await readError(response));
 }
 
-export const videoUrl = (id: string) => `${BASE}/jobs/${encodeURIComponent(id)}/video`;
-export const downloadUrl = (id: string) => `${videoUrl(id)}?download=1`;
+export const webpUrl = (id: string) => `${BASE}/jobs/${encodeURIComponent(id)}/webp`;
+export const downloadWebpUrl = (id: string) => `${webpUrl(id)}?download=1`;
+export const packageUrl = (id: string) => `${BASE}/jobs/${encodeURIComponent(id)}/package`;
+export const downloadPackageUrl = (id: string) => `${packageUrl(id)}?download=1`;
 export const sourceUrl = (id: string) => `${BASE}/jobs/${encodeURIComponent(id)}/source`;
+
+export async function startPackage(id: string): Promise<Job> {
+  const response = await fetch(`${BASE}/jobs/${encodeURIComponent(id)}/package`, { method: 'POST' });
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}

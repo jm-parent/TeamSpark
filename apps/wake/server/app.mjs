@@ -9,17 +9,23 @@ import {
   createJob,
   getJob,
   hasVideo,
+  hasWebp,
   isLive,
   listJobs,
   loadJobs,
+  packagePath,
   publicJob,
   removeJob,
   renameJob,
   setJobStatus,
   TITLE_MAX,
   videoPath,
+  webpPath,
 } from './jobs.mjs';
 import { startWorker } from './runner.mjs';
+import { convertToWebp } from './webp.mjs';
+import { writeZip } from './zip.mjs';
+
 import { DEFAULT_MODEL, isKnownModel } from './models.mjs';
 import { improveDescription, IMPROVE_MAX_CHARS } from './improve.mjs';
 import { isAdmin } from './admin.mjs';
@@ -39,6 +45,7 @@ const ownerOf = (user) => (user ? String(user.id ?? user.login) : null);
 export function createApp({
   startJob = startWorker,
   improver = improveDescription,
+  convertWebp = convertToWebp,
   token = githubToken,
   jobsDir = JOBS_DIR,
   skillDir = SKILL_DIR,
@@ -52,6 +59,38 @@ export function createApp({
     const job = getJob(c.req.param('id'));
     if (!job) return null;
     return !job.owner || ownerOf(await currentUser(c)) === job.owner ? job : null;
+  };
+
+  // Nom des fichiers téléchargés, ex. wake-<style>-<id8>.webp.
+  const downloadName = (job, ext) => `wake-${job.style?.slug ?? 'sans-style'}-${job.id.slice(0, 8)}.${ext}`;
+
+  const sendFile = async (c, job, path, type, ext) => {
+    const headers = { 'Content-Type': type, 'Cache-Control': 'no-store' };
+    if (c.req.query('download') === '1') headers['Content-Disposition'] = `attachment; filename="${downloadName(job, ext)}"`;
+    return c.body(await readFile(path), 200, headers);
+  };
+
+  // Package ZIP (WebP + MP4) : la progression est gardée en mémoire sur le job et lue par le client.
+  const buildPackage = async (job) => {
+    const state = job.package;
+    try {
+      await writeZip(
+        packagePath(job),
+        [
+          { name: downloadName(job, 'webp'), path: webpPath(job) },
+          { name: downloadName(job, 'mp4'), path: videoPath(job) },
+        ],
+        {
+          onProgress: (fraction) => {
+            state.progress = Math.min(99, Math.round(fraction * 100));
+            state.step = fraction < 1 ? 'Ajout des fichiers à l’archive' : 'Écriture de l’archive';
+          },
+        },
+      );
+      Object.assign(state, { status: 'done', progress: 100, step: 'Package prêt' });
+    } catch (err) {
+      Object.assign(state, { status: 'error', error: `Création du package impossible : ${err.message}` });
+    }
   };
 
   app.get('/api/wake/styles', (c) =>
@@ -128,16 +167,27 @@ export function createApp({
             setJobStatus(job.id, 'running', event.message);
           }
         },
-        onEnd: (ok, message) => {
-          if (ok) job.tracker.finish();
-          setJobStatus(job.id, ok ? 'done' : 'error', ok ? null : message);
+        onEnd: async (ok, message) => {
+          let finalOk = ok;
+          let finalMessage = ok ? null : message;
+          if (ok) {
+            job.tracker.log('Conversion en WebP animé');
+            try {
+              await convertWebp(videoPath(job), webpPath(job));
+              job.tracker.finish();
+            } catch (err) {
+              finalOk = false;
+              finalMessage = `Conversion WebP impossible : ${err.message}`;
+            }
+          }
+          setJobStatus(job.id, finalOk ? 'done' : 'error', finalMessage);
           const stat = buildJobStat({
             id: job.id,
             model,
-            status: ok ? 'done' : 'error',
+            status: finalOk ? 'done' : 'error',
             createdAt: job.createdAt,
             endedAt: Date.now(),
-            steps: job.tracker.snapshot(ok),
+            steps: job.tracker.snapshot(finalOk),
             usage,
           });
           return writeJobStat(job.dir, stat).catch((err) => job.tracker.log(`Statistiques non écrites : ${err.message}`));
@@ -158,12 +208,31 @@ export function createApp({
   app.get('/api/wake/jobs/:id/video', async (c) => {
     const job = await ownJob(c);
     if (!job || job.status !== 'done' || !hasVideo(job)) return c.json({ error: 'Vidéo indisponible.' }, 404);
-    const bytes = await readFile(videoPath(job));
-    const headers = { 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store' };
-    if (c.req.query('download') === '1') {
-      headers['Content-Disposition'] = `attachment; filename="wake-${job.style?.slug ?? 'sans-style'}-${job.id.slice(0, 8)}.mp4"`;
+    return sendFile(c, job, videoPath(job), 'video/mp4', 'mp4');
+  });
+
+  app.get('/api/wake/jobs/:id/webp', async (c) => {
+    const job = await ownJob(c);
+    if (!job || job.status !== 'done' || !hasWebp(job)) return c.json({ error: 'WebP indisponible.' }, 404);
+    return sendFile(c, job, webpPath(job), 'image/webp', 'webp');
+  });
+
+  app.post('/api/wake/jobs/:id/package', async (c) => {
+    const job = await ownJob(c);
+    if (!job) return c.json({ error: 'Job introuvable.' }, 404);
+    if (job.status !== 'done' || !hasWebp(job) || !hasVideo(job)) {
+      return c.json({ error: 'Package indisponible : génération terminée requise.' }, 409);
     }
-    return c.body(bytes, 200, headers);
+    if (job.package?.status === 'running') return c.json({ error: 'Package déjà en cours de création.' }, 409);
+    job.package = { status: 'running', progress: 0, step: 'Préparation de l’archive', error: null };
+    buildPackage(job);
+    return c.json(publicJob(job), 202);
+  });
+
+  app.get('/api/wake/jobs/:id/package', async (c) => {
+    const job = await ownJob(c);
+    if (!job || job.package?.status !== 'done') return c.json({ error: 'Package indisponible.' }, 404);
+    return sendFile(c, job, packagePath(job), 'application/zip', 'zip');
   });
 
   // Historique du compte : générations en cours à rejoindre, terminées à rouvrir (7 jours).

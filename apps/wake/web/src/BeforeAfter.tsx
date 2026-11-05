@@ -3,10 +3,10 @@ import { positionFromPointer, stepPosition } from './slider';
 
 interface Props {
   sourceSrc: string;
-  videoSrc: string;
+  animatedSrc: string;
 }
 
-export function BeforeAfter({ sourceSrc, videoSrc }: Props) {
+export function BeforeAfter({ sourceSrc, animatedSrc }: Props) {
   const [position, setPosition] = useState(50);
   const dragging = useRef(false);
   const frame = useRef<HTMLDivElement>(null);
@@ -49,15 +49,12 @@ export function BeforeAfter({ sourceSrc, videoSrc }: Props) {
       onPointerCancel={onPointerUp}
     >
       <img className="ba-source" src={sourceSrc} alt="Image d’origine (avant)" draggable={false} />
-      <video
+      <img
         className="ba-video"
-        src={videoSrc}
-        autoPlay
-        loop
-        muted
-        playsInline
+        src={animatedSrc}
+        alt="Photo animée (après)"
+        draggable={false}
         style={{ clipPath: `inset(0 0 0 ${position}%)` }}
-        aria-label="Photo animée (après)"
       />
       <div className="ba-line" style={{ left: `${position}%` }} aria-hidden="true" />
       <button

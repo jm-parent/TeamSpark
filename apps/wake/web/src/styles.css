@@ -109,6 +109,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 button:focus-visible, .button:focus-visible, .style-card:focus-visible { outline: 3px solid var(--accent-hi); outline-offset: 2px; }
 
 .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+.icon-button { display: inline-flex; align-items: center; gap: 8px; }
 .prompt-field { display: grid; gap: 6px; margin-top: 24px; }
 .prompt-field label { font-weight: 600; }
 .prompt-field textarea {

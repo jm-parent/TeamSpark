@@ -27,6 +27,17 @@ const postImprove = (app, body) =>
     body: JSON.stringify(body),
   });
 
+// Convertisseur factice : recopie le MP4 en « WebP », sans ffmpeg.
+const fakeConvert = async (input, output) => writeFileSync(output, readFileSync(input));
+
+const attendre = async (condition) => {
+  for (let i = 0; i < 200; i++) {
+    if (await condition()) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  assert.fail('délai dépassé');
+};
+
 test('le catalogue propose 9 styles uniques rangés en 3 catégories, chacun avec son résumé', () => {
   assert.equal(STYLES.length, 9);
   assert.equal(new Set(STYLES.map((s) => s.slug)).size, 9);
@@ -446,20 +457,82 @@ test('la fin d’un job écrit stats.json avec son modèle, ses usages et ses é
   const dir = mkdtempSync(join(tmpdir(), 'wake-api-'));
   let launched = null;
   try {
-    const app = createApp({ startJob: (opts) => { launched = opts; }, token: () => 'jeton-test', skillDir, jobsDir: dir });
+    const app = createApp({ startJob: (opts) => { launched = opts; }, token: () => 'jeton-test', skillDir, jobsDir: dir, convertWebp: fakeConvert });
     const body = new FormData();
     body.append('image', new File([new Uint8Array([1, 2, 3])], 'a.jpg', { type: 'image/jpeg' }));
     body.append('style', STYLES[0].slug);
     body.append('model', 'claude-opus-5.5');
     const job = await (await app.request('/api/wake/jobs', { method: 'POST', body })).json();
     launched.onEvent({ type: 'usage', data: { model: 'claude-opus-5.5', inputTokens: 2000, outputTokens: 500, duration: 900 } });
-    launched.onEnd(true, 'fin');
+    writeFileSync(join(dir, job.id, 'out', 'animated.mp4'), 'mp4-contenu');
+    await launched.onEnd(true, 'fin');
     const stat = JSON.parse(readFileSync(await waitForFile(join(dir, job.id, STATS_FILE)), 'utf8'));
     assert.equal(stat.id, job.id);
     assert.equal(stat.status, 'done');
     assert.equal(stat.model, 'claude-opus-5.5');
     assert.deepEqual(stat.usage, [{ model: 'claude-opus-5.5', inputTokens: 2000, outputTokens: 500, apiMs: 900 }]);
     assert.equal(stat.steps.length, STEPS.length);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('une génération produit un WebP animé téléchargeable et un package ZIP WebP + MP4', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-package-'));
+  let launched = null;
+  try {
+    const app = createApp({ startJob: (opts) => { launched = opts; }, token: () => 'jeton-test', skillDir, jobsDir: dir, convertWebp: fakeConvert });
+    const body = new FormData();
+    body.append('image', new File([new Uint8Array([1, 2, 3])], 'a.jpg', { type: 'image/jpeg' }));
+    const job = await (await app.request('/api/wake/jobs', { method: 'POST', body })).json();
+    writeFileSync(join(dir, job.id, 'out', 'animated.mp4'), 'mp4-contenu');
+    assert.equal((await app.request(`/api/wake/jobs/${job.id}/package`, { method: 'POST' })).status, 409, 'pas de package avant la fin');
+    await launched.onEnd(true, 'fin');
+
+    const fini = await (await app.request(`/api/wake/jobs/${job.id}`)).json();
+    assert.equal(fini.status, 'done');
+    assert.equal(fini.hasWebp, true);
+    const webp = await app.request(`/api/wake/jobs/${job.id}/webp?download=1`);
+    assert.equal(webp.status, 200);
+    assert.equal(webp.headers.get('Content-Type'), 'image/webp');
+    assert.match(webp.headers.get('Content-Disposition'), /filename="wake-sans-style-[0-9a-f]{8}\.webp"$/);
+
+    assert.equal((await app.request(`/api/wake/jobs/${job.id}/package`)).status, 404, 'pas de package tant qu’il n’est pas demandé');
+    assert.equal((await app.request(`/api/wake/jobs/${job.id}/package`, { method: 'POST' })).status, 202);
+    await attendre(async () => (await (await app.request(`/api/wake/jobs/${job.id}`)).json()).package?.status === 'done');
+    const zip = await app.request(`/api/wake/jobs/${job.id}/package?download=1`);
+    assert.equal(zip.status, 200);
+    const octets = Buffer.from(await zip.arrayBuffer());
+    assert.equal(octets.readUInt32LE(0), 0x04034b50);
+    assert.ok(octets.includes(Buffer.from('mp4-contenu')));
+    assert.ok(octets.includes(Buffer.from('.webp')) && octets.includes(Buffer.from('.mp4')));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('un échec de conversion WebP passe la génération en erreur, sans WebP', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-webp-fail-'));
+  let launched = null;
+  try {
+    const app = createApp({
+      startJob: (opts) => { launched = opts; },
+      token: () => 'jeton-test',
+      skillDir,
+      jobsDir: dir,
+      convertWebp: async () => { throw new Error('ffmpeg absent'); },
+    });
+    const body = new FormData();
+    body.append('image', new File([new Uint8Array([1, 2, 3])], 'a.jpg', { type: 'image/jpeg' }));
+    const job = await (await app.request('/api/wake/jobs', { method: 'POST', body })).json();
+    writeFileSync(join(dir, job.id, 'out', 'animated.mp4'), 'mp4-contenu');
+    await launched.onEnd(true, 'fin');
+
+    const echec = await (await app.request(`/api/wake/jobs/${job.id}`)).json();
+    assert.equal(echec.status, 'error');
+    assert.equal(echec.error, 'Conversion WebP impossible : ffmpeg absent');
+    assert.equal(echec.hasWebp, false);
+    assert.equal((await app.request(`/api/wake/jobs/${job.id}/webp`)).status, 404);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

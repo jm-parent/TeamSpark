@@ -83,14 +83,19 @@ export const getJob = (id) => (isJobId(id) ? jobs.get(id) ?? null : null);
 export const activeJob = () => [...jobs.values()].find(isLive) ?? null;
 
 export const videoPath = (job) => join(job.dir, 'out', 'animated.mp4');
+export const webpPath = (job) => join(job.dir, 'out', 'animated.webp');
+export const packagePath = (job) => join(job.dir, 'out', 'package.zip');
 
-export function hasVideo(job) {
+const fileExists = (path) => {
   try {
-    return statSync(videoPath(job)).size > 0;
+    return statSync(path).size > 0;
   } catch {
     return false;
   }
-}
+};
+
+export const hasVideo = (job) => fileExists(videoPath(job));
+export const hasWebp = (job) => fileExists(webpPath(job));
 
 export function setJobStatus(id, status, error = null) {
   const job = jobs.get(id);
@@ -152,5 +157,7 @@ export function publicJob(job) {
     model: job.model,
     steps: steps(job),
     hasVideo: finished && hasVideo(job),
+    hasWebp: finished && hasWebp(job),
+    package: job.package ?? null,
   };
 }
