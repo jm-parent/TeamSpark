@@ -279,6 +279,13 @@ test('sans consigne ni style, le prompt demande une animation sobre et fidèle',
   assert.doesNotMatch(prompt, /Consigne de l'utilisateur/);
 });
 
+test('le prompt interdit de changer le consentement et impose de signaler un modèle manquant', () => {
+  const prompt = buildPrompt({ jobDir: '/j', skillDir: '/s', sourcePath: '/src', style: null });
+  assert.match(prompt, /ne modifie jamais le consentement/);
+  assert.doesNotMatch(prompt, /models\.py consent no/);
+  assert.match(prompt, /dis-le explicitement dans ta réponse finale/);
+});
+
 test('avec style mais sans consigne, l’agent écrit son scénario en étapes numérotées', () => {
   const prompt = buildPrompt({ jobDir: '/j', skillDir: '/s', sourcePath: '/src', style: STYLES[0] });
   assert.match(prompt, /### Mouvement/);

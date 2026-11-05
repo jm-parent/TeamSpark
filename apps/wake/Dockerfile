@@ -52,14 +52,19 @@ RUN cd /opt/lemo-wake/skills/wake/scripts && HOME=/root ./node_modules/.bin/play
  && test -x "$real" \
  && printf '#!/bin/sh\nexec "%s" --no-sandbox --disable-gpu --disable-dev-shm-usage "$@"\n' "$real" > /usr/local/bin/wake-chrome \
  && chmod 755 /usr/local/bin/wake-chrome \
- && mkdir -p /data/wake-jobs && chown sparks /data/wake-jobs
+ && mkdir -p /data/wake-jobs /data/wake-models && chown sparks /data/wake-jobs /data/wake-models
 
 USER sparks
 ENV NODE_ENV=production \
     WAKE_PORT=3003 \
     WAKE_JOBS_DIR=/data/wake-jobs \
     WAKE_SKILL_DIR=/opt/lemo-wake/skills/wake \
+    LEMO_WAKE_MODELS=/data/wake-models \
     CHROME=/usr/local/bin/wake-chrome
+
+# Modèles ONNX (~600 Mo) préchargés dans l'image : sha256 vérifié par models.py. --yes enregistre le consentement
+# au build (choix de l'équipe) ; un volume monté sur /data masquerait ces fichiers, ne pas le faire.
+RUN uv run --script "$WAKE_SKILL_DIR/scripts/models.py" fetch all --yes
 
 RUN test -f "$WAKE_SKILL_DIR/SKILL.md" && test -f "$WAKE_SKILL_DIR/scripts/models.py"
 

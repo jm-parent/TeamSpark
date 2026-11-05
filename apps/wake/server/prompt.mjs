@@ -24,7 +24,7 @@ ${direction}
 ${consigne ? `${consigne}\n` : ''}
 Règles, sans exception :
 - Ne pose AUCUNE question à l'utilisateur. Tous les choix sont faits ici : taille = taille source, format = MP4 uniquement (pas de GIF, pas de WebP, pas de Live Photo).
-- Modèles locaux : ne télécharge rien. Lance « $S/scripts/models.py consent no » une fois, puis travaille sans modèles (code, mesures, masques dessinés).
+- Modèles locaux : ils sont préinstallés. Lance « uv run --script $S/scripts/models.py » pour voir leur état. Ne télécharge rien et ne modifie jamais le consentement (ne lance pas « models.py consent »). Si un modèle manque, travaille sans lui et dis-le explicitement dans ta réponse finale : quel modèle manque et quel effet il a sur le rendu.
 - N'appelle aucun autre skill et ne génère aucune image.
 - Images de contrôle : avant d'utiliser l'outil view sur une image, réduis-la à 1024 px maximum de côté (Pillow via uv). Ne visualise jamais une image de plus de 1 Mo.
 - Lis d'abord $S/SKILL.md et suis son déroulé (analyse, découpe, chorégraphie, rendu, boucle, encodage), en restant dans le dossier de travail.
