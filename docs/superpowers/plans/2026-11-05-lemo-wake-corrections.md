@@ -23,6 +23,12 @@ Référence : skill amont lemo-wake, SHA `f070df8` (v1.1.0). Une tâche = un com
 - Prompt : l'agent vérifie le statut, ne télécharge rien, ne change jamais le consentement, et signale explicitement un modèle manquant.
 - Vérifié : 6/6 modèles installés ; `models.py consent no` écrit sans `PermissionError` (conteneur jetable) ; `doctor.mjs` affiche `/data/wake-models` ; `npm run wake:test` 42/42.
 - Non vérifié : un agent réel qui lit le statut pendant un job ; `LEMO_WAKE_MODELS` atteignant le shell du SDK.
-## T4 : Chaîne du prompt (à faire)
+## T4 : Chaîne du prompt (fait sur le prompt ; test de job réel en attente)
+
+- `prompt.mjs` impose : lecture de `taste.md` et de la section « By image type » de `motion-grammar.md` avant de planifier ; `new_project.py` puis `<slug>-alive/DIRECTOR.md` avant le code d'animation ; boucle fermée obligatoire (dans l'image ou `reset.py`) ; `encode.py` puis `qa.py` avec correction des FAIL ; arrêt explicite si les images ne sont pas visibles.
+- Vérifié : `npm run wake:test` 43/43, dont un test qui contrôle chacune des consignes.
+- Vérifié : `qa.py --help` s'exécute dans l'image et télécharge ses dépendances depuis PyPI (accessible depuis ce poste). Les scripts PEP 723 installent donc leurs dépendances à l'exécution : un job a besoin du réseau. Préinstallation au build non faite (non nécessaire aujourd'hui, à reconsidérer si le réseau du worker est restreint).
+- Non vérifié : un job réel produisant `DIRECTOR.md`, `*-alive/` et la sortie de `qa.py`. Cela demande un rendu ; en attente de l'accord de JM.
+- Non vérifié : que le modèle voit réellement les images (`view`) dans la session Copilot.
 ## T5 : WebP, entrée 2560 px, historique (à faire)
 ## T6 : Vérifications d'exécution (à faire)

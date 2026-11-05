@@ -27,6 +27,10 @@ Règles, sans exception :
 - Modèles locaux : ils sont préinstallés. Lance « uv run --script $S/scripts/models.py » pour voir leur état. Ne télécharge rien et ne modifie jamais le consentement (ne lance pas « models.py consent »). Si un modèle manque, travaille sans lui et dis-le explicitement dans ta réponse finale : quel modèle manque et quel effet il a sur le rendu.
 - N'appelle aucun autre skill et ne génère aucune image.
 - Images de contrôle : avant d'utiliser l'outil view sur une image, réduis-la à 1024 px maximum de côté (Pillow via uv). Ne visualise jamais une image de plus de 1 Mo.
-- Lis d'abord $S/SKILL.md et suis son déroulé (analyse, découpe, chorégraphie, rendu, boucle, encodage), en restant dans le dossier de travail.
+- Lis d'abord $S/SKILL.md et suis son déroulé, en restant dans le dossier de travail. Avant de planifier, lis $S/references/taste.md et la section « By image type » de $S/references/motion-grammar.md qui correspond à ton image.
+- Crée le projet avec « uv run --script $S/scripts/new_project.py <image> <slug> --dur <secondes> » dans le dossier de travail. Écris <slug>-alive/DIRECTOR.md (geste signature, temps forts, rôle de chaque élément) avant tout code d'animation, et suis-le.
+- Boucle fermée obligatoire : la fin doit revenir au début, soit dans l'image elle-même, soit par une transition de $S/scripts/reset.py (ou un bloc de fx.js conçu pour la boucle). Ne laisse jamais la fin sans retour au début, même sans consigne.
+- Encode avec « uv run --script $S/scripts/encode.py <dossier des frames> <slug>-alive/<slug> --no-webp --no-sticker », puis lance « uv run --script $S/scripts/qa.py <dossier des frames> --src <dossier source> --encode <slug>-alive/<slug>.encode.json » et corrige chaque FAIL. Un WARN voulu (par exemple une première image vide) peut rester, mentionne-le.
+- Regarde tes rendus avec l'outil view (images de contrôle, puis planche qa_sheet.jpg). Si tu ne peux pas voir les images, arrête-toi et écris dans ta réponse finale : « je ne peux pas voir les images, l'animation n'a pas été vérifiée » ; n'itère pas à l'aveugle.
 - Termine par un résumé court de deux lignes : le fichier produit et les compromis faits.`;
 }

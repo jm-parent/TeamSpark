@@ -286,6 +286,19 @@ test('le prompt interdit de changer le consentement et impose de signaler un mod
   assert.match(prompt, /dis-le explicitement dans ta réponse finale/);
 });
 
+test('le prompt impose la chaîne complète : références, projet, DIRECTOR.md, boucle, encodage et QA, vision', () => {
+  const prompt = buildPrompt({ jobDir: '/j', skillDir: '/s', sourcePath: '/src', style: null });
+  assert.match(prompt, /references\/taste\.md/);
+  assert.match(prompt, /By image type/);
+  assert.match(prompt, /new_project\.py/);
+  assert.match(prompt, /DIRECTOR\.md[\s\S]*avant tout code d'animation/);
+  assert.match(prompt, /Boucle fermée obligatoire/);
+  assert.match(prompt, /reset\.py/);
+  assert.match(prompt, /encode\.py/);
+  assert.match(prompt, /qa\.py/);
+  assert.match(prompt, /je ne peux pas voir les images/);
+});
+
 test('avec style mais sans consigne, l’agent écrit son scénario en étapes numérotées', () => {
   const prompt = buildPrompt({ jobDir: '/j', skillDir: '/s', sourcePath: '/src', style: STYLES[0] });
   assert.match(prompt, /### Mouvement/);
