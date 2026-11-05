@@ -12,7 +12,7 @@ import { isAdmin } from './admin.mjs';
 import { aggregate, buildJobStat, readJobStats, writeJobStat } from './stats.mjs';
 
 export const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
-export const MAX_PROMPT_CHARS = 500;
+export const MAX_PROMPT_CHARS = 1500;
 const MIME_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 // Le skill lemo-wake n'est pas vendu dans le dépôt : son dossier est fourni par l'environnement.
 const SKILL_DIR = process.env.WAKE_SKILL_DIR ? resolve(process.env.WAKE_SKILL_DIR) : null;

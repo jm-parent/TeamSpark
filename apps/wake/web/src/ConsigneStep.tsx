@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { improvePrompt } from './api';
 import { DEFAULT_MODEL, MODELS, type ModelId } from './models';
 
-const PROMPT_MAX_CHARS = 500;
+const PROMPT_MAX_CHARS = 1500;
 
 interface Props {
   prompt: string;

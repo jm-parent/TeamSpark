@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CopilotClient } from '@github/copilot-sdk';
 
-export const IMPROVE_MAX_CHARS = 500;
+export const IMPROVE_MAX_CHARS = 1500;
 export const IMPROVE_TIMEOUT_MS = 60_000;
 
 export const IMPROVE_SYSTEM = `Tu es directeur artistique. Tu écris le scénario d'une photo animée de 5 secondes (boucle MP4) à partir de l'idée d'un designer.

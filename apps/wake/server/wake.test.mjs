@@ -48,21 +48,21 @@ test('l’API améliore la consigne et refuse les cas invalides sans appeler l�
   const app = createApp({
     improver: async (opts) => {
       received = opts;
-      return 'x'.repeat(600);
+      return 'x'.repeat(1600);
     },
     token: () => 'jeton-test',
     skillDir: null,
     jobsDir: tmpdir(),
   });
   assert.equal((await postImprove(app, { prompt: '  ' })).status, 400);
-  assert.equal((await postImprove(app, { prompt: 'a'.repeat(501) })).status, 400);
+  assert.equal((await postImprove(app, { prompt: 'a'.repeat(1501) })).status, 400);
   assert.equal((await postImprove(app, { prompt: 'idée', style: 'inconnu' })).status, 400);
   assert.equal((await postImprove(app, { prompt: 'idée', model: 'inconnu' })).status, 400);
   assert.equal(received, null);
 
   const ok = await postImprove(app, { prompt: 'deux mariés', style: STYLES[0].slug, model: DEFAULT_MODEL });
   assert.equal(ok.status, 200);
-  assert.equal((await ok.json()).prompt.length, 500);
+  assert.equal((await ok.json()).prompt.length, 1500);
   assert.equal(received.style.slug, STYLES[0].slug);
   assert.equal(received.token, 'jeton-test');
 });
@@ -175,7 +175,7 @@ test('l’API répond aux cas d’erreur sans lancer de worker', async () => {
   assert.equal((await app.request('/api/wake/jobs/pas-un-id/video')).status, 404);
 });
 
-test('la consigne est transmise au worker et intégrée au prompt, bornée à 500 caractères', async () => {
+test('la consigne est transmise au worker et intégrée au prompt, bornée à 1500 caractères', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'wake-api-'));
   let launched = null;
   try {
@@ -193,7 +193,7 @@ test('la consigne est transmise au worker et intégrée au prompt, bornée à 50
       return app.request('/api/wake/jobs', { method: 'POST', body });
     };
 
-    assert.equal((await post('x'.repeat(501))).status, 400);
+    assert.equal((await post('x'.repeat(1501))).status, 400);
     assert.equal(launched, null, 'pas de lancement si la consigne est trop longue');
 
     assert.equal((await post('  la pluie tombe  ')).status, 202);
