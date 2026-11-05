@@ -7,10 +7,14 @@ import { CopilotClient } from '@github/copilot-sdk';
 export const IMPROVE_MAX_CHARS = 500;
 export const IMPROVE_TIMEOUT_MS = 60_000;
 
-export const IMPROVE_SYSTEM = `Tu es directeur artistique. Tu rédiges la mise en scène d'une photo animée de 5 secondes (boucle MP4) à partir de l'idée d'un designer.
-Réécris l'idée en une description de mise en scène précise et concrète : éléments de décor, action et timing (entrée, sortie, mouvements), ambiance, couleurs et lumière.
-Garde les personnages, objets et intentions de l'utilisateur. N'invente ni nom ni texte absent de sa demande.
-Écris en français, en ${IMPROVE_MAX_CHARS} caractères au maximum. Réponds uniquement par la description, sans titre, sans guillemets ni commentaire.`;
+export const IMPROVE_SYSTEM = `Tu es directeur artistique. Tu écris le scénario d'une photo animée de 5 secondes (boucle MP4) à partir de l'idée d'un designer.
+Réponds en français, exactement dans ce format :
+### Mouvement
+1. première étape visuelle
+2. deuxième étape visuelle
+3. (jusqu'à 5 étapes au total)
+Chaque étape décrit une action visible et précise, dans l'ordre du temps : qui ou quoi bouge, comment, où, et ce qui reste à la fin (entrée, éclatement, décor qui se déploie, éléments qui se posent, logo qui se forme).
+Garde les personnages, objets et intentions de l'utilisateur. N'invente ni nom ni texte absent de sa demande. Ne mets ni autre titre, ni commentaire, ni guillemets. Reste sous ${IMPROVE_MAX_CHARS} caractères.`;
 
 export function improveMessage({ prompt, style }) {
   const cadre = style ? `Style visé : ${style.name}. ${style.brief}\n\n` : '';

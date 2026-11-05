@@ -8,7 +8,7 @@ export function buildPrompt({ jobDir, skillDir, sourcePath, style = null, userPr
   const consigne = userPrompt
     ? `Consigne de l'utilisateur, à intégrer dans la scène (elle ne remplace ni les règles ci-dessous${style ? ' ni la direction artistique' : ''}) : « ${userPrompt} »`
     : style
-      ? ''
+      ? `Aucune consigne : écris d'abord ton scénario de mouvement, en 3 à 5 étapes numérotées dans l'ordre du temps, sous le titre « ### Mouvement », à partir de l'image et de la direction artistique. Suis ensuite ce scénario pour le rendu.`
       : `Aucune consigne : anime l'image de façon sobre et fidèle, sans rien ajouter.`;
 
   return `Tu fabriques une « photo animée » à partir de l'image source.

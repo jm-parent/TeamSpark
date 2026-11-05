@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CATEGORIES, STYLES } from './styles.mjs';
-import { improveMessage } from './improve.mjs';
+import { improveMessage, IMPROVE_SYSTEM } from './improve.mjs';
 import { decideRequest } from './permissions.mjs';
 import { createProgressTracker, STEPS } from './progress.mjs';
 import { createApp } from './app.mjs';
@@ -249,6 +249,19 @@ test('sans consigne ni style, le prompt demande une animation sobre et fidèle',
   assert.match(prompt, /Aucun style demandé/);
   assert.match(prompt, /Aucune consigne/);
   assert.doesNotMatch(prompt, /Consigne de l'utilisateur/);
+});
+
+test('avec style mais sans consigne, l’agent écrit son scénario en étapes numérotées', () => {
+  const prompt = buildPrompt({ jobDir: '/j', skillDir: '/s', sourcePath: '/src', style: STYLES[0] });
+  assert.match(prompt, /### Mouvement/);
+  assert.match(prompt, /3 à 5 étapes numérotées/);
+  assert.doesNotMatch(prompt, /Consigne de l'utilisateur/);
+});
+
+test('l’amélioration impose le format « ### Mouvement » avec des étapes numérotées', () => {
+  assert.match(IMPROVE_SYSTEM, /### Mouvement/);
+  assert.match(IMPROVE_SYSTEM, /^1\. /m);
+  assert.match(IMPROVE_SYSTEM, /ni autre titre/);
 });
 
 test('le modèle choisi est transmis au worker, Sonnet 5.5 par défaut, les inconnus sont refusés', async () => {
