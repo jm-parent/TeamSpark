@@ -38,8 +38,10 @@ export function createApp({
   app.post('/api/wake/jobs', async (c) => {
     const form = await c.req.formData().catch(() => null);
     const image = form?.get('image');
-    const style = findStyle(String(form?.get('style') ?? ''));
-    if (!style) return c.json({ error: 'Style inconnu.' }, 400);
+    // Le style est facultatif : sans champ style, l'image est animée sans direction artistique.
+    const slug = String(form?.get('style') ?? '');
+    const style = slug ? findStyle(slug) : null;
+    if (slug && !style) return c.json({ error: 'Style inconnu.' }, 400);
     if (!(image instanceof File)) return c.json({ error: 'Image manquante.' }, 400);
     const ext = MIME_EXT[image.type];
     if (!ext) return c.json({ error: 'Format non pris en charge (JPEG, PNG ou WebP).' }, 400);

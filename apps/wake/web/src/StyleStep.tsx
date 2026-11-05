@@ -1,5 +1,9 @@
 import type { StyleCatalogue } from './api';
 
+// Valeur de la sélection quand l'utilisateur ne veut aucun style (distincte de null : rien choisi).
+export const SANS_STYLE = '';
+export const SANS_STYLE_NAME = 'Sans style';
+
 interface Props {
   catalogue: StyleCatalogue | null;
   selected: string | null;
@@ -12,7 +16,22 @@ export function StyleStep({ catalogue, selected, onSelect, onBack, onValider }: 
   return (
     <section className="step">
       <h2>2. Choisissez un style</h2>
+      <div className="style-grid">
+        <button
+          type="button"
+          className="style-card"
+          aria-pressed={selected === SANS_STYLE}
+          onClick={() => onSelect(SANS_STYLE)}
+        >
+          <span className="style-thumb style-thumb-aucun" aria-hidden="true">
+            —
+          </span>
+          <strong>{SANS_STYLE_NAME}</strong>
+          <span>Facultatif : l’image garde son rendu d’origine.</span>
+        </button>
+      </div>
       {!catalogue && (
+
         <div className="style-grid" role="status" aria-label="Chargement des styles">
           {Array.from({ length: 12 }, (_, i) => (
             <div key={i} className="style-card style-card-skeleton" aria-hidden="true">
@@ -54,7 +73,7 @@ export function StyleStep({ catalogue, selected, onSelect, onBack, onValider }: 
         <button type="button" onClick={onBack}>
           Retour
         </button>
-        <button type="button" className="primary" disabled={!selected} onClick={onValider}>
+        <button type="button" className="primary" disabled={selected === null} onClick={onValider}>
           Valider
         </button>
       </div>

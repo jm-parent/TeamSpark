@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createJob, fetchJob, fetchStyles, type Job, type StyleCatalogue } from './api';
 import { DEFAULT_MODEL, type ModelId } from './models';
 import { UploadStep } from './UploadStep';
-import { StyleStep } from './StyleStep';
+import { SANS_STYLE, SANS_STYLE_NAME, StyleStep } from './StyleStep';
 import { ConsigneStep } from './ConsigneStep';
 import { ProgressStep } from './ProgressStep';
 import { ResultStep } from './ResultStep';
@@ -39,8 +39,8 @@ export function App() {
     fetchJob(id)
       .then((restored) => {
         setJob(restored);
-        setStyleSlug(restored.style.slug);
-        setChoix({ style: { slug: restored.style.slug, name: restored.style.name } });
+        setStyleSlug(restored.style?.slug ?? SANS_STYLE);
+        setChoix({ style: restored.style ?? { slug: null, name: SANS_STYLE_NAME } });
         setPhase(restored.status === 'done' ? 'result' : 'progress');
       })
       .catch(() => localStorage.removeItem(JOB_KEY));
@@ -55,8 +55,15 @@ export function App() {
     if (job?.status === 'done') setPhase('result');
   }, [job]);
 
-  const styleName = catalogue?.styles.find((s) => s.slug === styleSlug)?.name ?? job?.style.name ?? styleSlug ?? '';
-  const styleChoice = styleSlug ? { slug: styleSlug, name: styleName } : null;
+  const styleChoice =
+    styleSlug === null
+      ? null
+      : styleSlug === SANS_STYLE
+        ? { slug: null, name: SANS_STYLE_NAME }
+        : {
+            slug: styleSlug,
+            name: catalogue?.styles.find((s) => s.slug === styleSlug)?.name ?? job?.style?.name ?? styleSlug,
+          };
 
   const jobId = job?.id;
   const jobStatus = job?.status;
@@ -101,7 +108,7 @@ export function App() {
   function editer(etape: EtapeChoix) {
     setError(null);
     if (etape === 'upload') setFile(choix.image ?? null);
-    if (etape === 'style') setStyleSlug(choix.style?.slug ?? null);
+    if (etape === 'style') setStyleSlug(choix.style ? (choix.style.slug ?? SANS_STYLE) : null);
     if (etape === 'consigne') {
       setPrompt(choix.prompt ?? '');
       setModel(choix.model ?? DEFAULT_MODEL);
@@ -175,7 +182,7 @@ export function App() {
           {phase === 'progress' && job && <ProgressStep job={job} onRetry={restart} />}
 
           {phase === 'result' && job && (
-            <ResultStep jobId={job.id} styleName={job.style.name} onRestart={restart} />
+            <ResultStep jobId={job.id} styleName={job.style?.name ?? null} onRestart={restart} />
           )}
         </div>
 

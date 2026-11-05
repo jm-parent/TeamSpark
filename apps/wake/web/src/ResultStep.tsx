@@ -3,7 +3,7 @@ import { BeforeAfter } from './BeforeAfter';
 
 interface Props {
   jobId: string;
-  styleName: string;
+  styleName: string | null;
   onRestart: () => void;
 }
 
@@ -11,7 +11,9 @@ export function ResultStep({ jobId, styleName, onRestart }: Props) {
   return (
     <section className="step">
       <h2>5. Résultat</h2>
-      <p className="hint">Style : {styleName}. Faites glisser le curseur pour comparer avant et après.</p>
+      <p className="hint">
+        {styleName ? `Style : ${styleName}.` : 'Sans style.'} Faites glisser le curseur pour comparer avant et après.
+      </p>
       <BeforeAfter sourceSrc={sourceUrl(jobId)} videoSrc={videoUrl(jobId)} />
       <div className="actions">
         <a className="button primary" href={downloadUrl(jobId)} download>

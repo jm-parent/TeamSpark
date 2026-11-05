@@ -147,6 +147,41 @@ test('la consigne atteint l’environnement du worker et le prompt agent', () =>
   assert.doesNotMatch(sans, /Consigne de l'utilisateur/);
 });
 
+test('sans style : le job est lancé sans direction artistique, avec la consigne seule', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-api-'));
+  let launched = null;
+  try {
+    const app = createApp({
+      startJob: (opts) => { launched = opts; },
+      token: () => 'jeton-test',
+      skillDir,
+      jobsDir: dir,
+    });
+    const body = new FormData();
+    body.append('image', new File([new Uint8Array([1, 2, 3])], 'logo.png', { type: 'image/png' }));
+    body.append('prompt', 'Make this logo move, a 5-second loop');
+    const response = await app.request('/api/wake/jobs', { method: 'POST', body });
+    assert.equal(response.status, 202);
+    assert.equal((await response.json()).style, null);
+    assert.equal(launched.style, null);
+    await launched.onEnd(false, 'fin');
+
+    const prompt = buildPrompt({ jobDir: '/j', skillDir: '/s', sourcePath: '/src', style: launched.style, userPrompt: launched.prompt });
+    assert.doesNotMatch(prompt, /Style demandé/);
+    assert.match(prompt, /Aucun style demandé/);
+    assert.match(prompt, /« Make this logo move, a 5-second loop »/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('sans consigne ni style, le prompt demande une animation sobre et fidèle', () => {
+  const prompt = buildPrompt({ jobDir: '/j', skillDir: '/s', sourcePath: '/src', style: null });
+  assert.match(prompt, /Aucun style demandé/);
+  assert.match(prompt, /Aucune consigne/);
+  assert.doesNotMatch(prompt, /Consigne de l'utilisateur/);
+});
+
 test('le modèle choisi est transmis au worker, Sonnet 5.5 par défaut, les inconnus sont refusés', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'wake-api-'));
   let launched = null;

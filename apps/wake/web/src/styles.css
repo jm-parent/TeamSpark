@@ -75,6 +75,11 @@ h2 { font-family: var(--font-title); font-size: 1.25rem; margin: 0 0 12px; }
   color: var(--text); cursor: pointer;
 }
 .style-card .style-thumb { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; margin-bottom: 8px; }
+.style-card .style-thumb-aucun {
+  display: flex; align-items: center; justify-content: center;
+  background: repeating-linear-gradient(45deg, var(--raised) 0 8px, var(--hairline) 8px 9px);
+  color: var(--muted); font-size: 2rem;
+}
 .style-card strong, .style-card span { padding: 0 12px; }
 .style-card span { color: var(--muted); font-size: 0.9rem; }
 .style-card[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }

@@ -53,7 +53,7 @@ export function publicJob(job) {
     id: job.id,
     status: job.status,
     error: job.error,
-    style: { slug: job.style.slug, name: job.style.name },
+    style: job.style ? { slug: job.style.slug, name: job.style.name } : null,
     steps: job.tracker.snapshot(finished),
     hasVideo: finished && hasVideo(job),
   };

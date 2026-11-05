@@ -72,7 +72,7 @@ export function ProgressStep({ job, onRetry }: Props) {
   return (
     <section className="step">
       <h2>4. Génération en cours</h2>
-      <p className="hint">Style : {job.style.name}. Comptez plusieurs minutes, ne fermez pas la page.</p>
+      <p className="hint">{job.style ? `Style : ${job.style.name}.` : 'Sans style.'} Comptez plusieurs minutes, ne fermez pas la page.</p>
       <div className="meter-head" aria-live="polite">
         <div>
           <b>Avancement global</b>

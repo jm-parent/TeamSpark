@@ -4,9 +4,10 @@ import { MODELS, type ModelId } from './models';
 export type EtapeChoix = 'upload' | 'style' | 'consigne';
 
 // Choix validés : seuls ces valeurs alimentent le panneau et la génération.
+// slug à null = pas de style (la génération se fait sans direction artistique).
 export interface Choix {
   image?: File;
-  style?: { slug: string; name: string };
+  style?: { slug: string | null; name: string };
   prompt?: string;
   model?: ModelId;
 }
@@ -55,7 +56,7 @@ export function ChoixPanel({ choix, onEdit, generation }: Props) {
           rempli={Boolean(choix.style)}
           detail={choix.style?.name}
           apercu={
-            choix.style && (
+            choix.style?.slug && (
               <img
                 src={`${import.meta.env.BASE_URL}styles/${choix.style.slug}.webp`}
                 alt=""

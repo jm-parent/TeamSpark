@@ -16,7 +16,7 @@ export interface Job {
   id: string;
   status: JobStatus;
   error: string | null;
-  style: { slug: string; name: string };
+  style: { slug: string; name: string } | null;
   steps: Step[];
   hasVideo: boolean;
 }
@@ -46,10 +46,10 @@ export async function fetchStyles(): Promise<StyleCatalogue> {
   return response.json();
 }
 
-export async function createJob(image: File, styleSlug: string, prompt: string, model: ModelId): Promise<Job> {
+export async function createJob(image: File, styleSlug: string | null, prompt: string, model: ModelId): Promise<Job> {
   const body = new FormData();
   body.append('image', image);
-  body.append('style', styleSlug);
+  if (styleSlug) body.append('style', styleSlug);
   body.append('model', model);
   if (prompt.trim()) body.append('prompt', prompt.trim());
   const response = await fetch(`${BASE}/jobs`, { method: 'POST', body });
