@@ -30,5 +30,11 @@ Référence : skill amont lemo-wake, SHA `f070df8` (v1.1.0). Une tâche = un com
 - Vérifié : `qa.py --help` s'exécute dans l'image et télécharge ses dépendances depuis PyPI (accessible depuis ce poste). Les scripts PEP 723 installent donc leurs dépendances à l'exécution : un job a besoin du réseau. Préinstallation au build non faite (non nécessaire aujourd'hui, à reconsidérer si le réseau du worker est restreint).
 - Non vérifié : un job réel produisant `DIRECTOR.md`, `*-alive/` et la sortie de `qa.py`. Cela demande un rendu ; en attente de l'accord de JM.
 - Non vérifié : que le modèle voit réellement les images (`view`) dans la session Copilot.
-## T5 : WebP, entrée 2560 px, historique (à faire)
+## T5 : WebP, entrée 2560 px, historique (fait)
+- `apps/wake/server/webp.mjs` : plafond de 8 Mo (`MAX_WEBP_BYTES`). Tentatives : qualité 70, puis 15 fps, puis 12 fps et qualité 50. Si la dernière dépasse encore, erreur « WebP trop lourd… » ; le fichier `.part` est supprimé, rien n'est écrit.
+- `apps/wake/server/source.mjs` (nouveau) : `fitSource` lit les dimensions avec ffprobe, refuse un fichier qui n'est pas une image, et ramène le côté long à 2560 px en gardant le rapport (fichier temporaire puis renommage).
+- `apps/wake/server/app.mjs` : l'image est écrite dans un fichier temporaire, contrôlée et réduite avant `createJob`. Une image refusée répond 400 et ne crée aucun job. Le fichier est ensuite copié dans le dossier du job, et le temporaire est supprimé dans tous les cas.
+- Historique : `history.jsonl` est écrit dans le dossier de chaque job (`prompt.mjs`), donc il persiste avec le dossier du job sous `WAKE_JOBS_DIR` (`/data/wake-jobs` dans l'image). Il n'est pas partagé entre jobs. Choix volontaire : pas de persistance inter-jobs.
+- Vérifié : `npm run wake:test` (depuis la racine) 50/50. Une image 6000×3000 donne 2560×1280 (test unitaire et test endpoint) ; une petite image est inchangée ; un texte est refusé en 400 sans job ; un WebP au-dessus du plafond est refusé sans fichier restant ; un WebP sous le plafond est écrit sans `.part`.
+- Non vérifié : la taille d'un WebP issu d'un vrai job (les tests utilisent une vidéo de 1 s). Non vérifié aussi : si ffprobe est absent, l'erreur remonte en 400 « Image illisible » au lieu d'une erreur serveur. À corriger si retenu.
 ## T6 : Vérifications d'exécution (à faire)

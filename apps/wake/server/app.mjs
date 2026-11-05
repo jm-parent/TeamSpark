@@ -1,8 +1,10 @@
 // API Wake (Hono). Testable sans réseau : app.request(...) sur createApp().
 import { Hono } from 'hono';
 import { session } from '@sparks/auth';
-import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { copyFile, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { CATEGORIES, STYLES, findStyle } from './styles.mjs';
 import {
   activeJob,
@@ -23,6 +25,7 @@ import {
   webpPath,
 } from './jobs.mjs';
 import { startWorker } from './runner.mjs';
+import { fitSource } from './source.mjs';
 import { convertToWebp } from './webp.mjs';
 import { writeZip } from './zip.mjs';
 
@@ -46,6 +49,7 @@ export function createApp({
   startJob = startWorker,
   improver = improveDescription,
   convertWebp = convertToWebp,
+  prepareSource = fitSource,
   token = githubToken,
   jobsDir = JOBS_DIR,
   skillDir = SKILL_DIR,
@@ -145,9 +149,22 @@ export function createApp({
     const owner = ownerOf(await currentUser(c));
     if (activeJob()) return c.json({ error: 'Une génération est déjà en cours.' }, 409);
 
+    // L'image est lue et ramenée à 2560 px au plus avant la création du job : une image refusée ne laisse aucun job.
+    const upload = join(tmpdir(), `wake-upload-${randomUUID()}.${ext}`);
+    await writeFile(upload, Buffer.from(await image.arrayBuffer()));
+    try {
+      await prepareSource(upload);
+    } catch {
+      await rm(upload, { force: true });
+      return c.json({ error: 'Image illisible ou non prise en charge.' }, 400);
+    }
     const job = createJob({ jobsDir, style, owner, prompt: consigne, model });
     const sourcePath = join(job.dir, `source.${ext}`);
-    await writeFile(sourcePath, Buffer.from(await image.arrayBuffer()));
+    try {
+      await copyFile(upload, sourcePath);
+    } finally {
+      await rm(upload, { force: true });
+    }
     setJobStatus(job.id, 'running');
     const usage = [];
     try {

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,7 +10,7 @@ import { improveMessage, IMPROVE_SYSTEM } from './improve.mjs';
 import { decideRequest } from './permissions.mjs';
 import { createSkillsDir, removeSkillsDir } from './skills.mjs';
 import { createProgressTracker, STEPS } from './progress.mjs';
-import { createApp } from './app.mjs';
+import { createApp as creerAppReelle } from './app.mjs';
 import { buildPrompt } from './prompt.mjs';
 import { workerEnv } from './runner.mjs';
 import { DEFAULT_MODEL, MODELS, isKnownModel } from './models.mjs';
@@ -30,6 +31,9 @@ const postImprove = (app, body) =>
 
 // Convertisseur factice : recopie le MP4 en « WebP », sans ffmpeg.
 const fakeConvert = async (input, output) => writeFileSync(output, readFileSync(input));
+
+// Les uploads de ces tests sont de faux octets : on court-circuite la lecture ffprobe (le test dédié la garde).
+const createApp = (options) => creerAppReelle({ prepareSource: async () => false, ...options });
 
 const attendre = async (condition) => {
   for (let i = 0; i < 200; i++) {
@@ -709,6 +713,46 @@ test('une génération finie depuis plus de 7 jours disparaît de l’historique
     assert.equal(listJobs('7').length, 1);
     assert.equal(listJobs('7', Date.now() + RETENTION_MS + 60_000).length, 0);
     assert.ok(!existsSync(join(dir, job.id, 'meta.json')));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('une image de 6000 px est réduite à 2560 px au plus avant le job, sans erreur', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-big-'));
+  const image = join(dir, 'grande.png');
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=6000x3000', '-frames:v', '1', image]);
+  let launched = null;
+  try {
+    const app = creerAppReelle({ startJob: (opts) => { launched = opts; }, token: () => 'jeton-test', skillDir, jobsDir: dir });
+    const body = new FormData();
+    body.append('image', new File([readFileSync(image)], 'grande.png', { type: 'image/png' }));
+    body.append('style', STYLES[0].slug);
+    const res = await app.request('/api/wake/jobs', { method: 'POST', body });
+    assert.equal(res.status, 202);
+    const job = await res.json();
+    const [largeur, hauteur] = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0:s=x', join(dir, job.id, 'source.png')])
+      .toString().trim().split('x').map(Number);
+    assert.equal(largeur, 2560);
+    assert.equal(hauteur, 1280, 'le rapport largeur/hauteur est conservé');
+    await launched.onEnd(false, 'fin');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('un fichier qui n’est pas une image est refusé en 400 et ne crée aucun job', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-bad-'));
+  let launched = null;
+  try {
+    const app = creerAppReelle({ startJob: (opts) => { launched = opts; }, token: () => 'jeton-test', skillDir, jobsDir: dir });
+    const body = new FormData();
+    body.append('image', new File([new Uint8Array([1, 2, 3])], 'a.png', { type: 'image/png' }));
+    body.append('style', STYLES[0].slug);
+    const res = await app.request('/api/wake/jobs', { method: 'POST', body });
+    assert.equal(res.status, 400);
+    assert.equal(launched, null);
+    assert.deepEqual(readdirSync(dir), []);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
