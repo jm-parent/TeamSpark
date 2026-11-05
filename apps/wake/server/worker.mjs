@@ -77,8 +77,7 @@ async function main() {
     const type = event.type;
     if (type === 'tool.execution_start') {
       const name = event.data?.toolName ?? '';
-      const args = JSON.stringify(event.data?.arguments ?? {}).slice(0, 500);
-      emit({ type: 'tool', name, args });
+      emit({ type: 'tool', name, args: event.data?.arguments ?? {} });
     } else if (type === 'assistant.usage') {
       const d = event.data ?? {};
       emit({

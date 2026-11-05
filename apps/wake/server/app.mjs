@@ -72,7 +72,7 @@ export function createApp({
         prompt: consigne,
         model,
         onEvent: (event) => {
-          if (event.type === 'tool') job.tracker.observe(`${event.name} ${event.args}`);
+          if (event.type === 'tool') job.tracker.observe(event.name, event.args);
           if (event.type === 'usage') usage.push(event.data);
           if (event.type === 'error') {
             job.tracker.log(`Erreur : ${event.message}`);

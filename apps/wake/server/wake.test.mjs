@@ -64,8 +64,8 @@ test('la porte limite les écritures au dossier du job et les lectures au job ou
 
 test('la progression ne recule jamais et se termine à 100 %', () => {
   const tracker = createProgressTracker();
-  tracker.observe('ffmpeg encode mp4');
-  tracker.observe('view image');
+  tracker.observe('bash', { command: 'ffmpeg encode mp4' });
+  tracker.observe('view', { path: 'image' });
   const states = tracker.snapshot().map((s) => s.state);
   assert.deepEqual(states.slice(0, 5), ['done', 'done', 'done', 'done', 'done']);
   assert.equal(states[5], 'active');
@@ -73,14 +73,26 @@ test('la progression ne recule jamais et se termine à 100 %', () => {
   assert.equal(STEPS.length, 6);
 });
 
+test('lire un script ni écrire un contenu ne lance pas d’étape', () => {
+  const tracker = createProgressTracker();
+  tracker.observe('view', { path: '/opt/lemo-wake/skills/wake/scripts/encode.py' });
+  tracker.observe('create', { path: 'index.html', content: 'loop frame mask ffmpeg' });
+  tracker.observe('apply_patch', '*** Begin Patch\n*** Update File: /data/job/quote/src/index.html\n+ loop frame mask');
+  const states = tracker.snapshot().map((s) => s.state);
+  assert.equal(states[0], 'active');
+  assert.ok(states.slice(1).every((s) => s === 'pending'));
+  tracker.observe('bash', { command: 'python3 /opt/lemo-wake/skills/wake/scripts/encode.py' });
+  assert.equal(tracker.snapshot()[5].state, 'active');
+});
+
 test('chaque étape garde son journal et ses horodatages', () => {
   const tracker = createProgressTracker();
-  tracker.observe('view image');
-  tracker.observe('ffmpeg encode mp4');
+  tracker.observe('view', { path: 'image' });
+  tracker.observe('bash', { command: 'ffmpeg encode mp4' });
   tracker.log('Erreur : quota dépassé');
   const steps = tracker.snapshot();
-  assert.deepEqual(steps[0].log, ['view image']);
-  assert.deepEqual(steps[5].log, ['ffmpeg encode mp4', 'Erreur : quota dépassé']);
+  assert.deepEqual(steps[0].log, ['view {"path":"image"}']);
+  assert.deepEqual(steps[5].log, ['bash {"command":"ffmpeg encode mp4"}', 'Erreur : quota dépassé']);
   assert.ok(steps[0].startedAt && steps[0].endedAt);
   assert.ok(steps[5].startedAt && steps[5].endedAt === null);
   tracker.finish();

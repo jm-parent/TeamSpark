@@ -8,7 +8,7 @@ export const STEPS = [
   'Encodage MP4',
 ];
 
-// Index d'étape -> mots-clés (nom d'outil + arguments). Le plus avancé gagne.
+// Index d'étape -> mots-clés (nom d'outil + chemins/commandes). Le plus avancé gagne.
 const RULES = [
   [1, /segment|cut-?out|matte|mask|birefnet|detour/i],
   [2, /choreo|chorégraph|scene|keyframe|storyboard/i],
@@ -16,6 +16,22 @@ const RULES = [
   [4, /loop|boucle/i],
   [5, /ffmpeg|encode|mp4/i],
 ];
+
+// Lire un fichier ne lance aucune étape : seules les actions comptent.
+const PASSIVE_TOOL = /^(view|read|grep|glob|list)/i;
+// Contenus écrits par l'agent : leur texte ne doit pas déclencher une étape.
+const CONTENT_KEYS = ['content', 'file_text', 'old_str', 'new_str', 'input', 'patch'];
+const PATCH_FILE = /\*\*\* (?:Add|Update|Delete) File: (.+)/g;
+
+// Texte soumis aux règles : nom de l'outil + chemins ou commande, sans le contenu écrit.
+function signalOf(name, args) {
+  if (typeof args === 'string') {
+    if (!/patch/i.test(name)) return `${name} ${args}`;
+    return `${name} ${[...args.matchAll(PATCH_FILE)].map((m) => m[1]).join(' ')}`;
+  }
+  const kept = Object.fromEntries(Object.entries(args ?? {}).filter(([key]) => !CONTENT_KEYS.includes(key)));
+  return `${name} ${JSON.stringify(kept)}`;
+}
 
 // Journal borné par étape : la réponse de polling reste légère.
 const LOG_LINES = 150;
@@ -33,17 +49,20 @@ export function createProgressTracker() {
   };
 
   return {
-    observe(text) {
-      let next = current;
-      for (const [index, pattern] of RULES) {
-        if (index > next && pattern.test(text)) next = index;
+    observe(name, args) {
+      const text = signalOf(name, args);
+      if (!PASSIVE_TOOL.test(name)) {
+        let next = current;
+        for (const [index, pattern] of RULES) {
+          if (index > next && pattern.test(text)) next = index;
+        }
+        if (next > current) {
+          endedAt[current] = Date.now();
+          current = next;
+          startedAt[current] ??= Date.now();
+        }
       }
-      if (next > current) {
-        endedAt[current] = Date.now();
-        current = next;
-        startedAt[current] ??= Date.now();
-      }
-      note(text);
+      note(`${name} ${typeof args === 'string' ? args : JSON.stringify(args ?? {})}`);
     },
     log(text) {
       note(text);
