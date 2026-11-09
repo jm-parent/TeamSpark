@@ -73,6 +73,15 @@ jobs:
       environment: production
       sha: ${{ needs.prepare.outputs.sha }}
 
+  wake:
+    needs: prepare
+    uses: ./.github/workflows/deploy-app.yml
+    secrets: inherit
+    with:
+      app: wake
+      environment: production
+      sha: ${{ needs.prepare.outputs.sha }}
+
   portal:
     needs: prepare
     runs-on: ubuntu-latest
