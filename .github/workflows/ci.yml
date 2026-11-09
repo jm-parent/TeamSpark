@@ -25,6 +25,10 @@ jobs:
 
       - run: npm ci
 
+      # Wake appelle ffmpeg et ffprobe dans ses tests (absents du runner).
+      - name: Installer ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
       # Tests de tous les workspaces (portail, Studio, Gen, Sparks, extension, packages).
       - name: Tests
         run: npm test --workspaces --if-present
