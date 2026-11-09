@@ -13,7 +13,7 @@ flowchart LR
 
 | | Dev | Production |
 |---|---|---|
-| Container Apps | `teamspark-sparks-dev`, `teamspark-studio-dev`, `teamspark-sparkgen-dev`, `teamspark-wake-dev` | `teamspark-sparks`, `teamspark-studio`, `teamspark-sparkgen` (Wake n'a pas encore de production) |
+| Container Apps | `teamspark-sparks-dev`, `teamspark-studio-dev`, `teamspark-sparkgen-dev`, `teamspark-wake-dev` | `teamspark-sparks`, `teamspark-studio`, `teamspark-sparkgen`, `teamspark-wake` |
 | Déclencheur | chaque merge sur `main` | publication d'une GitHub Release `vX.Y.Z` |
 | Validation | aucune (la PR a passé la CI) | approbation manuelle (environnement GitHub `production`) |
 | Image | construite dans ACR, tag = sha | la même, promue (aucun build) |
@@ -42,9 +42,15 @@ Tout commit de `main` peut être publié. Si une app n'a pas changé depuis la r
 
 Lancer à la main le workflow **Release** (`workflow_dispatch`) avec l'ancien tag. Les images de cette version existent toujours dans ACR : elles sont redéployées après approbation.
 
+## Wake en production (première mise en service)
+
+Wake n'a pas de bascule : `infra/provision.sh prod` (sans `CUTOVER`) crée `teamspark-wake` (interne, 2 vCPU, 4 Gio, une réplique minimale) et pose `WAKE_URL` sur Sparks. Il faut `SESSION_SECRET` (la valeur déjà en production, sinon les sessions tombent), `WAKE_GITHUB_TOKEN`, et les identifiants OAuth de production.
+
+Ensuite, déployer Wake : `gh workflow run release.yml -f tag=vX.Y.Z` (tag déjà publié sur `main`). Seul Wake est redéployé si les autres images n'ont pas changé. L'approbation de l'environnement `production` est demandée dans l'onglet Actions.
+
 ## Mise en place (une fois)
 
-1. **Environnements GitHub** `dev` (sans règle) et `production` (reviewers requis). L'environnement `Production` existant peut être réutilisé.
+1. **Environnements GitHub** `dev` (sans règle) et `production` (reviewers requis, si le plan GitHub du dépôt le permet : sinon l'API répond 422 et la prod se déploie sans approbation). L'environnement `Production` existant peut être réutilisé.
 
    ```sh
    gh api -X PUT repos/jm-parent/TeamSpark/environments/dev
@@ -62,7 +68,7 @@ Lancer à la main le workflow **Release** (`workflow_dispatch`) avec l'ancien ta
    infra/provision.sh dev
    ```
 
-   Le script crée les quatre apps (ingress interne pour Studio, Gen et Wake, externe pour Sparks), donne `AcrPull` à leurs identités, `Storage Blob Data Contributor` et `Cognitive Services OpenAI User` à Studio, et copie la configuration Studio de production (modèle, Foundry, administrateurs, Blob). Wake reçoit `WAKE_GITHUB_TOKEN` (secret) : sans lui, les jobs échouent, l'app reste joignable.
+   Le script crée les quatre apps (ingress interne pour Studio, Gen et Wake, externe pour Sparks), donne `AcrPull` à leurs identités, `Storage Blob Data Contributor` et `Cognitive Services OpenAI User` à Studio, et copie la configuration Studio de production (modèle, Foundry, administrateurs, Blob). Wake reçoit `WAKE_GITHUB_TOKEN` (secret, obligatoire) : sans lui, les jobs échouent.
 5. **Variable `SPARKS_URL`** dans chaque environnement GitHub (URL publique de Sparks, affichée par le script) : elle sert au test de fumée.
 6. **Premier déploiement dev** : lancer **Deploy dev** à la main avec `all` coché, car les apps `-dev` n'ont pas encore d'image.
 7. **Protection de branche** sur `main` : exiger le contrôle `CI / test`.

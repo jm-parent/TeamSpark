@@ -2,12 +2,12 @@
 # Crée ou met à jour les Container Apps Sparks d'un environnement (idempotent).
 #
 #   infra/provision.sh dev            # teamspark-sparks-dev, -studio-dev, -sparkgen-dev, -wake-dev
-#   infra/provision.sh prod           # crée teamspark-sparks ; ne touche pas à Studio et Gen en production
+#   infra/provision.sh prod           # crée teamspark-sparks et teamspark-wake ; ne touche pas à Studio et Gen en production
 #   CUTOVER=1 infra/provision.sh prod # bascule Studio et Gen de prod derrière Sparks (voir docs/release.md)
 #
 # Variables requises : SESSION_SECRET, GITHUB_CLIENT_ID et GITHUB_CLIENT_SECRET (pour Sparks), ces deux
 # dernières venant de l'application OAuth GitHub propre à l'environnement (une application OAuth n'a qu'une URL de callback).
-# En dev, WAKE_GITHUB_TOKEN : jeton GitHub (Copilot) que Wake utilise pour générer ; stocké en secret de Container App.
+# WAKE_GITHUB_TOKEN : jeton GitHub (Copilot) que Wake utilise pour générer, dans les deux environnements ; stocké en secret de Container App.
 # Optionnelle : HISTORY_URL, pour isoler l'historique de dev dans un autre container Blob.
 # Prérequis : `az login` avec le droit de créer des apps et des attributions de rôles.
 set -euo pipefail
@@ -28,9 +28,7 @@ case "$ENVIRONMENT" in
   *) echo "Environnement inconnu : $ENVIRONMENT" >&2; exit 1 ;;
 esac
 : "${SESSION_SECRET:?SESSION_SECRET requis (au moins 32 caractères aléatoires)}"
-if [ "$ENVIRONMENT" = dev ]; then
-  : "${WAKE_GITHUB_TOKEN:?WAKE_GITHUB_TOKEN requis en dev (jeton GitHub avec accès Copilot)}"
-fi
+: "${WAKE_GITHUB_TOKEN:?WAKE_GITHUB_TOKEN requis (jeton GitHub avec accès Copilot)}"
 
 SPARKS="teamspark-sparks$SUFFIX"
 STUDIO="teamspark-studio$SUFFIX"
@@ -120,20 +118,20 @@ configure_wake() {
 ensure_app "$SPARKS" 0.25 0.5Gi 0 1
 configure_sparks
 
+# Wake est nouveau en production : pas de bascule à faire, il est créé dans les deux environnements.
+# Un job dure jusqu'à 25 min et tient en mémoire : une réplique minimale évite de l'interrompre.
+ensure_app "$WAKE" 2 4Gi 1 1
+configure_wake
+
 if [ "$ENVIRONMENT" = dev ] || [ "${CUTOVER:-0}" = 1 ]; then
   if [ "$ENVIRONMENT" = dev ]; then
     ensure_app "$STUDIO" 1 2Gi 0 1
     ensure_app "$GEN" 1 2Gi 0 1
-    # Un job dure jusqu'à 25 min et tient en mémoire : une réplique minimale évite de l'interrompre.
-    ensure_app "$WAKE" 2 4Gi 1 1
     grant "$STUDIO" "Storage Blob Data Contributor" "$(az storage account show -n "$STORAGE" --query id -o tsv)"
     grant "$STUDIO" "Cognitive Services OpenAI User" "$(az resource list --name "$FOUNDRY" --query '[0].id' -o tsv)"
   fi
   configure_studio
   configure_gen
-  if [ "$ENVIRONMENT" = dev ]; then
-    configure_wake
-  fi
   # Consommation StoryBoard (archive de jobs) : écriture par identité managée, pas de clé.
   grant "$GEN" "Storage Blob Data Contributor" "$(az storage account show -n "$STORAGE" --query id -o tsv)"
   az storage container create --account-name "$STORAGE" --name "$USAGE_CONTAINER" --auth-mode login -o none
