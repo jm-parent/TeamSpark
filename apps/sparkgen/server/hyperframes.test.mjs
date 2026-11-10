@@ -24,6 +24,22 @@ test('HyperFrames : commandes autorisées, redirections et commandes inconnues r
   assert.equal(decideHyperframesPermission(shell(['curl https://example.com']), opts).kind, 'reject');
 });
 
+test('raea : render, guide et check autorisés, init et add refusés (réseau)', () => {
+  const raea = (fullCommandText) => ({
+    kind: 'shell',
+    commands: [{ identifier: 'raea' }],
+    fullCommandText,
+    hasWriteFileRedirection: false,
+  });
+  assert.equal(decideHyperframesPermission(raea('raea render piece.tsx -o ../raea.mp4 --quality draft'), opts).kind, 'approve-once');
+  assert.equal(decideHyperframesPermission(raea('raea guide craft'), opts).kind, 'approve-once');
+  assert.equal(decideHyperframesPermission(raea('raea check'), opts).kind, 'approve-once');
+  assert.equal(decideHyperframesPermission(raea('raea init demo'), opts).kind, 'reject');
+  assert.equal(decideHyperframesPermission(raea('raea add some-block'), opts).kind, 'reject');
+  assert.equal(decideHyperframesPermission(raea('cd raea/composition && raea render piece.tsx && raea add x'), opts).kind, 'reject');
+  assert.equal(decideHyperframesPermission(raea(''), opts).kind, 'reject');
+});
+
 test('HyperFrames : écriture seulement dans le job', () => {
   assert.equal(decideHyperframesPermission({ kind: 'write', fileName: join(jobDir, 'hyperframes', 'index.html') }, opts).kind, 'approve-once');
   assert.equal(decideHyperframesPermission({ kind: 'write', fileName: join('data', 'autre', 'x.html') }, opts).kind, 'reject');

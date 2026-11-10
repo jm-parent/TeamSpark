@@ -34,6 +34,7 @@ for (const interactive of [false, true]) {
         if (endpoint === 'video') await route.fulfill({ json: { video: { status: 'done', startedAt: new Date().toISOString(), frames: 250, frame: 250 }, usage } });
         else if (endpoint === 'hyperframes') await route.fulfill({ json: { hyperframes: mode === endpoint ? state : null, events: [], usage } });
         else if (endpoint === 'brag') await route.fulfill({ json: { brag: null, events: [], usage } });
+        else if (endpoint === 'raea') await route.fulfill({ json: { raea: null, events: [], usage } });
         else if (endpoint === 'interactive') await route.fulfill({ json: { interactive: mode === endpoint ? state : { status: 'done', startedAt: new Date().toISOString(), segments: 1 }, segments: 2 } });
         else await route.fulfill({ status: 404, json: { error: 'Endpoint inattendu.' } });
       });
@@ -126,3 +127,41 @@ for (const interactive of [false, true]) {
     });
   }
 }
+
+test('Les 3 lance les trois moteurs sur le même job', async ({ page }) => {
+  const launches: string[] = [];
+  const running = new Set<string>();
+  const usage = { calls: 0, aiu: 0, inputTokens: 0, outputTokens: 0 };
+  await page.route('**/api/sparks/me', (route) => route.fulfill({ json: { id: 1, login: 'test', name: 'Test' } }));
+  await page.route('**/api/sparkgen/estimates/**', (route) => route.fulfill({ json: { ms: null } }));
+  await page.route('**/api/sparkgen/jobs/test/**', async (route) => {
+    const endpoint = new URL(route.request().url()).pathname.split('/').at(-1)!;
+    if (route.request().method() === 'POST') {
+      launches.push(endpoint);
+      running.add(endpoint);
+      await route.fulfill({ status: 202, json: { status: 'rendering', segments: 2 } });
+      return;
+    }
+    const state = running.has(endpoint) ? { status: 'rendering', startedAt: new Date().toISOString() } : null;
+    if (endpoint === 'video') await route.fulfill({ json: { video: null, usage } });
+    else if (endpoint === 'hyperframes') await route.fulfill({ json: { hyperframes: state, events: [], usage } });
+    else if (endpoint === 'brag') await route.fulfill({ json: { brag: state, events: [], usage } });
+    else if (endpoint === 'raea') await route.fulfill({ json: { raea: state, events: [], usage } });
+    else if (endpoint === 'interactive') await route.fulfill({ json: { interactive: null, segments: 2 } });
+    else await route.fulfill({ status: 404, json: { error: 'Endpoint inattendu.' } });
+  });
+  await page.route('**/api/sparkgen/jobs/test', (route) => route.fulfill({ json: {
+    id: 'test', status: 'done', events: [], error: null,
+    storyboard: {
+      version: 2, script: 'Test', theme: { nom: 'Test', couleurs: ['#000'], ambiance: 'sobre' },
+      scenes: [{ id: 's1', titre: 'Scène', duree: 5, description: 'Test', animation: 'fade-in', html: '<p>Test</p>' }],
+    },
+  } }));
+  await page.goto('./jobs/test/video');
+  await page.locator('label', { hasText: 'Les 3' }).click();
+  await expect(page.getByRole('radio', { name: 'Les 3' })).toBeChecked();
+  await page.getByRole('button', { name: 'Générer les 3', exact: true }).click();
+  await expect.poll(() => launches.slice().sort()).toEqual(['brag', 'hyperframes', 'raea']);
+  await expect(page.getByRole('heading', { name: 'Génération en cours', exact: true })).toBeVisible();
+  await expect(page.getByText('En cours : HyperFrames, Brag, Raea. Cela peut prendre plusieurs minutes.', { exact: true })).toBeVisible();
+});

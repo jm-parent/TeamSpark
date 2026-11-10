@@ -28,13 +28,12 @@ Studio ne propose qu'un moteur de rendu (Brag, qui s'appuie sur HyperFrames). L'
 - `apps/studio/web/src/VideoEnginePicker.tsx` (nouveau), `NewJob.tsx`, `draft.ts` : sélecteur en quatre cartes cliquables (icône + texte) : Hyperframe, Brag, Raea, Les 3. « Les 3 » est un choix du sélecteur (type `VideoChoice`) : il envoie `compare=1`, et le bouton principal devient « Générer les 3 ». Il n'y a plus de bouton séparé. Raea et « Les 3 » sont désactivés si raea n'est pas installé.
 - `apps/studio/.env.example`, `docs/architecture.md` : documentation.
 
-## Hébergement de raea (décision en attente)
+## Hébergement de raea (option A retenue)
 
 - L'installateur raea exige glibc ≥ 2.38, `libfontconfig1` et `libasound2`.
-- L'image de base `node:24-bookworm-slim` a glibc 2.36 : raea n'y tourne pas.
-- Test effectué sur `debian:trixie-slim` avec `mesa-vulkan-drivers` (rendu CPU via lavapipe) : un MP4 de 90 images a été produit.
-- Hypothèse actuelle : l'image de base n'est pas modifiée ; raea n'apparaît que si la commande est présente.
-- Options à trancher : A) base trixie pour toute l'image ; B) sidecar raea en trixie ; C) raea uniquement en local.
+- L'image de base passe de `node:24-bookworm-slim` (glibc 2.36) à `node:24-trixie-slim` (glibc 2.41). Les noms de paquets changent (`libasound2t64`, `libcups2t64`, `libatk1.0-0t64`, `libatk-bridge2.0-0t64`).
+- L'image installe raea (version épinglée `RAEA_VERSION`, sans skills) et `mesa-vulkan-drivers`. Sans ce dernier, raea ne trouve aucun adaptateur GPU et échoue, même avec `--lite` (pilote lavapipe CPU).
+- La base est partagée avec Studio.
 
 ## Tests et vérifications
 
@@ -46,17 +45,20 @@ Studio ne propose qu'un moteur de rendu (Brag, qui s'appuie sur HyperFrames). L'
 
 ## SparkGen (Gen) : choix du moteur avant génération
 
-- Moteurs proposés : HyperFrames (skill heygen-com/hyperframes) et Brag (skill latent-spaces/brag), installés dans l'image `sparkgen` pour l'utilisateur `sparks`.
-- raea et « Les 3 » sont affichés mais désactivés sur Gen (« Non disponible sur Gen pour l'instant ») : raea ne tourne pas sur l'image de base actuelle (voir hébergement ci-dessus).
-- Le sélecteur (`apps/sparkgen/web/src/components/VideoEnginePicker.tsx`) apparaît avant le bouton « Génération », tant qu'aucune vidéo interactive n'est en cours.
-- Serveur : `AGENT_VIDEOS` (`apps/sparkgen/server/index.mjs`) enregistre les routes `/jobs/:id/hyperframes` et `/jobs/:id/brag` (POST, GET, fichier MP4) avec une seule fonction `launchAgentVideo`. Le worker (`worker.mjs`) partage `runAgentVideo`. Les coûts de génération excluent les deux étapes vidéo.
-- Brag est tracé séparément (`BRAG_STATE` dans `video.mjs`, `brag.mjs` pour le prompt).
+- Moteurs proposés : HyperFrames (skill heygen-com/hyperframes), Brag (skill latent-spaces/brag) et raea (CLI installé dans l'image de base). Les quatre cartes sont actives : Hyperframe, Brag, Raea, Les 3.
+- Le sélecteur (`apps/sparkgen/web/src/components/VideoEnginePicker.tsx`) apparaît avant le bouton « Génération » ; avec « Les 3 », le bouton devient « Générer les 3 ».
+- « Les 3 » : un seul job, trois processus moteur. Les états (`states`) et workers sont indexés par `${jobId}:${mode}` (`agentKey` dans `apps/sparkgen/server/index.mjs`) ; le job principal garde la clé `jobId`. Chaque moteur consomme une session IA (trois sessions au total).
+- Serveur : `AGENT_VIDEOS` (`apps/sparkgen/server/index.mjs`) enregistre les routes `/jobs/:id/hyperframes`, `/jobs/:id/brag` et `/jobs/:id/raea` (POST, GET, fichier MP4) avec une seule fonction `launchAgentVideo`. Le worker (`worker.mjs`) partage `runAgentVideo`. raea a son prompt dans `apps/sparkgen/server/raea.mjs` et n'a pas de skill (`skill: null`).
+- Garde-fou shell (`apps/sparkgen/server/hyperframes.mjs`) : pour raea, seules les sous-commandes `render`, `guide` et `check` sont autorisées ; `init` et `add` (réseau) sont refusés.
+- raea est tracé dans `RAEA_STATE` (`raea.json`) dans `video.mjs`, comme Brag.
 - Le mode interactif garde son chemin actuel et ignore le sélecteur.
 - Une fois la vidéo terminée, on ne peut pas changer de moteur : le serveur répond 409 « déjà générée ».
-- Tests : `apps/sparkgen` `npm test` (184 réussis), `npm run build`, `e2e/generation.spec.ts` (4 réussis, avec un mock `brag` et un mock `estimates/sequence`).
-- Build Docker de l'image `sparkgen` (skill brag installé, `test -f` OK) : OK.
-- Brag bout en bout dans l'image (worker réel, storyboard de 3 scènes) : OK. 177 s, MP4 H.264 1280x720, 10 s, aucune permission refusée. Échecs d'outil sans conséquence sur `npx hyperframes catalog`.
-- Non vérifié : affichage du sélecteur dans Chrome.
+- Tests : `apps/sparkgen` `npm test` (185 réussis, 0 échec), `npm run build`, `e2e/generation.spec.ts` (5 réussis : 4 existants avec mock `raea`, et « Les 3 » qui vérifie les trois POST sur le même job et le libellé « Générer les 3 »).
+- Build Docker de l'image `sparkgen` sur la base trixie et `mesa-vulkan-drivers` : OK, skill brag présent.
+- Brag bout en bout dans l'image (worker réel, storyboard de 2 scènes) : OK. 214 s, MP4 H.264 1280x720, 10 s.
+- raea bout en bout dans l'image (worker réel, même storyboard) : OK. 63 s, MP4 H.264 1280x720, 10 s. Premier essai en échec : aucun adaptateur GPU (lavapipe absent), corrigé par `mesa-vulkan-drivers`.
+- Non vérifié : affichage du sélecteur dans Chrome ; coût et charge CPU/RAM des trois moteurs en parallèle ; canevas raea en 1280x720 (format Gen) au lieu de 1920x1080 (Studio).
+
 
 ## Hors périmètre de cette livraison
 

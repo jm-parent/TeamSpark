@@ -14,10 +14,11 @@ import { buildImproveScriptPrompt, buildRefineScenePrompt, buildThemeImportPromp
 import { createSdkAsk, writeAtomic } from './worker.mjs';
 import { killTree, startWorker as defaultStartWorker } from './runner.mjs';
 import { averagesOf, buildRecord, byLogin, createUsageStore, summarizeUsage, toCsv, totalsOf } from './usage.mjs';
-import { appendUsage, frameCount, isFrozen, measureZones, readBrag, readHyperframes, readInteractive, readUsageEvents, readVideo, videoFile, writeBrag, writeHyperframes, writeInteractive, writeVideo } from './video.mjs';
+import { appendUsage, frameCount, isFrozen, measureZones, readBrag, readHyperframes, readInteractive, readRaea, readUsageEvents, readVideo, videoFile, writeBrag, writeHyperframes, writeInteractive, writeRaea, writeVideo } from './video.mjs';
 import { INTERACTIVE_ZIP, planStory } from './interactive.mjs';
 import { BRAG_MP4 } from './brag.mjs';
 import { HF_MP4 } from './hyperframes.mjs';
+import { RAEA_MP4 } from './raea.mjs';
 import { SessionError, TITLE_MAX, createSessions, defaultTitle } from './sessions.mjs';
 import { ETAPES_PILOTABLES, etapeMax, readProgression, resolveEtape, writeProgression } from './etape.mjs';
 import { METEO_EXAMPLE, EMBRANCHEMENTS_EXAMPLE } from './examples.mjs';
@@ -183,11 +184,16 @@ export function createApp({
   const timingEvents = new Map();
   const isAdmin = (login) => admins.has(String(login ?? '').toLowerCase());
 
+  // Une vidéo agent a sa propre clé (`jobId:mode`) : « Les 3 » lance trois processus sur le même job.
+  const agentKey = (jobId, mode) => `${jobId}:${mode}`;
+
   const cancel = (jobId) => {
     if (!cancelJob(jobId)) return;
-    const child = workers.get(jobId);
-    if (child) killTree(child);
-    workers.delete(jobId);
+    for (const [key, child] of workers) {
+      if (key !== jobId && !key.startsWith(`${jobId}:`)) continue;
+      killTree(child);
+      workers.delete(key);
+    }
   };
 
   const record = (jobId, event, limit = EVENT_LIMIT) => {
@@ -352,13 +358,15 @@ export function createApp({
   const AGENT_VIDEOS = {
     hyperframes: { label: 'HyperFrames', read: readHyperframes, write: writeHyperframes, mp4: HF_MP4 },
     brag: { label: 'Brag', read: readBrag, write: writeBrag, mp4: BRAG_MP4 },
+    raea: { label: 'Raea', read: readRaea, write: writeRaea, mp4: RAEA_MP4 },
   };
 
   function launchAgentVideo(mode, { job, account, login, token }) {
     const { label, read, write } = AGENT_VIDEOS[mode];
+    const key = agentKey(job.id, mode);
     const startedAt = Date.now();
     // Journal propre à cette exécution : les lignes de la génération précédente ne se mêlent pas.
-    states.set(job.id, { events: [], error: null });
+    states.set(key, { events: [], error: null });
     const worker = startWorker({
       mode,
       jobId: job.id,
@@ -370,10 +378,10 @@ export function createApp({
         if (e?.type === 'usage') {
           addUsage(job.id, e);
           appendUsage(job.dir, e);
-        } else record(job.id, e, HYPERFRAMES_EVENT_LIMIT);
+        } else record(key, e, HYPERFRAMES_EVENT_LIMIT);
       },
       onEnd: (ok) => {
-        workers.delete(job.id);
+        workers.delete(key);
         const state = read(job.dir);
         if (state?.status === 'rendering') write(job.dir, { ...state, status: 'error', error: `${label} interrompu.` });
         const events = usageEvents.get(job.id) ?? [];
@@ -382,7 +390,7 @@ export function createApp({
         archive(buildRecord({ id: randomUUID(), account, login, kind: mode, status: ok ? 'done' : 'error', scenes, events, durationMs: ok ? Date.now() - startedAt : null }));
       },
     });
-    if (worker?.child) workers.set(job.id, worker.child);
+    if (worker?.child) workers.set(key, worker.child);
   }
 
   // Job du compte courant et storyboard, avec l'index de la scène demandée.
@@ -834,7 +842,7 @@ export function createApp({
         if (storyboard.scenes.some((s) => !s.html)) return c.json({ error: 'Toutes les maquettes doivent être prêtes avant la vidéo.' }, 409);
         const current = read(job.dir);
         if (current?.status === 'done') return c.json({ error: `Vidéo ${label} déjà générée.` }, 409);
-        if (current?.status === 'rendering' && workers.has(job.id)) return c.json({ error: `${label} déjà en cours.` }, 409);
+        if (current?.status === 'rendering' && workers.has(agentKey(job.id, mode))) return c.json({ error: `${label} déjà en cours.` }, 409);
         write(job.dir, { status: 'rendering', startedAt: new Date().toISOString() });
         launchAgentVideo(mode, { job, account, login, token });
         return c.json({ status: 'rendering' }, 202);
@@ -849,7 +857,7 @@ export function createApp({
         const job = ownJob(c);
         return c.json({
           [mode]: read(job.dir),
-          events: states.get(job.id)?.events ?? [],
+          events: states.get(agentKey(job.id, mode))?.events ?? [],
           usage: summarizeUsage(readUsageEvents(job.dir).filter((e) => e.step === mode)),
         });
       } catch (err) {

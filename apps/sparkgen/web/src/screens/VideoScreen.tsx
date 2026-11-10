@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { RecapTree } from '../components/RecapTree.tsx';
 import { RecapPaths } from '../components/RecapPaths.tsx';
-import { VideoEnginePicker, type GenEngine } from '../components/VideoEnginePicker.tsx';
+import { VideoEnginePicker, type GenChoice, type GenEngine } from '../components/VideoEnginePicker.tsx';
 import { Button } from '@sparks/ui/Button';
 import {
   bragFileUrl,
@@ -10,13 +10,16 @@ import {
   getHyperframes,
   getInteractive,
   getJob,
+  getRaea,
   getSequenceEstimate,
   getVideo,
   hyperframesFileUrl,
   interactiveFileUrl,
+  raeaFileUrl,
   startBrag,
   startHyperframes,
   startInteractive,
+  startRaea,
   videoFileUrl,
   type BragStatus,
   type HyperframesEvent,
@@ -24,7 +27,9 @@ import {
   type HyperframesStatus,
   type InteractiveState,
   type Job,
+  type RaeaStatus,
   type VideoStatus,
+  type VideoUsage,
 } from '../api.ts';
 import { creepPercent } from '../progressEstimate.ts';
 import { useNotify } from '../notify.tsx';
@@ -37,13 +42,15 @@ const aiu = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 
 const count = (n: number) => Math.round(n).toLocaleString('fr-FR');
 const seconds = (s: number) => `${s} s`;
 
-// Étapes des moteurs agents (HyperFrames et Brag), dans l'ordre (libellés côté serveur : hyperframes.mjs, HF_PHASE_LABELS).
+// Étapes des moteurs agents (HyperFrames, Brag, Raea), dans l'ordre (libellés côté serveur : hyperframes.mjs, HF_PHASE_LABELS).
 const HF_PHASES = ['Composition', 'Vérification', 'Rendu'];
 
-const ENGINE_LABEL: Record<GenEngine, string> = { hyperframes: 'HyperFrames', brag: 'Brag' };
+const ENGINE_LABEL: Record<GenEngine, string> = { hyperframes: 'HyperFrames', brag: 'Brag', raea: 'Raea' };
+const AGENT_ENGINES: GenEngine[] = ['hyperframes', 'brag', 'raea'];
+const AGENT_FILE_URL: Record<GenEngine, (jobId: string) => string> = { hyperframes: hyperframesFileUrl, brag: bragFileUrl, raea: raeaFileUrl };
 
 // Progression et journal du moteur agent, repliés comme dans Studio. Ouvert seulement en cas d'erreur.
-function AgentDetails({ hyperframes, events }: { hyperframes: HyperframesState | null; events: HyperframesEvent[] }) {
+function AgentDetails({ hyperframes, events, label: engineLabel }: { hyperframes: HyperframesState | null; events: HyperframesEvent[]; label?: string }) {
   const phase = events.reduce((n, e) => (e.type === 'phase' ? Math.max(n, e.id) : n), 0);
   const lines = events.flatMap((e) => (e.type === 'phase' ? [] : [e.type === 'error' ? `Erreur : ${e.message ?? ''}` : (e.text ?? '')]));
   const label =
@@ -57,7 +64,7 @@ function AgentDetails({ hyperframes, events }: { hyperframes: HyperframesState |
   return (
     <details className="hf-details" open={hyperframes?.status === 'error'}>
       <summary>
-        <span>Détails de la génération</span> <span className="muted small">{label}</span>
+        <span>Détails de la génération{engineLabel ? ` ${engineLabel}` : ''}</span> <span className="muted small">{label}</span>
       </summary>
       <ol className="hf-steps">
         {HF_PHASES.map((name, i) => {
@@ -142,7 +149,8 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   const [status, setStatus] = useState<VideoStatus | null>(null);
   const [hfStatus, setHfStatus] = useState<HyperframesStatus | null>(null);
   const [bragStatus, setBragStatus] = useState<BragStatus | null>(null);
-  const [engine, setEngine] = useState<GenEngine>('hyperframes');
+  const [raeaStatus, setRaeaStatus] = useState<RaeaStatus | null>(null);
+  const [engine, setEngine] = useState<GenChoice>('hyperframes');
   const [interactiveStatus, setInteractiveStatus] = useState<{ interactive: InteractiveState | null; segments: number | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [recapView, setRecapView] = useState<'arbre' | 'liste' | 'chemins'>('arbre');
@@ -157,6 +165,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
     getVideo(jobId).then(setStatus).catch((e) => setError(errorMessage(e)));
     getHyperframes(jobId).then(setHfStatus).catch((e) => setError(errorMessage(e)));
     getBrag(jobId).then(setBragStatus).catch((e) => setError(errorMessage(e)));
+    getRaea(jobId).then(setRaeaStatus).catch((e) => setError(errorMessage(e)));
     getInteractive(jobId).then(setInteractiveStatus).catch((e) => setError(errorMessage(e)));
     // Facultatif : sans estimation, la barre reste aux étapes réelles.
     getSequenceEstimate().then((estimate) => setAverageSequenceMs(estimate.ms)).catch(() => {});
@@ -165,22 +174,39 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   const rendering = status?.video?.status === 'rendering';
   const hfRendering = hfStatus?.hyperframes?.status === 'rendering';
   const bragRendering = bragStatus?.brag?.status === 'rendering';
+  const raeaRendering = raeaStatus?.raea?.status === 'rendering';
   const interactiveRendering = interactiveStatus?.interactive?.status === 'rendering';
   useEffect(() => {
-    if (!rendering && !hfRendering && !bragRendering && !interactiveRendering) return;
+    if (!rendering && !hfRendering && !bragRendering && !raeaRendering && !interactiveRendering) return;
     const id = setInterval(() => {
-      Promise.all([getVideo(jobId), getHyperframes(jobId), getBrag(jobId), getInteractive(jobId)])
-        .then(([video, hyperframes, brag, interactive]) => {
+      Promise.all([getVideo(jobId), getHyperframes(jobId), getBrag(jobId), getRaea(jobId), getInteractive(jobId)])
+        .then(([video, hyperframes, brag, raea, interactive]) => {
           setStatus(video);
           setHfStatus(hyperframes);
           setBragStatus(brag);
+          setRaeaStatus(raea);
           setInteractiveStatus(interactive);
           setError(null);
         })
         .catch((e) => setError(errorMessage(e)));
     }, POLL_MS);
     return () => clearInterval(id);
-  }, [jobId, rendering, hfRendering, bragRendering, interactiveRendering]);
+  }, [jobId, rendering, hfRendering, bragRendering, raeaRendering, interactiveRendering]);
+
+  // Lance un moteur agent. Chaque moteur a son propre processus côté serveur : « Les 3 » en lance trois.
+  const launchAgent = async (agent: GenEngine) => {
+    const startedAt = new Date().toISOString();
+    if (agent === 'brag') {
+      const result = await startBrag(jobId);
+      setBragStatus((current) => current && ({ ...current, brag: { status: result.status, startedAt } }));
+    } else if (agent === 'raea') {
+      const result = await startRaea(jobId);
+      setRaeaStatus((current) => current && ({ ...current, raea: { status: result.status, startedAt } }));
+    } else {
+      const result = await startHyperframes(jobId);
+      setHfStatus((current) => current && ({ ...current, hyperframes: { status: result.status, startedAt } }));
+    }
+  };
 
   const launch = async () => {
     setLaunching(true);
@@ -188,12 +214,11 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
       if (hasInteractive) {
         const result = await startInteractive(jobId);
         setInteractiveStatus({ interactive: { status: result.status, startedAt: new Date().toISOString(), segments: result.segments }, segments: result.segments });
-      } else if (engine === 'brag') {
-        const result = await startBrag(jobId);
-        setBragStatus((current) => current && ({ ...current, brag: { status: result.status, startedAt: new Date().toISOString() } }));
       } else {
-        const result = await startHyperframes(jobId);
-        setHfStatus((current) => current && ({ ...current, hyperframes: { status: result.status, startedAt: new Date().toISOString() } }));
+        const agents: GenEngine[] = engine === 'all' ? AGENT_ENGINES : [engine];
+        const results = await Promise.allSettled(agents.map(launchAgent));
+        const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+        if (failed) throw failed.reason;
       }
       setError(null);
     } catch (e) {
@@ -203,7 +228,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
     }
   };
 
-  if (!job?.storyboard || !status || !hfStatus || !bragStatus || !interactiveStatus) {
+  if (!job?.storyboard || !status || !hfStatus || !bragStatus || !raeaStatus || !interactiveStatus) {
     return (
       <section className="panel">
         {error ? <p className="alert" role="alert">{error}</p> : <p>Chargement…</p>}
@@ -220,49 +245,55 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   const video = status.video;
   const hf = hfStatus.hyperframes;
   const brag = bragStatus.brag;
+  const raea = raeaStatus.raea;
   const interactive = interactiveStatus.interactive;
-  const hfDone = hf?.status === 'done';
-  const bragDone = brag?.status === 'done';
-  const hfBusy = hf?.status === 'rendering';
-  const bragBusy = brag?.status === 'rendering';
-  // Moteur agent terminé : un seul résultat par génération, donc au plus un.
-  const doneEngine: GenEngine | null = hfDone ? 'hyperframes' : bragDone ? 'brag' : null;
-  // Moteur affiché : celui qui tourne, sinon celui choisi dans le sélecteur.
-  const shownEngine: GenEngine = hfBusy ? 'hyperframes' : bragBusy ? 'brag' : engine;
-  const agentState = shownEngine === 'brag' ? brag : hf;
-  const agentEvents = shownEngine === 'brag' ? bragStatus.events : hfStatus.events;
+  const agents: Record<GenEngine, { state: HyperframesState | null; events: HyperframesEvent[]; usage: VideoUsage }> = {
+    hyperframes: { state: hf, events: hfStatus.events, usage: hfStatus.usage },
+    brag: { state: brag, events: bragStatus.events, usage: bragStatus.usage },
+    raea: { state: raea, events: raeaStatus.events, usage: raeaStatus.usage },
+  };
+  const selectedEngines: GenEngine[] = engine === 'all' ? AGENT_ENGINES : [engine];
+  const doneEngines = AGENT_ENGINES.filter((e) => agents[e].state?.status === 'done');
+  const busyEngines = AGENT_ENGINES.filter((e) => agents[e].state?.status === 'rendering');
+  const failedEngines = selectedEngines.filter((e) => agents[e].state?.status === 'error');
+  const agentBusy = busyEngines.length > 0;
   const videoDone = video?.status === 'done';
-  const generationBusy = rendering || hfRendering || bragRendering || interactiveRendering;
+  const generationBusy = rendering || agentBusy || interactiveRendering;
   const videoRendering = video?.status === 'rendering';
   const frames = video?.frames ?? 0;
   const frame = Math.min(video?.frame ?? 0, frames);
   const percent = frames ? Math.round((frame / frames) * 100) : 0;
-  // Résultat du moteur agent terminé (seul, ou en complément de la vidéo interactive).
+  // Résultats des moteurs agents terminés (un bouton de téléchargement par moteur).
   const agentSection = (linkClass: string) => {
-    if (!doneEngine) return null;
-    const label = ENGINE_LABEL[doneEngine];
-    const state = doneEngine === 'brag' ? brag : hf;
-    const usage = doneEngine === 'brag' ? bragStatus.usage : hfStatus.usage;
-    const url = doneEngine === 'brag' ? bragFileUrl(jobId) : hyperframesFileUrl(jobId);
+    if (doneEngines.length === 0) return null;
+    const several = doneEngines.length > 1;
     return (
       <>
         <div className="actions">
-          <a className={linkClass} href={url} download>
-            Télécharger la vidéo (MP4)
-          </a>
+          {doneEngines.map((e) => (
+            <a key={e} className={linkClass} href={AGENT_FILE_URL[e](jobId)} download>
+              {several ? `Télécharger ${ENGINE_LABEL[e]} (MP4)` : 'Télécharger la vidéo (MP4)'}
+            </a>
+          ))}
         </div>
-        <details className="ready-details">
-          <summary>Détails techniques et coût</summary>
-          <dl className="video-stats">
-            <dt>Temps de génération</dt>
-            <dd>{state?.durationMs !== undefined ? formatDuration(state.durationMs) : '–'}</dd>
-            <dt>Coût {label}</dt>
-            <dd>{aiu(usage.aiu)} AIU</dd>
-            <dt>Appels au modèle</dt>
-            <dd>{count(usage.calls)}</dd>
-          </dl>
-          <p className="muted small">Vidéo produite avec {label} à partir des scènes, sans voix ni musique.</p>
-        </details>
+        {doneEngines.map((e) => {
+          const { state, usage } = agents[e];
+          const label = ENGINE_LABEL[e];
+          return (
+            <details key={e} className="ready-details">
+              <summary>{several ? `Détails techniques et coût · ${label}` : 'Détails techniques et coût'}</summary>
+              <dl className="video-stats">
+                <dt>Temps de génération</dt>
+                <dd>{state?.durationMs !== undefined ? formatDuration(state.durationMs) : '–'}</dd>
+                <dt>Coût {label}</dt>
+                <dd>{aiu(usage.aiu)} AIU</dd>
+                <dt>Appels au modèle</dt>
+                <dd>{count(usage.calls)}</dd>
+              </dl>
+              <p className="muted small">Vidéo produite avec {label} à partir des scènes, sans voix ni musique.</p>
+            </details>
+          );
+        })}
       </>
     );
   };
@@ -294,7 +325,8 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
     </div>
   );
 
-  const agentPhase = agentEvents.reduce((n, e) => (e.type === 'phase' ? Math.max(n, e.id) : n), 0);
+  const busyAgent = busyEngines[0];
+  const agentPhase = busyAgent ? agents[busyAgent].events.reduce((n, e) => (e.type === 'phase' ? Math.max(n, e.id) : n), 0) : 0;
   const interactiveTotal = interactive?.segments ?? interactiveStatus.segments ?? 0;
   const interactiveDone = interactive?.segment ?? 0;
   const assembling = interactiveTotal > 0 && interactiveDone >= interactiveTotal;
@@ -326,20 +358,27 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
           { label: 'Assemblage du lecteur et du ZIP', state: assembling ? 'current' : 'todo' },
         ],
       }
-    : hfBusy || bragBusy
-      ? {
-          startedAt: agentState?.startedAt,
-          headline: agentPhase > 0 ? `Étape ${agentPhase} / ${HF_PHASES.length} : ${HF_PHASES[agentPhase - 1]}` : 'Démarrage…',
-          live:
-            agentPhase > 0
-              ? `La vidéo est en cours de composition : ${HF_PHASES[agentPhase - 1]}. Cela peut prendre plusieurs minutes.`
-              : 'La vidéo est en cours de composition. Cela peut prendre plusieurs minutes.',
-          percent: Math.round((Math.max(agentPhase - 1, 0) / HF_PHASES.length) * 100),
-          steps: HF_PHASES.map((name, i) => ({
-            label: name,
-            state: i + 1 < agentPhase ? 'done' : i + 1 === agentPhase ? 'current' : 'todo',
-          })),
-        }
+    : agentBusy
+      ? engine === 'all'
+        ? {
+            startedAt: agents[busyAgent].state?.startedAt,
+            headline: `${doneEngines.length} / ${AGENT_ENGINES.length} vidéos prêtes`,
+            live: `En cours : ${busyEngines.map((e) => ENGINE_LABEL[e]).join(', ')}. Cela peut prendre plusieurs minutes.`,
+            percent: Math.round(((doneEngines.length + failedEngines.length) / AGENT_ENGINES.length) * 100),
+          }
+        : {
+            startedAt: agents[busyAgent].state?.startedAt,
+            headline: agentPhase > 0 ? `Étape ${agentPhase} / ${HF_PHASES.length} : ${HF_PHASES[agentPhase - 1]}` : 'Démarrage…',
+            live:
+              agentPhase > 0
+                ? `La vidéo est en cours de composition : ${HF_PHASES[agentPhase - 1]}. Cela peut prendre plusieurs minutes.`
+                : 'La vidéo est en cours de composition. Cela peut prendre plusieurs minutes.',
+            percent: Math.round((Math.max(agentPhase - 1, 0) / HF_PHASES.length) * 100),
+            steps: HF_PHASES.map((name, i) => ({
+              label: name,
+              state: i + 1 < agentPhase ? 'done' : i + 1 === agentPhase ? 'current' : 'todo',
+            })),
+          }
       : videoRendering
         ? {
             startedAt: video?.startedAt,
@@ -349,12 +388,19 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
           }
         : null;
 
-  if (!hasInteractive && doneEngine && !generationBusy) {
+  const agentErrors = failedEngines.map((e) => (
+    <p key={e} className="alert" role="alert">
+      {agents[e].state?.error ?? `La génération de la vidéo ${ENGINE_LABEL[e]} a échoué.`}
+    </p>
+  ));
+
+  if (!hasInteractive && doneEngines.length > 0 && !generationBusy) {
     return (
       <section className="panel">
         <h2>Vidéo prête</h2>
         <p className="muted small">Vidéo (MP4), sans voix ni musique.</p>
         {agentSection('button')}
+        {agentErrors}
         {legacyVideoSection}
         {legacyInteractiveSection}
         <div className="actions">
@@ -392,7 +438,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
 
   return (
     <section className={`panel recap-panel${generationBusy && !showRecap ? ' recap-panel--compact' : ''}`}>
-      <h2>{generationBusy ? 'Génération en cours' : (hasInteractive ? interactive : agentState)?.status === 'error' ? 'Échec de la génération' : 'Récapitulatif'}</h2>
+      <h2>{generationBusy ? 'Génération en cours' : (hasInteractive ? interactive?.status === 'error' : failedEngines.length > 0) ? 'Échec de la génération' : 'Récapitulatif'}</h2>
       {video?.status === 'error' && (
         <p className="alert" role="alert">
           {video.error ?? 'Le rendu a échoué.'}
@@ -498,12 +544,10 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
       </>
       )}
       {error && <p className="alert" role="alert">{error}</p>}
-      {agentState?.status === 'error' && (
-        <p className="alert" role="alert">
-          {agentState.error ?? `La génération de la vidéo ${ENGINE_LABEL[shownEngine]} a échoué.`}
-        </p>
-      )}
-      {agentState && <AgentDetails hyperframes={agentState} events={agentEvents} />}
+      {agentErrors}
+      {selectedEngines.filter((e) => agents[e].state).map((e) => (
+        <AgentDetails key={e} hyperframes={agents[e].state} events={agents[e].events} label={engine === 'all' ? ENGINE_LABEL[e] : undefined} />
+      ))}
       {interactive?.status === 'error' && <p className="alert" role="alert">{interactive.error ?? 'La génération interactive a échoué.'}</p>}
       {hasInteractive && agentSection('button secondary')}
       {legacyVideoSection}
@@ -512,7 +556,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
         {!generationBusy && (
           <div className="generation-action">
             <Button onClick={launch} disabled={launching} aria-describedby="generation-notice">
-              {launching ? 'Lancement…' : 'Génération'}
+              {launching ? 'Lancement…' : engine === 'all' ? 'Générer les 3' : 'Génération'}
             </Button>
             <p id="generation-notice" className="generation-notice small">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true" focusable="false">

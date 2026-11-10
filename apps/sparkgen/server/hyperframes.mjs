@@ -6,8 +6,10 @@ import { describeDesign } from './storyboard.mjs';
 export const HF_OUTPUT = 'hyperframes';
 export const HF_MP4 = 'hyperframes.mp4';
 
-// Commandes du skill (hyperframes, ffmpeg, navigation de base). Toute autre commande est refusée.
-const SHELL_COMMANDS = new Set(['cd', 'npx', 'hyperframes', 'ffmpeg', 'ffprobe', 'node', 'mkdir', 'ls', 'cat', 'cp', 'mv', 'echo', 'head', 'tail', 'wc', 'test', 'pwd', 'sleep']);
+// Commandes du skill (hyperframes, ffmpeg, navigation de base) et de la CLI raea. Toute autre commande est refusée.
+const SHELL_COMMANDS = new Set(['cd', 'npx', 'hyperframes', 'raea', 'ffmpeg', 'ffprobe', 'node', 'mkdir', 'ls', 'cat', 'cp', 'mv', 'echo', 'head', 'tail', 'wc', 'test', 'pwd', 'sleep']);
+// raea : rendu, guide et vérification seulement. `init` et `add` passent par le réseau, interdit.
+const RAEA_SUBCOMMANDS = new Set(['render', 'guide', 'check']);
 
 const within = (root, path) => {
   const rel = relative(resolve(root), resolve(path));
@@ -17,6 +19,12 @@ const within = (root, path) => {
 // Le SDK fournit parfois la commande complète (« cat /chemin/x.json ») comme identifiant : on ne garde que l'exécutable.
 const executableName = (identifier) => basename(String(identifier ?? '').trim().split(/\s+/)[0] ?? '');
 
+// Chaque appel `raea <sous-commande>` de la ligne doit figurer dans RAEA_SUBCOMMANDS, et il doit y en avoir au moins un.
+const raeaCallsAllowed = (fullCommandText) => {
+  const subcommands = [...String(fullCommandText ?? '').matchAll(/\braea\s+(\S+)/g)].map((m) => m[1]);
+  return subcommands.length > 0 && subcommands.every((s) => RAEA_SUBCOMMANDS.has(s));
+};
+
 // Décision de permission pour la session HyperFrames. Lecture : job et skills. Écriture : job seulement.
 // Shell : commandes de la liste, sans redirection d'écriture (les fichiers passent par l'outil d'écriture).
 export function decideHyperframesPermission(request, { jobDir, skillsDirs = [] }) {
@@ -25,6 +33,7 @@ export function decideHyperframesPermission(request, { jobDir, skillsDirs = [] }
     case 'shell': {
       const names = (request.commands ?? []).map((c) => executableName(c.identifier));
       if (names.length === 0 || names.some((n) => !SHELL_COMMANDS.has(n))) return deny('Commande non autorisée pour la vidéo.');
+      if (names.includes('raea') && !raeaCallsAllowed(request.fullCommandText)) return deny('Sous-commande raea non autorisée : render, guide ou check seulement.');
       if (request.hasWriteFileRedirection) return deny('Redirection d’écriture non autorisée : utilise l’outil d’écriture.');
       return { kind: 'approve-once' };
     }

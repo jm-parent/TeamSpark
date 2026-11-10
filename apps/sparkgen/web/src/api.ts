@@ -354,6 +354,14 @@ export const getBrag = (jobId: string) =>
   request<BragStatus>(`/jobs/${encodeURIComponent(jobId)}/brag`, {}, 'Lecture de la vidéo Brag impossible.');
 export const bragFileUrl = (jobId: string) => `${BASE}/jobs/${encodeURIComponent(jobId)}/brag/file`;
 
+// Vidéo Raea (CLI raea) : même forme que Brag, état écrit par le serveur (raea.json).
+export type RaeaStatus = { raea: HyperframesState | null; events: HyperframesEvent[]; usage: VideoUsage };
+export const startRaea = (jobId: string) =>
+  request<{ status: 'rendering' }>(`/jobs/${encodeURIComponent(jobId)}/raea`, { method: 'POST' }, 'Lancement de la vidéo Raea impossible.');
+export const getRaea = (jobId: string) =>
+  request<RaeaStatus>(`/jobs/${encodeURIComponent(jobId)}/raea`, {}, 'Lecture de la vidéo Raea impossible.');
+export const raeaFileUrl = (jobId: string) => `${BASE}/jobs/${encodeURIComponent(jobId)}/raea/file`;
+
 // Storyboard interactif : un MP4 par segment, lecteur HTML et zip (état écrit par le serveur : interactive.json).
 export type InteractiveState = {
   status: 'rendering' | 'done' | 'error';

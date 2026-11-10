@@ -12,11 +12,12 @@ import { CopilotClient } from '@github/copilot-sdk';
 import { buildPlanPrompt, buildRepairPrompt, buildSceneHtmlPrompt } from './prompts.mjs';
 import { sanitizeHtml } from './sanitize.mjs';
 import { isZone, sameLabels, validateStoryboard } from './storyboard.mjs';
-import { measureZones, readVideo, renderVideo, writeBrag, writeHyperframes, writeInteractive, writeVideo } from './video.mjs';
+import { measureZones, readVideo, renderVideo, writeBrag, writeHyperframes, writeInteractive, writeRaea, writeVideo } from './video.mjs';
 import { planStory, renderInteractive } from './interactive.mjs';
 import { renderSegmentHyperframes } from './hyperframes-render.mjs';
 import { HF_MP4, HF_OUTPUT, decideHyperframesPermission, describeHyperframesActivity, describeToolFailure, hyperframesPrompt } from './hyperframes.mjs';
 import { BRAG_MP4, BRAG_OUTPUT, bragPrompt } from './brag.mjs';
+import { RAEA_MP4, RAEA_OUTPUT, raeaPrompt } from './raea.mjs';
 
 
 const FILE = 'storyboard.json';
@@ -267,6 +268,7 @@ async function runInteractive({ jobDir, emit }) {
 const AGENT_VIDEOS = {
   hyperframes: { label: 'HyperFrames', skill: 'hyperframes', output: HF_OUTPUT, mp4: HF_MP4, prompt: hyperframesPrompt, write: writeHyperframes },
   brag: { label: 'Brag', skill: 'brag', output: BRAG_OUTPUT, mp4: BRAG_MP4, prompt: bragPrompt, write: writeBrag },
+  raea: { label: 'Raea', skill: null, output: RAEA_OUTPUT, mp4: RAEA_MP4, prompt: raeaPrompt, write: writeRaea },
 };
 
 async function runAgentVideo(mode, { jobDir, ask, emit }) {
@@ -274,7 +276,7 @@ async function runAgentVideo(mode, { jobDir, ask, emit }) {
   const storyboard = readJson(join(jobDir, FILE));
   if (!Array.isArray(storyboard?.scenes) || storyboard.scenes.length === 0) throw new Error('Storyboard introuvable.');
   if (storyboard.scenes.some((s) => !s.html)) throw new Error(`Maquettes incomplètes : générez toutes les scènes avant la vidéo ${label}.`);
-  const skillPath = join(process.env.SPARKGEN_SKILLS_DIR ?? '', skill);
+  const skillPath = skill ? join(process.env.SPARKGEN_SKILLS_DIR ?? '', skill) : null;
   const started = Date.now();
   const startedAt = new Date(started).toISOString();
   emit({ type: 'log', text: `${label} : montage de la vidéo à partir des scènes` });
