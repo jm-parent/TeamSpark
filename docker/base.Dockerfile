@@ -25,8 +25,7 @@ RUN useradd --create-home --uid 10001 sparks && mkdir -p /data/jobs && chown -R 
 USER sparks
 ENV HOME=/home/sparks \
     HYPERFRAMES_NO_UPDATE_CHECK=1 \
-    HYPERFRAMES_NO_TELEMETRY=1 \
-    PRODUCER_LOW_MEMORY_MODE=1
+    HYPERFRAMES_NO_TELEMETRY=1
 
 RUN hyperframes skills update
 RUN timeout 300 hyperframes browser ensure
