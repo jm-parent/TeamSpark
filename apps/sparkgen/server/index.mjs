@@ -216,6 +216,7 @@ export function createApp({
     const timings = timingEvents.get(jobId) ?? {};
     timings[step] = (timings[step] ?? 0) + durationMs;
     timingEvents.set(jobId, timings);
+    console.log(`[timing] ${jobId} · ${step} · ${(durationMs / 1000).toFixed(1)} s`);
   };
 
   const archive = async (record) => {
@@ -310,14 +311,19 @@ export function createApp({
       token,
       timeoutMs: RENDER_TIMEOUT_MS,
       settleJob: false,
-      onEvent: (e) => record(job.id, e),
+      onEvent: (e) => {
+        if (e?.type === 'timing') addTiming(job.id, e);
+        else record(job.id, e);
+      },
       onEnd: (ok) => {
         workers.delete(job.id);
         // Un worker tué (délai, arrêt du serveur) ne laisse pas le rendu bloqué en « rendering ».
         const video = readVideo(job.dir);
         if (video?.status === 'rendering') writeVideo(job.dir, { ...video, status: 'error', error: 'Rendu interrompu.' });
         const scenes = readStoryboard(job.id)?.scenes?.length ?? 0;
-        archive(buildRecord({ id: randomUUID(), account, login, kind: 'video', status: ok ? 'done' : 'error', scenes, events: [], durationMs: ok ? Date.now() - startedAt : null }));
+        const timings = timingEvents.get(job.id) ?? {};
+        timingEvents.delete(job.id);
+        archive(buildRecord({ id: randomUUID(), account, login, kind: 'video', status: ok ? 'done' : 'error', scenes, events: [], durationMs: ok ? Date.now() - startedAt : null, timings }));
       },
     });
     if (worker?.child) workers.set(job.id, worker.child);
@@ -384,7 +390,8 @@ export function createApp({
       timeoutMs: HYPERFRAMES_TIMEOUT_MS,
       settleJob: false,
       onEvent: (e) => {
-        if (e?.type === 'usage') {
+        if (e?.type === 'timing') addTiming(key, e);
+        else if (e?.type === 'usage') {
           addUsage(job.id, e);
           appendUsage(job.dir, e);
         } else record(key, e, HYPERFRAMES_EVENT_LIMIT);
@@ -396,7 +403,9 @@ export function createApp({
         const events = usageEvents.get(job.id) ?? [];
         usageEvents.delete(job.id);
         const scenes = readStoryboard(job.id)?.scenes?.length ?? 0;
-        archive(buildRecord({ id: randomUUID(), account, login, kind: mode, status: ok ? 'done' : 'error', scenes, events, durationMs: ok ? Date.now() - startedAt : null }));
+        const timings = timingEvents.get(key) ?? {};
+        timingEvents.delete(key);
+        archive(buildRecord({ id: randomUUID(), account, login, kind: mode, status: ok ? 'done' : 'error', scenes, events, durationMs: ok ? Date.now() - startedAt : null, timings }));
       },
     });
     if (worker?.child) workers.set(key, worker.child);

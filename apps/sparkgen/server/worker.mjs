@@ -232,6 +232,7 @@ async function runRender({ jobDir, emit }) {
       onProgress: (p) => writeVideo(jobDir, { status: 'rendering', startedAt, ...p }),
     });
     writeVideo(jobDir, { status: 'done', startedAt, endedAt: new Date().toISOString(), durationMs: Date.now() - started, frames });
+    emit({ type: 'timing', step: 'render', durationMs: Date.now() - started });
     emit({ type: 'done' });
   } catch (e) {
     writeVideo(jobDir, { status: 'error', startedAt, error: e.message });
