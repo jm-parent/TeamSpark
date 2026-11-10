@@ -7,11 +7,9 @@ FROM ${BASE_IMAGE}
 
 # Spécifique à Studio : conversion des documents (LibreOffice, Poppler : pdftotext et pdftoppm) et dézippage.
 ENV DEBIAN_FRONTEND=noninteractive
-# LibreOffice 7.4 (bookworm) plante sur certains .pptx ; la version des backports les convertit.
-RUN echo "deb http://deb.debian.org/debian bookworm-backports main" > /etc/apt/sources.list.d/backports.list \
- && apt-get update \
- && apt-get install -y --no-install-recommends -t bookworm-backports libreoffice-impress \
- && apt-get install -y --no-install-recommends unzip poppler-utils \
+# LibreOffice vient de trixie (la base) : les backports bookworm ne sont pas installables sur trixie.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libreoffice-impress unzip poppler-utils \
  && rm -rf /var/lib/apt/lists/*
 
 # HOME=/root pour les étapes root : l'image de base fixe HOME pour l'utilisateur `sparks`, dont le cache npm ne doit pas appartenir à root.
