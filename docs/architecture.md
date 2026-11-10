@@ -208,7 +208,8 @@ StoryBoard (dossier `apps/sparkgen`, route `/gen/`) est une app indépendante : 
 
 - **Sessions** (`server/jobs.mjs`, entrée « Historique » du menu du compte, `HistoryView.tsx`) : chaque génération écrit `meta.json` dans son dossier (`WAKE_JOBS_DIR/{id}/` : compte, titre, style, consigne, modèle, statut, dates, étapes à la fin). Au démarrage, les jobs sont rechargés du disque ; un job resté en cours passe en échec (« interrompue par un redémarrage »). On peut quitter la page pendant une génération : `GET /api/wake/history` liste les générations du compte, « Rejoindre » rouvre le suivi, « Ouvrir » le résultat, avec le panneau « Vos choix » restauré. `PATCH /api/wake/history/:id` renomme (1 à 80 caractères), `DELETE` supprime (409 pendant une génération). Rétention : 7 jours après la fin ; la suppression (manuelle ou à l'expiration) garde `stats.json` pour les statistiques admin. Pas de brouillon.
 - **Accès** : un job (état, vidéo, source, historique) n'est servi qu'au compte qui l'a lancé (404 sinon).
-- **Limite** : `WAKE_JOBS_DIR` n'est pas un volume persistant en Container App ; un redéploiement vide l'historique et les statistiques.
+- **Limite** : `WAKE_JOBS_DIR` (`/data/wake-jobs`) est monté sur un partage Azure Files (`wake-jobs` du compte `teamsparkstudio`, volume `wakejobs` de l'environnement) pour `teamspark-wake-dev`. L'historique et les statistiques survivent aux redémarrages et aux mises en veille. Wake dev est en `min 0` : un job en cours peut être interrompu si la réplique passe à zéro (aucune requête HTTP pendant le job, page fermée). Prod (`teamspark-wake`) n'a pas encore de volume et reste en `min 1`.
+- **Clés de stockage** : `teamsparkstudio` a `allowSharedKeyAccess` activé pour le montage Azure Files de Wake dev (choix validé le 2026-11-10).
 
 ## Points d'attention
 

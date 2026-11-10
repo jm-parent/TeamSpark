@@ -120,8 +120,12 @@ configure_sparks
 
 # Wake est nouveau en production : pas de bascule à faire, il est créé dans les deux environnements.
 # Un job dure jusqu'à 25 min et tient en mémoire : une réplique minimale évite de l'interrompre.
-ensure_app "$WAKE" 2 4Gi 1 1
-configure_wake
+  # Wake dev : min 0 (cold start), historique sur partage Azure Files. Prod : min 1 jusqu'à la mise en place du volume.
+  ensure_app "$WAKE" 2 4Gi 1 1
+  configure_wake
+  if [ "$ENVIRONMENT" = dev ]; then
+    az containerapp update -g "$RG" -n "$WAKE" --min-replicas 0 -o none
+  fi
 
 if [ "$ENVIRONMENT" = dev ] || [ "${CUTOVER:-0}" = 1 ]; then
   if [ "$ENVIRONMENT" = dev ]; then
