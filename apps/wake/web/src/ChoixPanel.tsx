@@ -1,9 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { AiMagicIcon, PaintBrush01Icon, PencilEdit02Icon, PlayIcon, QuoteDownIcon } from '@hugeicons/core-free-icons';
 import { MODELS, type ModelId } from './models';
+import StarBorder from './bits/StarBorder';
+import Magnet from './bits/Magnet';
 
 export type EtapeChoix = 'upload' | 'style' | 'consigne';
 
-// Choix validés : seuls ces valeurs alimentent le panneau et la génération.
+// Choix validés : seules ces valeurs alimentent le panneau et la génération.
 // slug à null = pas de style (la génération se fait sans direction artistique).
 export interface Choix {
   image?: File;
@@ -41,16 +45,17 @@ export function ChoixPanel({ choix, onEdit, generation }: Props) {
   if (!choix.style) manquants.push('un style');
   if (!consigneValidee || !choix.model) manquants.push('la consigne et le modèle');
   const complet = manquants.length === 0;
+  const pret = complet && !generation?.busy;
 
   return (
-    <aside className="choix-panel" aria-label="Vos choix">
+    <aside className="choix" aria-label="Vos choix">
       <h2>Vos choix</h2>
       <ul className="choix-list">
         <Emplacement
           titre="Image"
           rempli={Boolean(thumb)}
           detail={choix.image?.name ?? 'Image source'}
-          apercu={thumb && <img src={thumb} alt="" className="choix-thumb" />}
+          apercu={thumb && <img src={thumb} alt="" className="slot-thumb" />}
           vide="À choisir"
           onEdit={onEdit && (() => onEdit('upload'))}
         />
@@ -59,11 +64,9 @@ export function ChoixPanel({ choix, onEdit, generation }: Props) {
           rempli={Boolean(choix.style)}
           detail={choix.style?.name}
           apercu={
-            choix.style?.icone && (
-              <span className="choix-thumb choix-glyph" aria-hidden="true">
-                {choix.style.icone}
-              </span>
-            )
+            <span className="slot-thumb" aria-hidden="true">
+              {choix.style?.icone ?? <HugeiconsIcon icon={PaintBrush01Icon} size={20} />}
+            </span>
           }
           vide="À choisir"
           onEdit={onEdit && (() => onEdit('style'))}
@@ -72,6 +75,7 @@ export function ChoixPanel({ choix, onEdit, generation }: Props) {
           titre="Consigne"
           rempli={consigneValidee}
           detail={choix.prompt?.trim() || 'Aucune consigne'}
+          apercu={<span className="slot-thumb" aria-hidden="true"><HugeiconsIcon icon={QuoteDownIcon} size={20} /></span>}
           vide="À rédiger"
           onEdit={onEdit && (() => onEdit('consigne'))}
         />
@@ -79,22 +83,37 @@ export function ChoixPanel({ choix, onEdit, generation }: Props) {
           titre="Modèle"
           rempli={Boolean(choix.model)}
           detail={modelName}
+          apercu={<span className="slot-thumb" aria-hidden="true"><HugeiconsIcon icon={AiMagicIcon} size={20} /></span>}
           vide="À choisir"
           onEdit={onEdit && (() => onEdit('consigne'))}
         />
       </ul>
 
       {generation && (
-        <div className="choix-footer">
-          {!complet && <p className="hint">Il reste à valider : {manquants.join(', ')}.</p>}
-          <button
-            type="button"
-            className="primary generate"
-            disabled={!complet || generation.busy}
-            onClick={generation.onGenerate}
-          >
-            {generation.busy ? 'Lancement…' : 'Générer'}
-          </button>
+        <div className="choix-foot">
+          {!complet && <p>Il reste à valider : {manquants.join(', ')}.</p>}
+          <Magnet disabled={!pret} padding={40} magnetStrength={4} wrapperClassName="generate">
+            <StarBorder
+              as="button"
+              className="generate p-0!"
+              color="#ffb547"
+              backgroundColor={pret ? '#ffb547' : '#2a221c'}
+              textColor={pret ? '#1c1206' : 'rgba(239,231,218,0.5)'}
+              borderColor="rgba(255,181,71,0.35)"
+              radius={14}
+              thickness={1.5}
+              stars={2}
+              sparkle={pret}
+              hover="brighten"
+              disabled={!pret}
+              onClick={generation.onGenerate}
+            >
+              <span className="generate-inner">
+                <HugeiconsIcon icon={PlayIcon} strokeWidth={2.2} />
+                {generation.busy ? 'Lancement…' : 'Générer'}
+              </span>
+            </StarBorder>
+          </Magnet>
         </div>
       )}
     </aside>
@@ -114,9 +133,12 @@ interface EmplacementProps {
 function Emplacement({ titre, rempli, detail, apercu, vide, onEdit }: EmplacementProps) {
   if (!rempli) {
     return (
-      <li key="vide" className="choix-slot">
-        <strong>{titre}</strong>
-        <span className="muted">{vide}</span>
+      <li key="vide" className="slot slot-empty">
+        <span className="slot-thumb" aria-hidden="true" />
+        <span className="slot-text">
+          <strong>{titre}</strong>
+          <span>{vide}</span>
+        </span>
       </li>
     );
   }
@@ -124,21 +146,22 @@ function Emplacement({ titre, rempli, detail, apercu, vide, onEdit }: Emplacemen
   const contenu = (
     <>
       {apercu}
-      <span className="choix-texte">
+      <span className="slot-text">
         <strong>{titre}</strong>
-        {detail && <span className="choix-detail">{detail}</span>}
+        {detail && <span>{detail}</span>}
       </span>
     </>
   );
 
   return (
-    <li key="rempli" className="choix-card">
+    <li key="rempli">
       {onEdit ? (
-        <button type="button" onClick={onEdit} title={`Modifier : ${titre}`}>
+        <button type="button" className="slot slot-full" onClick={onEdit} aria-label={`Modifier : ${titre} (${detail ?? ''})`}>
           {contenu}
+          <HugeiconsIcon icon={PencilEdit02Icon} className="slot-edit" aria-hidden="true" />
         </button>
       ) : (
-        <div>{contenu}</div>
+        <div className="slot slot-full">{contenu}</div>
       )}
     </li>
   );

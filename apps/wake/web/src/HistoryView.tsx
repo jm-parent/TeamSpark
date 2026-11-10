@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { deleteHistory, fetchHistory, renameHistory, sourceUrl, type HistoryItem } from './api';
+import AnimatedContent from './bits/AnimatedContent';
+import SpotlightCard from './bits/SpotlightCard';
+import SplitText from './bits/SplitText';
 
 // Miroir de TITLE_MAX (server/jobs.mjs).
 const TITLE_MAX = 80;
@@ -7,8 +10,8 @@ const TITLE_MAX = 80;
 const POLL_MS = 5000;
 
 const STATUS: Record<HistoryItem['status'], [string, string]> = {
-  queued: ['En attente', ''],
-  running: ['En cours', ''],
+  queued: ['En attente', 'live'],
+  running: ['En cours', 'live'],
   done: ['Terminée', 'ok'],
   error: ['Échec', 'ko'],
 };
@@ -20,7 +23,7 @@ const expiresIn = (at: number) => {
   return days <= 1 ? "expire aujourd'hui" : `expire dans ${days} j`;
 };
 
-export function HistoryView({ onOpen, onBack }: { onOpen: (id: string) => Promise<void>; onBack: () => void }) {
+export function HistoryView({ onOpen }: { onOpen: (id: string) => Promise<void> }) {
   const [items, setItems] = useState<HistoryItem[]>();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -82,95 +85,110 @@ export function HistoryView({ onOpen, onBack }: { onOpen: (id: string) => Promis
   };
 
   return (
-    <div className="stats history">
-      <header className="stats-head">
-        <div>
-          <h1>Historique</h1>
-          <p className="subtitle">
-            Rejoignez une génération en cours ou rouvrez une photo animée. Chaque session est conservée 7 jours après sa fin.
-          </p>
-        </div>
-        <button type="button" onClick={onBack}>
-          Retour à Wake
-        </button>
-      </header>
+    <>
+      <div className="page-head">
+        <SplitText tag="h1" text="Historique" splitType="chars" delay={30} duration={0.8} effect="flip" trigger="load" textAlign="left" />
+        <p>Rejoignez une génération en cours ou rouvrez une photo animée. Chaque session est conservée 7 jours après sa fin.</p>
+      </div>
 
       {error && (
         <p className="alert" role="alert">
           {error}
         </p>
       )}
-      {items === undefined && !error && <p className="stats-note">Chargement…</p>}
-      {items?.length === 0 && <p className="stats-note">Aucune génération pour l’instant.</p>}
+      {items === undefined && !error && (
+        <div className="history-grid" role="status" aria-label="Chargement de l’historique">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="skeleton" style={{ height: 260 }} aria-hidden="true" />
+          ))}
+        </div>
+      )}
+      {items?.length === 0 && <p className="note">Aucune génération pour l’instant. Vos créations apparaîtront ici.</p>}
 
-      <ul className="history-list">
-        {items?.map((i) => {
-          const [label, tone] = STATUS[i.status];
-          return (
-            <li key={i.id} className="history-item">
-              <img src={sourceUrl(i.id)} alt="" className="choix-thumb" loading="lazy" />
-              <div className="history-main">
-                {editing?.id === i.id ? (
-                  <input
-                    className="history-rename"
-                    aria-label="Titre"
-                    autoFocus
-                    maxLength={TITLE_MAX}
-                    value={editing.value}
-                    onChange={(e) => setEditing({ id: i.id, value: e.target.value })}
-                    onBlur={finishRename}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') e.currentTarget.blur();
-                      if (e.key === 'Escape') {
-                        cancelRename.current = true;
-                        e.currentTarget.blur();
-                      }
-                    }}
-                  />
-                ) : (
-                  <strong className="history-title">{i.title}</strong>
-                )}
-                <span className="history-meta">
-                  <span className={`badge ${tone}`}>{label}</span>
-                  {[i.style?.name ?? 'Sans style', when.format(i.createdAt), i.expiresAt ? expiresIn(i.expiresAt) : null]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-              </div>
-              <div className="history-actions">
-                <button type="button" className="primary" disabled={busy} onClick={() => open(i.id)}>
-                  {isLive(i) ? 'Rejoindre' : 'Ouvrir'}
-                </button>
-                {!isLive(i) && confirming !== i.id && (
-                  <>
-                    <button type="button" disabled={busy} onClick={() => (setConfirming(null), setEditing({ id: i.id, value: i.title }))}>
-                      Renommer
-                    </button>
-                    <button type="button" disabled={busy} onClick={() => setConfirming(i.id)}>
-                      Supprimer
-                    </button>
-                  </>
-                )}
-                {confirming === i.id && (
-                  <>
-                    <button
-                      type="button"
-                      className="danger"
-                      disabled={busy}
-                      onClick={() => run(() => deleteHistory(i.id)).then(() => setConfirming(null))}
-                    >
-                      Confirmer
-                    </button>
-                    <button type="button" disabled={busy} onClick={() => setConfirming(null)}>
-                      Annuler
-                    </button>
-                  </>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+      {items && items.length > 0 && (
+        <AnimatedContent className="history-grid" trigger="mount" stagger={0.06} distance={40} duration={0.8} blur={8} ease="expo.out">
+          {items.map((i) => {
+            const [label, tone] = STATUS[i.status];
+            return (
+              <SpotlightCard key={i.id} className="history-card p-0! rounded-2xl!" spotlightColor="rgba(255, 181, 71, 0.18)" spotlightSize={260}>
+                <div className="history-inner">
+                  <div className="history-thumb">
+                    <img src={sourceUrl(i.id)} alt="" loading="lazy" />
+                    <span className="badge" data-tone={tone}>
+                      {label}
+                    </span>
+                  </div>
+                  <div className="history-body">
+                    {editing?.id === i.id ? (
+                      <input
+                        className="history-rename"
+                        aria-label="Titre"
+                        autoFocus
+                        maxLength={TITLE_MAX}
+                        value={editing.value}
+                        onChange={(e) => setEditing({ id: i.id, value: e.target.value })}
+                        onBlur={finishRename}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') e.currentTarget.blur();
+                          if (e.key === 'Escape') {
+                            cancelRename.current = true;
+                            e.currentTarget.blur();
+                          }
+                        }}
+                      />
+                    ) : (
+                      <strong className="history-title">{i.title}</strong>
+                    )}
+                    <span className="history-meta">
+                      {[i.style?.name ?? 'Sans style', when.format(i.createdAt), i.expiresAt ? expiresIn(i.expiresAt) : null]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                    <div className="history-actions">
+                      <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => open(i.id)}>
+                        {isLive(i) ? 'Rejoindre' : 'Ouvrir'}
+                      </button>
+                      {!isLive(i) && confirming !== i.id && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-ghost"
+                            disabled={busy}
+                            onClick={() => {
+                              setConfirming(null);
+                              setEditing({ id: i.id, value: i.title });
+                            }}
+                          >
+                            Renommer
+                          </button>
+                          <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => setConfirming(i.id)}>
+                            Supprimer
+                          </button>
+                        </>
+                      )}
+                      {confirming === i.id && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-danger"
+                            disabled={busy}
+                            onClick={() => run(() => deleteHistory(i.id)).then(() => setConfirming(null))}
+                          >
+                            Confirmer la suppression
+                          </button>
+                          <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => setConfirming(null)}>
+                            Annuler
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </SpotlightCard>
+            );
+          })}
+        </AnimatedContent>
+      )}
+    </>
   );
 }

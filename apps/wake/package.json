@@ -10,18 +10,25 @@
     "test": "node --test server/*.test.mjs web/src/*.test.ts"
   },
   "dependencies": {
+    "@fontsource-variable/big-shoulders-display": "^5.3.0",
+    "@fontsource-variable/instrument-sans": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@github/copilot-sdk": "^1.0.16",
+    "@gsap/react": "^2.1.2",
     "@hono/node-server": "^1.13.0",
+    "@hugeicons/core-free-icons": "^4.4.0",
+    "@hugeicons/react": "^1.1.10",
     "@sparks/auth": "*",
+    "gsap": "^3.15.1",
     "hono": "^4.6.0",
+    "motion": "^12.43.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
     "@types/node": "^26.6.3",
     "@types/react": "^19.3.0",
-    "@sparks/ui": "*",
-    "@tailwindcss/vite": "^4.1.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.1",
     "concurrently": "^9.0.0",

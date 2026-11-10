@@ -3,7 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 // Servi sous /wake/ derrière le gateway Sparks, qui retire le préfixe ; en production, le serveur Hono sert le front à la racine.
-// Tailwind est requis par les feuilles partagées de @sparks/ui (sparks.css).
+// Tailwind génère les classes utilitaires des composants react-bits (web/src/bits).
 export default defineConfig({
   root: 'web',
   base: '/wake/',
