@@ -43,7 +43,18 @@ Studio ne propose qu'un moteur de rendu (Brag, qui s'appuie sur HyperFrames). L'
 - Nouveaux tests : `engines.test.mjs`, cas raea dans `steps.test.mjs` et `guard.test.mjs`.
 - Non vérifié : rendu raea réel bout en bout dans le worker, et affichage du sélecteur dans Chrome.
 
+## SparkGen (Gen) : choix du moteur avant génération
+
+- Moteurs proposés : HyperFrames (skill heygen-com/hyperframes) et Brag (skill latent-spaces/brag), installés dans l'image `sparkgen` pour l'utilisateur `sparks`.
+- raea et « Les 3 » sont affichés mais désactivés sur Gen (« Non disponible sur Gen pour l'instant ») : raea ne tourne pas sur l'image de base actuelle (voir hébergement ci-dessus).
+- Le sélecteur (`apps/sparkgen/web/src/components/VideoEnginePicker.tsx`) apparaît avant le bouton « Génération », tant qu'aucune vidéo interactive n'est en cours.
+- Serveur : `AGENT_VIDEOS` (`apps/sparkgen/server/index.mjs`) enregistre les routes `/jobs/:id/hyperframes` et `/jobs/:id/brag` (POST, GET, fichier MP4) avec une seule fonction `launchAgentVideo`. Le worker (`worker.mjs`) partage `runAgentVideo`. Les coûts de génération excluent les deux étapes vidéo.
+- Brag est tracé séparément (`BRAG_STATE` dans `video.mjs`, `brag.mjs` pour le prompt).
+- Le mode interactif garde son chemin actuel et ignore le sélecteur.
+- Une fois la vidéo terminée, on ne peut pas changer de moteur : le serveur répond 409 « déjà générée ».
+- Tests : `apps/sparkgen` `npm test` (184 réussis), `npm run build`, `e2e/generation.spec.ts` (4 réussis, avec un mock `brag` et un mock `estimates/sequence`).
+- Non vérifié : Brag bout en bout (durée, coût, et autorisations shell du garde-fou), build Docker de l'image (installation du skill brag), affichage du sélecteur dans Chrome.
+
 ## Hors périmètre de cette livraison
 
-- SparkGen (`apps/sparkgen`) n'est pas modifié. Son pipeline (storyboard → segments → `hyperframes-render`) est différent de Studio, et il n'a pas de moteur brag. Il reste à concevoir.
 - Coût des 3 jobs en parallèle : à valider avec l'équipe.

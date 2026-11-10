@@ -11,6 +11,7 @@ for (const interactive of [false, true]) {
       let rejectPoll = false;
       const usage = { calls: 0, aiu: 0, inputTokens: 0, outputTokens: 0 };
       await page.route('**/api/sparks/me', (route) => route.fulfill({ json: { id: 1, login: 'test', name: 'Test' } }));
+      await page.route('**/api/sparkgen/estimates/**', (route) => route.fulfill({ json: { ms: null } }));
       await page.route('**/api/sparkgen/jobs/test/**', async (route) => {
         const endpoint = new URL(route.request().url()).pathname.split('/').at(-1)!;
         if (route.request().method() === 'POST') {
@@ -32,6 +33,7 @@ for (const interactive of [false, true]) {
         }
         if (endpoint === 'video') await route.fulfill({ json: { video: { status: 'done', startedAt: new Date().toISOString(), frames: 250, frame: 250 }, usage } });
         else if (endpoint === 'hyperframes') await route.fulfill({ json: { hyperframes: mode === endpoint ? state : null, events: [], usage } });
+        else if (endpoint === 'brag') await route.fulfill({ json: { brag: null, events: [], usage } });
         else if (endpoint === 'interactive') await route.fulfill({ json: { interactive: mode === endpoint ? state : { status: 'done', startedAt: new Date().toISOString(), segments: 1 }, segments: 2 } });
         else await route.fulfill({ status: 404, json: { error: 'Endpoint inattendu.' } });
       });

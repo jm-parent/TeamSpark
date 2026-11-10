@@ -346,6 +346,14 @@ export const getHyperframes = (jobId: string) =>
   request<HyperframesStatus>(`/jobs/${encodeURIComponent(jobId)}/hyperframes`, {}, 'Lecture de la vidéo HyperFrames impossible.');
 export const hyperframesFileUrl = (jobId: string) => `${BASE}/jobs/${encodeURIComponent(jobId)}/hyperframes/file`;
 
+// Vidéo Brag (skill brag) : même forme que HyperFrames, état écrit par le serveur (brag.json).
+export type BragStatus = { brag: HyperframesState | null; events: HyperframesEvent[]; usage: VideoUsage };
+export const startBrag = (jobId: string) =>
+  request<{ status: 'rendering' }>(`/jobs/${encodeURIComponent(jobId)}/brag`, { method: 'POST' }, 'Lancement de la vidéo Brag impossible.');
+export const getBrag = (jobId: string) =>
+  request<BragStatus>(`/jobs/${encodeURIComponent(jobId)}/brag`, {}, 'Lecture de la vidéo Brag impossible.');
+export const bragFileUrl = (jobId: string) => `${BASE}/jobs/${encodeURIComponent(jobId)}/brag/file`;
+
 // Storyboard interactif : un MP4 par segment, lecteur HTML et zip (état écrit par le serveur : interactive.json).
 export type InteractiveState = {
   status: 'rendering' | 'done' | 'error';

@@ -61,13 +61,19 @@ export function describeToolFailure(data) {
   return text.length > 160 ? `${text.slice(0, 159)}…` : text;
 }
 
-// Consigne envoyée à la session. Les durées et l'ordre des scènes sont imposés.
-export function hyperframesPrompt({ jobDir, scenes, theme, skillPath }) {
-  const outputDir = join(jobDir, HF_OUTPUT);
+// Durées, scènes et style communs aux consignes vidéo (HyperFrames, Brag).
+export function sceneBrief({ scenes, theme }) {
   const total = scenes.reduce((n, s) => n + s.duree, 0);
   const list = scenes.map((s, i) => `  ${i + 1}. ${s.titre} — ${s.duree} s`).join('\n');
   const design = describeDesign(theme?.design);
   const style = theme ? `- Style : thème « ${theme.nom} », ${theme.ambiance}, couleurs ${theme.couleurs.join(', ')}${design ? `, ${design}` : ''}. Respecte ces couleurs et ce design dans toute la vidéo.` : null;
+  return { total, list, style };
+}
+
+// Consigne envoyée à la session. Les durées et l'ordre des scènes sont imposés.
+export function hyperframesPrompt({ jobDir, scenes, theme, skillPath }) {
+  const outputDir = join(jobDir, HF_OUTPUT);
+  const { total, list, style } = sceneBrief({ scenes, theme });
   return `Tu es lancé en mode non interactif pour produire une vidéo de présentation à partir d'un storyboard existant. Personne ne répondra : ne demande aucune validation, ne lance pas de serveur de prévisualisation, n'attends aucune confirmation.
 
 Lis ${join(skillPath, 'SKILL.md')} (skill hyperframes) et suis son workflow : composition HTML, vérification, rendu MP4. Utilise la CLI \`npx hyperframes\`.

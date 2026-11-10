@@ -34,7 +34,8 @@ ENV NODE_ENV=production \
     SPARKGEN_JOBS_DIR=/data/jobs \
     SPARKGEN_SKILLS_DIR=/home/sparks/.agents/skills
 
-RUN test -f "$SPARKGEN_SKILLS_DIR/hyperframes/SKILL.md"
+RUN npx --yes skills add https://github.com/latent-spaces/brag --skill brag -g -y --copy -a '*'
+RUN test -f "$SPARKGEN_SKILLS_DIR/hyperframes/SKILL.md" && test -f "$SPARKGEN_SKILLS_DIR/brag/SKILL.md"
 
 EXPOSE 3002
 CMD ["node", "apps/sparkgen/server/index.mjs"]

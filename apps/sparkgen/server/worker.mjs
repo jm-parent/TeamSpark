@@ -12,10 +12,11 @@ import { CopilotClient } from '@github/copilot-sdk';
 import { buildPlanPrompt, buildRepairPrompt, buildSceneHtmlPrompt } from './prompts.mjs';
 import { sanitizeHtml } from './sanitize.mjs';
 import { isZone, sameLabels, validateStoryboard } from './storyboard.mjs';
-import { measureZones, readVideo, renderVideo, writeHyperframes, writeInteractive, writeVideo } from './video.mjs';
+import { measureZones, readVideo, renderVideo, writeBrag, writeHyperframes, writeInteractive, writeVideo } from './video.mjs';
 import { planStory, renderInteractive } from './interactive.mjs';
 import { renderSegmentHyperframes } from './hyperframes-render.mjs';
 import { HF_MP4, HF_OUTPUT, decideHyperframesPermission, describeHyperframesActivity, describeToolFailure, hyperframesPrompt } from './hyperframes.mjs';
+import { BRAG_MP4, BRAG_OUTPUT, bragPrompt } from './brag.mjs';
 
 
 const FILE = 'storyboard.json';
@@ -261,31 +262,38 @@ async function runInteractive({ jobDir, emit }) {
   }
 }
 
-// HyperFrames : une session avec outils (permissions filtrées, voir hyperframes.mjs) monte la vidéo depuis les scènes,
-// puis son fichier est copié à la racine du job : la route de téléchargement n'a pas à connaître son dossier de travail.
-async function runHyperframes({ jobDir, ask, emit }) {
+// Vidéos montées par une session agent (outils, permissions filtrées par hyperframes.mjs) à partir des scènes.
+// Le fichier produit est copié à la racine du job : la route de téléchargement n'a pas à connaître son dossier de travail.
+const AGENT_VIDEOS = {
+  hyperframes: { label: 'HyperFrames', skill: 'hyperframes', output: HF_OUTPUT, mp4: HF_MP4, prompt: hyperframesPrompt, write: writeHyperframes },
+  brag: { label: 'Brag', skill: 'brag', output: BRAG_OUTPUT, mp4: BRAG_MP4, prompt: bragPrompt, write: writeBrag },
+};
+
+async function runAgentVideo(mode, { jobDir, ask, emit }) {
+  const { label, skill, output, mp4, prompt, write } = AGENT_VIDEOS[mode];
   const storyboard = readJson(join(jobDir, FILE));
   if (!Array.isArray(storyboard?.scenes) || storyboard.scenes.length === 0) throw new Error('Storyboard introuvable.');
-  if (storyboard.scenes.some((s) => !s.html)) throw new Error('Maquettes incomplètes : générez toutes les scènes avant la vidéo HyperFrames.');
-  const skillPath = join(process.env.SPARKGEN_SKILLS_DIR ?? '', 'hyperframes');
+  if (storyboard.scenes.some((s) => !s.html)) throw new Error(`Maquettes incomplètes : générez toutes les scènes avant la vidéo ${label}.`);
+  const skillPath = join(process.env.SPARKGEN_SKILLS_DIR ?? '', skill);
   const started = Date.now();
   const startedAt = new Date(started).toISOString();
-  emit({ type: 'log', text: 'HyperFrames : montage de la vidéo à partir des scènes' });
+  emit({ type: 'log', text: `${label} : montage de la vidéo à partir des scènes` });
   try {
-    const reply = await ask(hyperframesPrompt({ jobDir, scenes: storyboard.scenes, theme: storyboard.theme, skillPath }), 'hyperframes');
-    const produced = join(jobDir, HF_OUTPUT, HF_MP4);
+    const reply = await ask(prompt({ jobDir, scenes: storyboard.scenes, theme: storyboard.theme, skillPath }), mode);
+    const produced = join(jobDir, output, mp4);
     if (!existsSync(produced) || statSync(produced).size === 0) {
       const why = String(reply ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
-      throw new Error(`HyperFrames n’a pas produit de vidéo.${why ? ` Réponse de l’agent : ${why}` : ''}`);
+      throw new Error(`${label} n’a pas produit de vidéo.${why ? ` Réponse de l’agent : ${why}` : ''}`);
     }
-    copyFileSync(produced, join(jobDir, HF_MP4));
-    writeHyperframes(jobDir, { status: 'done', startedAt, endedAt: new Date().toISOString(), durationMs: Date.now() - started });
+    copyFileSync(produced, join(jobDir, mp4));
+    write(jobDir, { status: 'done', startedAt, endedAt: new Date().toISOString(), durationMs: Date.now() - started });
     emit({ type: 'done' });
   } catch (e) {
-    writeHyperframes(jobDir, { status: 'error', startedAt, error: e.message });
+    write(jobDir, { status: 'error', startedAt, error: e.message });
     throw e;
   }
 }
+
 
 
 // Lance le mode demandé. Émet { type: 'error' } puis relance l'erreur en cas d'échec (le process sortira en code non nul).
@@ -297,7 +305,7 @@ export async function runWorker({ mode, jobDir, token = '', ask, emit = defaultE
     else if (mode === 'scene') await runScene({ jobDir: dir, ask, emit });
     else if (mode === 'mockups') await runMockups({ jobDir: dir, ask, emit });
     else if (mode === 'render') await runRender({ jobDir: dir, emit });
-    else if (mode === 'hyperframes') await runHyperframes({ jobDir: dir, ask, emit });
+    else if (Object.hasOwn(AGENT_VIDEOS, mode)) await runAgentVideo(mode, { jobDir: dir, ask, emit });
     else if (mode === 'interactive') await runInteractive({ jobDir: dir, emit });
     else throw new Error(`Mode inconnu : ${mode}.`);
   } catch (e) {
@@ -400,7 +408,7 @@ async function main() {
   const sdk = createSdkAsk({
     token,
     jobDir,
-    agent: mode === 'hyperframes',
+    agent: Object.hasOwn(AGENT_VIDEOS, mode),
     onUsage: (usage) => defaultEmit({ type: 'usage', ...usage }),
     onTiming: (timing) => defaultEmit({ type: 'timing', ...timing }),
     onActivity: (data) => {

@@ -12,6 +12,7 @@ const SCREENSHOT_TIMEOUT_MS = 30_000;
 export const VIEWPORT = { width: 1280, height: 720 };
 const STATE = 'video.json';
 const HYPERFRAMES_STATE = 'hyperframes.json';
+const BRAG_STATE = 'brag.json';
 const INTERACTIVE_STATE = 'interactive.json';
 const MP4 = 'video.mp4';
 const USAGE = 'usage.jsonl';
@@ -20,7 +21,7 @@ export const frameCount = (dureeSeconds) => Math.round(dureeSeconds * FPS);
 
 // Le storyboard est figé dès qu'un rendu (moteur direct, HyperFrames ou interactif) est lancé.
 export const isFrozen = (jobDir) =>
-  [STATE, HYPERFRAMES_STATE, INTERACTIVE_STATE].some((name) => existsSync(join(jobDir, name)));
+  [STATE, HYPERFRAMES_STATE, BRAG_STATE, INTERACTIVE_STATE].some((name) => existsSync(join(jobDir, name)));
 export const videoFile = (jobDir) => join(jobDir, MP4);
 
 const readState = (jobDir, name) => {
@@ -40,6 +41,8 @@ export const readVideo = (jobDir) => readState(jobDir, STATE);
 export const writeVideo = (jobDir, state) => writeState(jobDir, STATE, state);
 export const readHyperframes = (jobDir) => readState(jobDir, HYPERFRAMES_STATE);
 export const writeHyperframes = (jobDir, state) => writeState(jobDir, HYPERFRAMES_STATE, state);
+export const readBrag = (jobDir) => readState(jobDir, BRAG_STATE);
+export const writeBrag = (jobDir, state) => writeState(jobDir, BRAG_STATE, state);
 export const readInteractive = (jobDir) => readState(jobDir, INTERACTIVE_STATE);
 export const writeInteractive = (jobDir, state) => writeState(jobDir, INTERACTIVE_STATE, state);
 

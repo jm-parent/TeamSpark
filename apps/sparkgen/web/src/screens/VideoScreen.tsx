@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { RecapTree } from '../components/RecapTree.tsx';
 import { RecapPaths } from '../components/RecapPaths.tsx';
+import { VideoEnginePicker, type GenEngine } from '../components/VideoEnginePicker.tsx';
 import { Button } from '@sparks/ui/Button';
 import {
+  bragFileUrl,
   errorMessage,
+  getBrag,
   getHyperframes,
   getInteractive,
   getJob,
@@ -11,9 +14,11 @@ import {
   getVideo,
   hyperframesFileUrl,
   interactiveFileUrl,
+  startBrag,
   startHyperframes,
   startInteractive,
   videoFileUrl,
+  type BragStatus,
   type HyperframesEvent,
   type HyperframesState,
   type HyperframesStatus,
@@ -32,11 +37,13 @@ const aiu = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 
 const count = (n: number) => Math.round(n).toLocaleString('fr-FR');
 const seconds = (s: number) => `${s} s`;
 
-// Étapes HyperFrames, dans l'ordre (libellés côté serveur : hyperframes.mjs, HF_PHASE_LABELS).
+// Étapes des moteurs agents (HyperFrames et Brag), dans l'ordre (libellés côté serveur : hyperframes.mjs, HF_PHASE_LABELS).
 const HF_PHASES = ['Composition', 'Vérification', 'Rendu'];
 
-// Progression et journal de HyperFrames, repliés comme dans Studio. Ouvert seulement en cas d'erreur.
-function HyperframesDetails({ hyperframes, events }: { hyperframes: HyperframesState | null; events: HyperframesEvent[] }) {
+const ENGINE_LABEL: Record<GenEngine, string> = { hyperframes: 'HyperFrames', brag: 'Brag' };
+
+// Progression et journal du moteur agent, repliés comme dans Studio. Ouvert seulement en cas d'erreur.
+function AgentDetails({ hyperframes, events }: { hyperframes: HyperframesState | null; events: HyperframesEvent[] }) {
   const phase = events.reduce((n, e) => (e.type === 'phase' ? Math.max(n, e.id) : n), 0);
   const lines = events.flatMap((e) => (e.type === 'phase' ? [] : [e.type === 'error' ? `Erreur : ${e.message ?? ''}` : (e.text ?? '')]));
   const label =
@@ -134,6 +141,8 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   const [job, setJob] = useState<Job | null>(null);
   const [status, setStatus] = useState<VideoStatus | null>(null);
   const [hfStatus, setHfStatus] = useState<HyperframesStatus | null>(null);
+  const [bragStatus, setBragStatus] = useState<BragStatus | null>(null);
+  const [engine, setEngine] = useState<GenEngine>('hyperframes');
   const [interactiveStatus, setInteractiveStatus] = useState<{ interactive: InteractiveState | null; segments: number | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [recapView, setRecapView] = useState<'arbre' | 'liste' | 'chemins'>('arbre');
@@ -147,6 +156,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
     getJob(jobId).then(setJob).catch((e) => setError(errorMessage(e)));
     getVideo(jobId).then(setStatus).catch((e) => setError(errorMessage(e)));
     getHyperframes(jobId).then(setHfStatus).catch((e) => setError(errorMessage(e)));
+    getBrag(jobId).then(setBragStatus).catch((e) => setError(errorMessage(e)));
     getInteractive(jobId).then(setInteractiveStatus).catch((e) => setError(errorMessage(e)));
     // Facultatif : sans estimation, la barre reste aux étapes réelles.
     getSequenceEstimate().then((estimate) => setAverageSequenceMs(estimate.ms)).catch(() => {});
@@ -154,21 +164,23 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
 
   const rendering = status?.video?.status === 'rendering';
   const hfRendering = hfStatus?.hyperframes?.status === 'rendering';
+  const bragRendering = bragStatus?.brag?.status === 'rendering';
   const interactiveRendering = interactiveStatus?.interactive?.status === 'rendering';
   useEffect(() => {
-    if (!rendering && !hfRendering && !interactiveRendering) return;
+    if (!rendering && !hfRendering && !bragRendering && !interactiveRendering) return;
     const id = setInterval(() => {
-      Promise.all([getVideo(jobId), getHyperframes(jobId), getInteractive(jobId)])
-        .then(([video, hyperframes, interactive]) => {
+      Promise.all([getVideo(jobId), getHyperframes(jobId), getBrag(jobId), getInteractive(jobId)])
+        .then(([video, hyperframes, brag, interactive]) => {
           setStatus(video);
           setHfStatus(hyperframes);
+          setBragStatus(brag);
           setInteractiveStatus(interactive);
           setError(null);
         })
         .catch((e) => setError(errorMessage(e)));
     }, POLL_MS);
     return () => clearInterval(id);
-  }, [jobId, rendering, hfRendering, interactiveRendering]);
+  }, [jobId, rendering, hfRendering, bragRendering, interactiveRendering]);
 
   const launch = async () => {
     setLaunching(true);
@@ -176,6 +188,9 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
       if (hasInteractive) {
         const result = await startInteractive(jobId);
         setInteractiveStatus({ interactive: { status: result.status, startedAt: new Date().toISOString(), segments: result.segments }, segments: result.segments });
+      } else if (engine === 'brag') {
+        const result = await startBrag(jobId);
+        setBragStatus((current) => current && ({ ...current, brag: { status: result.status, startedAt: new Date().toISOString() } }));
       } else {
         const result = await startHyperframes(jobId);
         setHfStatus((current) => current && ({ ...current, hyperframes: { status: result.status, startedAt: new Date().toISOString() } }));
@@ -188,7 +203,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
     }
   };
 
-  if (!job?.storyboard || !status || !hfStatus || !interactiveStatus) {
+  if (!job?.storyboard || !status || !hfStatus || !bragStatus || !interactiveStatus) {
     return (
       <section className="panel">
         {error ? <p className="alert" role="alert">{error}</p> : <p>Chargement…</p>}
@@ -204,37 +219,53 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   const sceneSummary = `${storyboard.scenes.length} scène${storyboard.scenes.length > 1 ? 's' : ''} · ${seconds(totalSeconds)}${hasInteractive ? ' cumulées' : ''}`;
   const video = status.video;
   const hf = hfStatus.hyperframes;
+  const brag = bragStatus.brag;
   const interactive = interactiveStatus.interactive;
   const hfDone = hf?.status === 'done';
+  const bragDone = brag?.status === 'done';
   const hfBusy = hf?.status === 'rendering';
+  const bragBusy = brag?.status === 'rendering';
+  // Moteur agent terminé : un seul résultat par génération, donc au plus un.
+  const doneEngine: GenEngine | null = hfDone ? 'hyperframes' : bragDone ? 'brag' : null;
+  // Moteur affiché : celui qui tourne, sinon celui choisi dans le sélecteur.
+  const shownEngine: GenEngine = hfBusy ? 'hyperframes' : bragBusy ? 'brag' : engine;
+  const agentState = shownEngine === 'brag' ? brag : hf;
+  const agentEvents = shownEngine === 'brag' ? bragStatus.events : hfStatus.events;
   const videoDone = video?.status === 'done';
-  const generationBusy = rendering || hfRendering || interactiveRendering;
+  const generationBusy = rendering || hfRendering || bragRendering || interactiveRendering;
   const videoRendering = video?.status === 'rendering';
   const frames = video?.frames ?? 0;
   const frame = Math.min(video?.frame ?? 0, frames);
   const percent = frames ? Math.round((frame / frames) * 100) : 0;
-  // Résultat HyperFrames (seul, ou en complément de la vidéo directe si elle est prête).
-  const hfSection = (linkClass: string) => hfDone && (
-    <>
-      <div className="actions">
-        <a className={linkClass} href={hyperframesFileUrl(jobId)} download>
-          Télécharger la vidéo (MP4)
-        </a>
-      </div>
-      <details className="ready-details">
-        <summary>Détails techniques et coût</summary>
-        <dl className="video-stats">
-          <dt>Temps de génération</dt>
-          <dd>{hf.durationMs !== undefined ? formatDuration(hf.durationMs) : '–'}</dd>
-          <dt>Coût HyperFrames</dt>
-          <dd>{aiu(hfStatus.usage.aiu)} AIU</dd>
-          <dt>Appels au modèle</dt>
-          <dd>{count(hfStatus.usage.calls)}</dd>
-        </dl>
-        <p className="muted small">Vidéo composée avec HyperFrames à partir des scènes, sans voix ni musique.</p>
-      </details>
-    </>
-  );
+  // Résultat du moteur agent terminé (seul, ou en complément de la vidéo interactive).
+  const agentSection = (linkClass: string) => {
+    if (!doneEngine) return null;
+    const label = ENGINE_LABEL[doneEngine];
+    const state = doneEngine === 'brag' ? brag : hf;
+    const usage = doneEngine === 'brag' ? bragStatus.usage : hfStatus.usage;
+    const url = doneEngine === 'brag' ? bragFileUrl(jobId) : hyperframesFileUrl(jobId);
+    return (
+      <>
+        <div className="actions">
+          <a className={linkClass} href={url} download>
+            Télécharger la vidéo (MP4)
+          </a>
+        </div>
+        <details className="ready-details">
+          <summary>Détails techniques et coût</summary>
+          <dl className="video-stats">
+            <dt>Temps de génération</dt>
+            <dd>{state?.durationMs !== undefined ? formatDuration(state.durationMs) : '–'}</dd>
+            <dt>Coût {label}</dt>
+            <dd>{aiu(usage.aiu)} AIU</dd>
+            <dt>Appels au modèle</dt>
+            <dd>{count(usage.calls)}</dd>
+          </dl>
+          <p className="muted small">Vidéo produite avec {label} à partir des scènes, sans voix ni musique.</p>
+        </details>
+      </>
+    );
+  };
 
   const legacyVideoSection = videoDone && (
     <>
@@ -263,7 +294,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
     </div>
   );
 
-  const hfPhase = hfStatus.events.reduce((n, e) => (e.type === 'phase' ? Math.max(n, e.id) : n), 0);
+  const agentPhase = agentEvents.reduce((n, e) => (e.type === 'phase' ? Math.max(n, e.id) : n), 0);
   const interactiveTotal = interactive?.segments ?? interactiveStatus.segments ?? 0;
   const interactiveDone = interactive?.segment ?? 0;
   const assembling = interactiveTotal > 0 && interactiveDone >= interactiveTotal;
@@ -295,18 +326,18 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
           { label: 'Assemblage du lecteur et du ZIP', state: assembling ? 'current' : 'todo' },
         ],
       }
-    : hfBusy
+    : hfBusy || bragBusy
       ? {
-          startedAt: hf?.startedAt,
-          headline: hfPhase > 0 ? `Étape ${hfPhase} / ${HF_PHASES.length} : ${HF_PHASES[hfPhase - 1]}` : 'Démarrage…',
+          startedAt: agentState?.startedAt,
+          headline: agentPhase > 0 ? `Étape ${agentPhase} / ${HF_PHASES.length} : ${HF_PHASES[agentPhase - 1]}` : 'Démarrage…',
           live:
-            hfPhase > 0
-              ? `La vidéo est en cours de composition : ${HF_PHASES[hfPhase - 1]}. Cela peut prendre plusieurs minutes.`
+            agentPhase > 0
+              ? `La vidéo est en cours de composition : ${HF_PHASES[agentPhase - 1]}. Cela peut prendre plusieurs minutes.`
               : 'La vidéo est en cours de composition. Cela peut prendre plusieurs minutes.',
-          percent: Math.round((Math.max(hfPhase - 1, 0) / HF_PHASES.length) * 100),
+          percent: Math.round((Math.max(agentPhase - 1, 0) / HF_PHASES.length) * 100),
           steps: HF_PHASES.map((name, i) => ({
             label: name,
-            state: i + 1 < hfPhase ? 'done' : i + 1 === hfPhase ? 'current' : 'todo',
+            state: i + 1 < agentPhase ? 'done' : i + 1 === agentPhase ? 'current' : 'todo',
           })),
         }
       : videoRendering
@@ -318,12 +349,12 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
           }
         : null;
 
-  if (!hasInteractive && hfDone && !generationBusy) {
+  if (!hasInteractive && doneEngine && !generationBusy) {
     return (
       <section className="panel">
         <h2>Vidéo prête</h2>
         <p className="muted small">Vidéo (MP4), sans voix ni musique.</p>
-        {hfSection('button')}
+        {agentSection('button')}
         {legacyVideoSection}
         {legacyInteractiveSection}
         <div className="actions">
@@ -352,7 +383,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
             Retour au storyboard
           </Button>
         </div>
-        {hfSection('button secondary')}
+        {agentSection('button secondary')}
         {legacyVideoSection}
         {legacyInteractiveSection}
       </section>
@@ -361,7 +392,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
 
   return (
     <section className={`panel recap-panel${generationBusy && !showRecap ? ' recap-panel--compact' : ''}`}>
-      <h2>{generationBusy ? 'Génération en cours' : (hasInteractive ? interactive : hf)?.status === 'error' ? 'Échec de la génération' : 'Récapitulatif'}</h2>
+      <h2>{generationBusy ? 'Génération en cours' : (hasInteractive ? interactive : agentState)?.status === 'error' ? 'Échec de la génération' : 'Récapitulatif'}</h2>
       {video?.status === 'error' && (
         <p className="alert" role="alert">
           {video.error ?? 'Le rendu a échoué.'}
@@ -467,15 +498,16 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
       </>
       )}
       {error && <p className="alert" role="alert">{error}</p>}
-      {hf?.status === 'error' && (
+      {agentState?.status === 'error' && (
         <p className="alert" role="alert">
-          {hf.error ?? 'La génération de la vidéo a échoué.'}
+          {agentState.error ?? `La génération de la vidéo ${ENGINE_LABEL[shownEngine]} a échoué.`}
         </p>
       )}
-      {hf && <HyperframesDetails hyperframes={hf} events={hfStatus.events} />}
+      {agentState && <AgentDetails hyperframes={agentState} events={agentEvents} />}
       {interactive?.status === 'error' && <p className="alert" role="alert">{interactive.error ?? 'La génération interactive a échoué.'}</p>}
-      {hasInteractive && hfSection('button secondary')}
+      {hasInteractive && agentSection('button secondary')}
       {legacyVideoSection}
+      {!hasInteractive && !generationBusy && <VideoEnginePicker value={engine} onChange={setEngine} />}
       <div className="actions recap-actions">
         {!generationBusy && (
           <div className="generation-action">

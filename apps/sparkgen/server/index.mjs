@@ -14,8 +14,9 @@ import { buildImproveScriptPrompt, buildRefineScenePrompt, buildThemeImportPromp
 import { createSdkAsk, writeAtomic } from './worker.mjs';
 import { killTree, startWorker as defaultStartWorker } from './runner.mjs';
 import { averagesOf, buildRecord, byLogin, createUsageStore, summarizeUsage, toCsv, totalsOf } from './usage.mjs';
-import { appendUsage, frameCount, isFrozen, measureZones, readHyperframes, readInteractive, readUsageEvents, readVideo, videoFile, writeHyperframes, writeInteractive, writeVideo } from './video.mjs';
+import { appendUsage, frameCount, isFrozen, measureZones, readBrag, readHyperframes, readInteractive, readUsageEvents, readVideo, videoFile, writeBrag, writeHyperframes, writeInteractive, writeVideo } from './video.mjs';
 import { INTERACTIVE_ZIP, planStory } from './interactive.mjs';
+import { BRAG_MP4 } from './brag.mjs';
 import { HF_MP4 } from './hyperframes.mjs';
 import { SessionError, TITLE_MAX, createSessions, defaultTitle } from './sessions.mjs';
 import { ETAPES_PILOTABLES, etapeMax, readProgression, resolveEtape, writeProgression } from './etape.mjs';
@@ -346,14 +347,20 @@ export function createApp({
     return job;
   }
 
-  // HyperFrames : l'agent écrit hyperframes/hyperframes.mp4 dans le job, puis le worker le copie et écrit hyperframes.json.
-  // Le coût HyperFrames est archivé à part (kind 'hyperframes') et n'entre pas dans le coût de génération.
-  function launchHyperframes({ job, account, login, token }) {
+  // Vidéos montées par une session agent (HyperFrames, Brag) : même lancement, même journal, même archivage.
+  // Le coût est archivé à part (kind = mode) et n'entre pas dans le coût de génération.
+  const AGENT_VIDEOS = {
+    hyperframes: { label: 'HyperFrames', read: readHyperframes, write: writeHyperframes, mp4: HF_MP4 },
+    brag: { label: 'Brag', read: readBrag, write: writeBrag, mp4: BRAG_MP4 },
+  };
+
+  function launchAgentVideo(mode, { job, account, login, token }) {
+    const { label, read, write } = AGENT_VIDEOS[mode];
     const startedAt = Date.now();
     // Journal propre à cette exécution : les lignes de la génération précédente ne se mêlent pas.
     states.set(job.id, { events: [], error: null });
     const worker = startWorker({
-      mode: 'hyperframes',
+      mode,
       jobId: job.id,
       jobDir: job.dir,
       token,
@@ -367,12 +374,12 @@ export function createApp({
       },
       onEnd: (ok) => {
         workers.delete(job.id);
-        const hf = readHyperframes(job.dir);
-        if (hf?.status === 'rendering') writeHyperframes(job.dir, { ...hf, status: 'error', error: 'HyperFrames interrompu.' });
+        const state = read(job.dir);
+        if (state?.status === 'rendering') write(job.dir, { ...state, status: 'error', error: `${label} interrompu.` });
         const events = usageEvents.get(job.id) ?? [];
         usageEvents.delete(job.id);
         const scenes = readStoryboard(job.id)?.scenes?.length ?? 0;
-        archive(buildRecord({ id: randomUUID(), account, login, kind: 'hyperframes', status: ok ? 'done' : 'error', scenes, events, durationMs: ok ? Date.now() - startedAt : null }));
+        archive(buildRecord({ id: randomUUID(), account, login, kind: mode, status: ok ? 'done' : 'error', scenes, events, durationMs: ok ? Date.now() - startedAt : null }));
       },
     });
     if (worker?.child) workers.set(job.id, worker.child);
@@ -793,7 +800,7 @@ export function createApp({
       const job = ownJob(c);
       return c.json({
         video: readVideo(job.dir),
-        usage: summarizeUsage(readUsageEvents(job.dir).filter((e) => e.step !== 'hyperframes')),
+        usage: summarizeUsage(readUsageEvents(job.dir).filter((e) => !Object.hasOwn(AGENT_VIDEOS, e.step))),
       });
     } catch (err) {
       return fail(c, err, 400);
@@ -813,26 +820,56 @@ export function createApp({
     }
   });
 
-  // Lance la vidéo HyperFrames à partir des scènes. Même garde-fous que le rendu ; le storyboard est figé au lancement.
-  api.post('/jobs/:id/hyperframes', (c) => {
-    const { account, login, token } = c.get('user');
-    try {
-      const job = ownJob(c);
-      if (getJob(job.id).status !== 'done') return c.json({ error: 'La génération du storyboard doit être terminée.' }, 409);
-      const storyboard = readStoryboard(job.id);
-      if (!Array.isArray(storyboard?.scenes) || storyboard.scenes.length === 0) throw new Error('Storyboard introuvable.');
-      if (storyboard.scenes.some((s) => !s.html)) return c.json({ error: 'Toutes les maquettes doivent être prêtes avant la vidéo.' }, 409);
-      const current = readHyperframes(job.dir);
-      if (current?.status === 'done') return c.json({ error: 'Vidéo HyperFrames déjà générée.' }, 409);
-      if (current?.status === 'rendering' && workers.has(job.id)) return c.json({ error: 'HyperFrames déjà en cours.' }, 409);
-      writeHyperframes(job.dir, { status: 'rendering', startedAt: new Date().toISOString() });
-      launchHyperframes({ job, account, login, token });
-      return c.json({ status: 'rendering' }, 202);
-    } catch (err) {
-      return fail(c, err);
-    }
-  });
+  // Lance une vidéo montée par agent (HyperFrames ou Brag) à partir des scènes. Même garde-fous que le rendu ; le storyboard est figé au lancement.
+  for (const mode of Object.keys(AGENT_VIDEOS)) {
+    const { label, read, write, mp4 } = AGENT_VIDEOS[mode];
 
+    api.post(`/jobs/:id/${mode}`, (c) => {
+      const { account, login, token } = c.get('user');
+      try {
+        const job = ownJob(c);
+        if (getJob(job.id).status !== 'done') return c.json({ error: 'La génération du storyboard doit être terminée.' }, 409);
+        const storyboard = readStoryboard(job.id);
+        if (!Array.isArray(storyboard?.scenes) || storyboard.scenes.length === 0) throw new Error('Storyboard introuvable.');
+        if (storyboard.scenes.some((s) => !s.html)) return c.json({ error: 'Toutes les maquettes doivent être prêtes avant la vidéo.' }, 409);
+        const current = read(job.dir);
+        if (current?.status === 'done') return c.json({ error: `Vidéo ${label} déjà générée.` }, 409);
+        if (current?.status === 'rendering' && workers.has(job.id)) return c.json({ error: `${label} déjà en cours.` }, 409);
+        write(job.dir, { status: 'rendering', startedAt: new Date().toISOString() });
+        launchAgentVideo(mode, { job, account, login, token });
+        return c.json({ status: 'rendering' }, 202);
+      } catch (err) {
+        return fail(c, err);
+      }
+    });
+
+    // État, journal et coût des appels de la vidéo.
+    api.get(`/jobs/:id/${mode}`, (c) => {
+      try {
+        const job = ownJob(c);
+        return c.json({
+          [mode]: read(job.dir),
+          events: states.get(job.id)?.events ?? [],
+          usage: summarizeUsage(readUsageEvents(job.dir).filter((e) => e.step === mode)),
+        });
+      } catch (err) {
+        return fail(c, err, 400);
+      }
+    });
+
+    api.get(`/jobs/:id/${mode}/file`, (c) => {
+      try {
+        const job = ownJob(c);
+        if (read(job.dir)?.status !== 'done') return c.json({ error: `Vidéo ${label} indisponible.` }, 404);
+        return c.body(readFileSync(join(job.dir, mp4)), 200, {
+          'Content-Type': 'video/mp4',
+          'Content-Disposition': `attachment; filename="storyboard-${mode}-${job.id.slice(0, 8)}.mp4"`,
+        });
+      } catch (err) {
+        return fail(c, err, 400);
+      }
+    });
+  }
   // Lance la génération interactive : un MP4 par segment, puis lecteur HTML et zip. Le plan est vérifié avant le lancement.
   api.post('/jobs/:id/interactive', (c) => {
     const { account, login, token } = c.get('user');
@@ -876,33 +913,6 @@ export function createApp({
       return c.body(readFileSync(join(job.dir, INTERACTIVE_ZIP)), 200, {
         'Content-Type': 'application/zip',
         'Content-Disposition': `attachment; filename="storyboard-interactif-${job.id.slice(0, 8)}.zip"`,
-      });
-    } catch (err) {
-      return fail(c, err, 400);
-    }
-  });
-
-  // État de HyperFrames, journal et coût des appels HyperFrames.
-  api.get('/jobs/:id/hyperframes', (c) => {
-    try {
-      const job = ownJob(c);
-      return c.json({
-        hyperframes: readHyperframes(job.dir),
-        events: states.get(job.id)?.events ?? [],
-        usage: summarizeUsage(readUsageEvents(job.dir).filter((e) => e.step === 'hyperframes')),
-      });
-    } catch (err) {
-      return fail(c, err, 400);
-    }
-  });
-
-  api.get('/jobs/:id/hyperframes/file', (c) => {
-    try {
-      const job = ownJob(c);
-      if (readHyperframes(job.dir)?.status !== 'done') return c.json({ error: 'Vidéo HyperFrames indisponible.' }, 404);
-      return c.body(readFileSync(join(job.dir, HF_MP4)), 200, {
-        'Content-Type': 'video/mp4',
-        'Content-Disposition': `attachment; filename="storyboard-hyperframes-${job.id.slice(0, 8)}.mp4"`,
       });
     } catch (err) {
       return fail(c, err, 400);
