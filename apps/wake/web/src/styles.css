@@ -96,7 +96,15 @@
     background: var(--beam); box-shadow: 0 0 12px var(--beam);
   }
 
-  .account { position: relative; justify-self: end; }
+  .topbar-end { display: flex; align-items: center; gap: 10px; justify-self: end; }
+  .ui-switch {
+    display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 999px;
+    border: 1px dashed var(--line-strong); color: var(--muted); font-size: 0.85rem; font-weight: 600;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .ui-switch:hover { color: var(--beam); border-color: var(--beam); }
+  .ui-switch svg { width: 16px; height: 16px; }
+  .account { position: relative; }
   .account-btn {
     display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 6px 0 12px;
     border-radius: 999px; border: 1px solid var(--line); color: var(--bone);
@@ -379,5 +387,6 @@
     .leader { width: 200px; }
     .account-btn > span:first-child { display: none; }
     .account-btn { padding: 0 6px; }
+    .ui-switch span { display: none; }
   }
 }

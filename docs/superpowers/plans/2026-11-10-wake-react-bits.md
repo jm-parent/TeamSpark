@@ -17,7 +17,15 @@ Refondre tout le front de Wake (`apps/wake/web`) avec le plus possible de compos
 - **Chargement à la demande** : Historique, Statistiques et LightRays, pour alléger le premier rendu.
 - **Contexte produit déduit** (`apps/wake/PRODUCT.md`) : l'utilisateur n'était pas disponible pour l'entretien.
 
+## Bascule « Classic Magellan » / « React Bits » (ajout du 2026-11-10)
+- Un bouton dans l'en-tête permet de passer d'une interface à l'autre. Le choix est gardé dans `localStorage` (`wake.ui`, `React Bits` par défaut).
+- L'interface d'avant la refonte (design Sparks / Magellan) est conservée telle quelle dans `web/src/classic/`. Seul l'en-tête reçoit le bouton.
+- `main.tsx` charge à la demande une seule des deux interfaces (`mount.tsx` ou `classic/mount.tsx`), avec sa feuille de style. Changer de mode recharge la page, sinon les deux CSS globales se mélangeraient. Une génération en cours reprend après le rechargement (`wake.jobId`).
+- `@sparks/ui` redevient une dépendance de Wake.
+- Limite connue : la logique métier existe en double (`App.tsx` et `classic/App.tsx`). Toute correction de comportement doit être faite dans les deux.
+
 ## Todos
+
 1. ✅ Copier ce plan dans le repo.
 2. ✅ Installer react-bits et les dépendances.
 3. ✅ Thème et en-tête (fond, navigation, compte).

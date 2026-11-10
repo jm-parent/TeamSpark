@@ -26,6 +26,7 @@
     "react-dom": "^19.3.0"
   },
   "devDependencies": {
+    "@sparks/ui": "*",
     "@tailwindcss/vite": "^4.1.0",
     "@types/node": "^26.6.3",
     "@types/react": "^19.3.0",

@@ -1,6 +1,6 @@
 # Design
 
-> Recorded from the shipped Wake front end (2026-11-10). Replaces the Sparks theme for this app.
+> Recorded from the shipped Wake front end (2026-11-10). This is the default "React Bits" interface. The previous Sparks/Magellan interface is kept in `web/src/classic/` and selected with the header switch ("Classic Magellan").
 
 ## World: the projection booth
 Wake wakes a still photo up, so the interface is the booth where a film starts: booth black, a warm tungsten beam from above, film grain, and leader countdown marks. The world lends type, palette, density and one signature move; navigation and controls stay standard web controls.

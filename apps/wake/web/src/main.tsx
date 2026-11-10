@@ -1,10 +1,5 @@
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import { App } from './App';
-import './styles.css';
+import { uiMode } from "./uiMode";
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+const entry =
+  uiMode() === "classic" ? import("./classic/mount") : import("./mount");
+entry.then(({ mount }) => mount(document.getElementById("root")!));

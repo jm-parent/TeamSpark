@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { Logout03Icon } from '@hugeicons/core-free-icons';
+import { ArrowDataTransferHorizontalIcon, Logout03Icon } from '@hugeicons/core-free-icons';
 import ClickSpark from './bits/ClickSpark';
 import ShinyText from './bits/ShinyText';
 import { Backdrop, type Ambiance } from './Backdrop';
+import { switchUi, UI_LABEL } from './uiMode';
 
 export type Vue = 'parcours' | 'historique' | 'stats';
 
@@ -124,7 +125,19 @@ export function AppShell({
               </button>
             ))}
           </nav>
-          {me && <AccountMenu account={me} />}
+          <div className="topbar-end">
+            <button
+              type="button"
+              className="ui-switch"
+              title={`Passer à l’interface ${UI_LABEL.classic}`}
+              aria-label={`Passer à l’interface ${UI_LABEL.classic}`}
+              onClick={() => switchUi('classic')}
+            >
+              <HugeiconsIcon icon={ArrowDataTransferHorizontalIcon} />
+              <span>{UI_LABEL.classic}</span>
+            </button>
+            {me && <AccountMenu account={me} />}
+          </div>
         </header>
         <ClickSpark sparkColor={['#ffb547', '#fff1d6']} sparkCount={8} sparkRadius={18} sparkSize={8} duration={420}>
           <main className="page">{children}</main>
