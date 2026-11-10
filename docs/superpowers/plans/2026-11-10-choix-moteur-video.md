@@ -7,7 +7,7 @@ Date : 2026-11-10
 Studio ne propose qu'un moteur de rendu (Brag, qui s'appuie sur HyperFrames). L'équipe veut :
 
 - choisir le moteur à la génération (HyperFrames, Brag ou raea) ;
-- un bouton « Générer les 3 » pour comparer les trois rendus d'un même brief.
+- une option « Les 3 » pour comparer les trois rendus d'un même brief.
 
 ## Approche retenue
 
@@ -25,7 +25,7 @@ Studio ne propose qu'un moteur de rendu (Brag, qui s'appuie sur HyperFrames). L'
 - `apps/studio/server/runner.mjs` : `atAccountLimit(owner, needed)` ; env `STUDIO_VIDEO_ENGINE`.
 - `apps/studio/server/worker.mjs` : prompt par moteur.
 - `apps/studio/server/guard.mjs`, `steps.mjs` : règles raea et skill hyperframes.
-- `apps/studio/web/src/VideoEnginePicker.tsx` (nouveau), `NewJob.tsx`, `draft.ts` : sélecteur et bouton de comparaison.
+- `apps/studio/web/src/VideoEnginePicker.tsx` (nouveau), `NewJob.tsx`, `draft.ts` : sélecteur en quatre cartes cliquables (icône + texte) : Hyperframe, Brag, Raea, Les 3. « Les 3 » est un choix du sélecteur (type `VideoChoice`) : il envoie `compare=1`, et le bouton principal devient « Générer les 3 ». Il n'y a plus de bouton séparé. Raea et « Les 3 » sont désactivés si raea n'est pas installé.
 - `apps/studio/.env.example`, `docs/architecture.md` : documentation.
 
 ## Hébergement de raea (décision en attente)

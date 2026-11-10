@@ -3,6 +3,8 @@ import { useState } from 'react';
 export type Kind = 'tech' | 'general' | 'deck' | 'tour' | 'folder' | 'test';
 export type LogoMode = 'ai' | 'upload' | 'none';
 export type VideoEngine = 'brag' | 'hyperframes' | 'raea';
+// « all » lance les trois moteurs sur le même brief.
+export type VideoChoice = VideoEngine | 'all';
 
 export type Draft = {
   kind?: Kind;
@@ -16,7 +18,7 @@ export type Draft = {
   customTone: string;
   focus: string;
   model: string;
-  videoEngine: VideoEngine;
+  videoEngine: VideoChoice;
   repoUrl: string;
   repoContext: string;
   analysisText: string;

@@ -8,10 +8,10 @@ import ChoiceScreen, { FLOW_NAMES } from './ChoiceScreen';
 import DeckStep from './DeckStep';
 import FolderStep from './FolderStep';
 import { fetchSlide, slideUrl } from './deckApi';
-import { EMPTY, useDraft, clearDraft, type Draft, type Kind, type LogoMode, type VideoEngine } from './draft';
+import { EMPTY, useDraft, clearDraft, type Draft, type Kind, type LogoMode, type VideoChoice } from './draft';
 import { fetchDraftFile, loadDraft, newFileName } from './draftApi';
 import { useDraftSync } from './useDraftSync';
-import { VIDEO_ENGINE_LABELS, VideoEnginePicker, useVideoEngines } from './VideoEnginePicker';
+import { VIDEO_CHOICES, VideoEnginePicker, useVideoEngines, videoChoiceAvailable } from './VideoEnginePicker';
 import Err from './Err';
 import { examples, imageUsageLevel, loadExampleImage, sceneRange, statusPresets, tonePresets } from './examples';
 import { DurationPicker } from './DurationPicker';
@@ -116,7 +116,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
   const { info, failed } = useModels();
   const engines = useVideoEngines();
   // Un moteur absent du serveur (ex. raea supprimé) retombe sur brag plutôt que de faire échouer l'envoi.
-  const videoEngine: VideoEngine = engines && !engines[draft.videoEngine] ? 'brag' : draft.videoEngine;
+  const videoEngine: VideoChoice = engines && !videoChoiceAvailable(draft.videoEngine, engines) ? 'brag' : draft.videoEngine;
   const [route, setRoute] = useState(parseHash);
   const imported = useRef<Record<string, string>>({});
   const [shots, setShots] = useState<Shot[]>([]);
@@ -460,7 +460,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
     }
   }
 
-  async function submit(compare = false) {
+  async function submit() {
     if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission();
     const bad = steps.findIndex((s) => problem(s.id));
     if (bad >= 0) {
@@ -477,7 +477,9 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
     data.set('tone', draft.toneChoice === 'custom' ? draft.customTone : draft.toneChoice);
     data.set('focus', draft.focus);
     data.set('model', modelId(info, draft.model));
-    data.set('videoEngine', videoEngine);
+    // « Les 3 » : le serveur crée trois jobs (Brag, HyperFrames, raea) sur ce même brief.
+    const compare = videoEngine === 'all';
+    data.set('videoEngine', compare ? 'brag' : videoEngine);
     if (compare) data.set('compare', '1');
     data.set('flow', kind);
     data.set('repoContext', kind === 'general' ? '' : draft.repoContext);
@@ -908,7 +910,7 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
               <span>Médias : {imageUsageLevel(draft.imageUsage).label}</span>
               <span>{duration} s</span>
               <span>{modelName}</span>
-              <span>Moteur : {VIDEO_ENGINE_LABELS[videoEngine].name}</span>
+              <span>Moteur : {VIDEO_CHOICES[videoEngine].name}</span>
             </div>
             {draft.focus.trim() && <p className="recap-text">{draft.focus}</p>}
           </RecapCard>
@@ -919,15 +921,12 @@ export default function NewJob({ login, editId, resumeId, onStarted }: { login: 
       <Err text={error} />
       <div className="wizard-nav">
         <Button type="button" appearance="ghost" disabled={idx === 0 || busy} onClick={() => go(idx - 1)}>Précédent</Button>
-        {last && (
-          <Button type="button" appearance="ghost" data-sparky="compare" disabled={busy || !engines?.raea} title={engines?.raea ? undefined : 'Nécessite raea sur le serveur'} onClick={() => void submit(true)}>
-            Générer les 3 pour comparer
-          </Button>
-        )}
-        <Button type="submit" data-sparky="next" disabled={busy || ((step.id === 'repo' || step.id === 'deck' || step.id === 'folder' || step.id === 'tour' || step.id === 'test') && repoBusy)}>{last ? (busy ? 'Envoi…' : 'Lancer la génération') : 'Suivant'}</Button>
+        <Button type="submit" data-sparky="next" disabled={busy || ((step.id === 'repo' || step.id === 'deck' || step.id === 'folder' || step.id === 'tour' || step.id === 'test') && repoBusy)}>
+          {last ? (busy ? 'Envoi…' : videoEngine === 'all' ? 'Générer les 3' : 'Lancer la génération') : 'Suivant'}
+        </Button>
       </div>
       {last && <p className="hint center">Génération motorisée par votre accès GitHub Copilot</p>}
-      {last && <p className="hint center">« Générer les 3 » lance Brag, HyperFrames et raea sur le même brief, en parallèle : trois vidéos, donc environ trois fois le coût estimé.</p>}
+      {last && videoEngine === 'all' && <p className="hint center">« Les 3 » lance Brag, HyperFrames et raea sur le même brief, en parallèle : trois vidéos, donc environ trois fois le coût estimé.</p>}
     </form>
   );
 }
