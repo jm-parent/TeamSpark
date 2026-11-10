@@ -79,6 +79,14 @@ export function sceneBrief({ scenes, theme }) {
   return { total, list, style };
 }
 
+// Placement des boutons d'un segment interactif : chaque libellé doit rester dans sa zone à la dernière image.
+// `choix` : [{ libelle, zone: { x, y, w, h } }] en % du cadre 1280x720. Renvoie null sans zones.
+export function choiceZonesBrief(choix) {
+  if (!choix?.length) return null;
+  const lines = choix.map(({ libelle, zone }) => `  - « ${libelle} » : x ${zone.x} %, y ${zone.y} %, largeur ${zone.w} %, hauteur ${zone.h} %`).join('\n');
+  return `- Choix interactifs : à la dernière image de la dernière scène, chaque libellé doit être affiché tel quel, dans sa zone (coordonnées en % du cadre, origine en haut à gauche) :\n${lines}\n  Garde la mise en page de la maquette : ne déplace pas les boutons.`;
+}
+
 // Consigne envoyée à la session. Les durées et l'ordre des scènes sont imposés.
 export function hyperframesPrompt({ jobDir, scenes, theme, skillPath }) {
   const outputDir = join(jobDir, HF_OUTPUT);

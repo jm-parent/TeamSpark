@@ -49,6 +49,14 @@ const ENGINE_LABEL: Record<GenEngine, string> = { hyperframes: 'HyperFrames', br
 const AGENT_ENGINES: GenEngine[] = ['hyperframes', 'brag', 'raea'];
 const AGENT_FILE_URL: Record<GenEngine, (jobId: string) => string> = { hyperframes: hyperframesFileUrl, brag: bragFileUrl, raea: raeaFileUrl };
 
+// Storyboard interactif : un état par moteur (chacun a son ZIP et son processus côté serveur).
+type InteractiveEntry = { interactive: InteractiveState | null; segments: number | null; usage: VideoUsage };
+type InteractiveByEngine = Record<GenEngine, InteractiveEntry>;
+const loadInteractive = (jobId: string): Promise<InteractiveByEngine> =>
+  Promise.all(AGENT_ENGINES.map((e) => getInteractive(jobId, e))).then((entries) =>
+    Object.fromEntries(AGENT_ENGINES.map((e, i) => [e, entries[i]])) as InteractiveByEngine,
+  );
+
 // Progression et journal du moteur agent, repliés comme dans Studio. Ouvert seulement en cas d'erreur.
 function AgentDetails({ hyperframes, events, label: engineLabel }: { hyperframes: HyperframesState | null; events: HyperframesEvent[]; label?: string }) {
   const phase = events.reduce((n, e) => (e.type === 'phase' ? Math.max(n, e.id) : n), 0);
@@ -151,7 +159,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   const [bragStatus, setBragStatus] = useState<BragStatus | null>(null);
   const [raeaStatus, setRaeaStatus] = useState<RaeaStatus | null>(null);
   const [engine, setEngine] = useState<GenChoice>('hyperframes');
-  const [interactiveStatus, setInteractiveStatus] = useState<{ interactive: InteractiveState | null; segments: number | null } | null>(null);
+  const [interactiveStatus, setInteractiveStatus] = useState<InteractiveByEngine | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [recapView, setRecapView] = useState<'arbre' | 'liste' | 'chemins'>('arbre');
   const [launching, setLaunching] = useState(false);
@@ -166,7 +174,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
     getHyperframes(jobId).then(setHfStatus).catch((e) => setError(errorMessage(e)));
     getBrag(jobId).then(setBragStatus).catch((e) => setError(errorMessage(e)));
     getRaea(jobId).then(setRaeaStatus).catch((e) => setError(errorMessage(e)));
-    getInteractive(jobId).then(setInteractiveStatus).catch((e) => setError(errorMessage(e)));
+    loadInteractive(jobId).then(setInteractiveStatus).catch((e) => setError(errorMessage(e)));
     // Facultatif : sans estimation, la barre reste aux étapes réelles.
     getSequenceEstimate().then((estimate) => setAverageSequenceMs(estimate.ms)).catch(() => {});
   }, [jobId]);
@@ -175,11 +183,11 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   const hfRendering = hfStatus?.hyperframes?.status === 'rendering';
   const bragRendering = bragStatus?.brag?.status === 'rendering';
   const raeaRendering = raeaStatus?.raea?.status === 'rendering';
-  const interactiveRendering = interactiveStatus?.interactive?.status === 'rendering';
+  const interactiveRendering = AGENT_ENGINES.some((e) => interactiveStatus?.[e].interactive?.status === 'rendering');
   useEffect(() => {
     if (!rendering && !hfRendering && !bragRendering && !raeaRendering && !interactiveRendering) return;
     const id = setInterval(() => {
-      Promise.all([getVideo(jobId), getHyperframes(jobId), getBrag(jobId), getRaea(jobId), getInteractive(jobId)])
+      Promise.all([getVideo(jobId), getHyperframes(jobId), getBrag(jobId), getRaea(jobId), loadInteractive(jobId)])
         .then(([video, hyperframes, brag, raea, interactive]) => {
           setStatus(video);
           setHfStatus(hyperframes);
@@ -208,18 +216,22 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
     }
   };
 
+  // Storyboard interactif : un processus par moteur choisi, chacun produit son ZIP.
+  const launchInteractive = async (e: GenEngine) => {
+    const result = await startInteractive(jobId, e);
+    const startedAt = new Date().toISOString();
+    setInteractiveStatus((current) =>
+      current && ({ ...current, [e]: { ...current[e], interactive: { status: result.status, startedAt, segments: result.segments }, segments: result.segments } }),
+    );
+  };
+
   const launch = async () => {
     setLaunching(true);
     try {
-      if (hasInteractive) {
-        const result = await startInteractive(jobId);
-        setInteractiveStatus({ interactive: { status: result.status, startedAt: new Date().toISOString(), segments: result.segments }, segments: result.segments });
-      } else {
-        const agents: GenEngine[] = engine === 'all' ? AGENT_ENGINES : [engine];
-        const results = await Promise.allSettled(agents.map(launchAgent));
-        const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
-        if (failed) throw failed.reason;
-      }
+      const picked: GenEngine[] = engine === 'all' ? AGENT_ENGINES : [engine];
+      const results = await Promise.allSettled(picked.map(hasInteractive ? launchInteractive : launchAgent));
+      const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+      if (failed) throw failed.reason;
       setError(null);
     } catch (e) {
       notify('error', errorMessage(e));
@@ -246,7 +258,98 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
   const hf = hfStatus.hyperframes;
   const brag = bragStatus.brag;
   const raea = raeaStatus.raea;
-  const interactive = interactiveStatus.interactive;
+  const interactiveOf = (e: GenEngine) => interactiveStatus[e].interactive;
+  const interactiveSelected: GenEngine[] = engine === 'all' ? AGENT_ENGINES : [engine];
+  const interactiveDoneEngines = AGENT_ENGINES.filter((e) => interactiveOf(e)?.status === 'done');
+  const interactiveBusyEngines = AGENT_ENGINES.filter((e) => interactiveOf(e)?.status === 'rendering');
+  const interactiveFailed = interactiveSelected.filter((e) => interactiveOf(e)?.status === 'error');
+  // Avancement d’un storyboard interactif : une séquence après l’autre, comme les étapes des moteurs agents.
+  const interactiveView = (e: GenEngine): GenerationView => {
+    const state = interactiveOf(e);
+    const total = interactiveStatus[e].segments ?? state?.segments ?? 0;
+    const done = state?.segment ?? 0;
+    const assembling = total > 0 && done >= total;
+    return {
+      startedAt: state?.startedAt,
+      headline: assembling
+        ? 'Assemblage du lecteur et du ZIP'
+        : state?.label
+          ? `Séquence ${done + 1} / ${total} : ${state.label}`
+          : done > 0
+            ? `Séquence ${done} / ${total} terminée`
+            : 'Démarrage…',
+      live: assembling
+        ? 'Génération en cours : assemblage du lecteur et du ZIP.'
+        : `Génération en cours : ${done} / ${total} séquences terminées.`,
+      percent: total ? Math.round((done / total) * 100) : 0,
+      creep:
+        total > 0 && !assembling && state?.segmentStartedAt && averageSequenceMs
+          ? { from: (done / total) * 100, to: ((done + 1) / total) * 100, since: state.segmentStartedAt, averageMs: averageSequenceMs }
+          : undefined,
+      steps: [
+        { label: 'Rendu des séquences', state: assembling ? 'done' : 'current' },
+        { label: 'Assemblage du lecteur et du ZIP', state: assembling ? 'current' : 'todo' },
+      ],
+    };
+  };
+  const interactiveProgress: GenerationView | null =
+    interactiveBusyEngines.length === 0
+      ? null
+      : interactiveSelected.length > 1
+        ? {
+            startedAt: interactiveOf(interactiveBusyEngines[0])?.startedAt,
+            headline: `${interactiveSelected.filter((e) => interactiveDoneEngines.includes(e)).length} / ${interactiveSelected.length} vidéos interactives prêtes`,
+            live: `En cours : ${interactiveBusyEngines.map((e) => ENGINE_LABEL[e]).join(', ')}. Cela peut prendre plusieurs minutes.`,
+            percent: Math.round(
+              interactiveSelected.reduce(
+                (sum, e) =>
+                  sum +
+                  (interactiveBusyEngines.includes(e)
+                    ? interactiveView(e).percent
+                    : interactiveDoneEngines.includes(e) || interactiveFailed.includes(e)
+                      ? 100
+                      : 0),
+                0,
+              ) / interactiveSelected.length,
+            ),
+          }
+        : interactiveView(interactiveBusyEngines[0]);
+  const interactiveLinkClass = interactiveDoneEngines.length > 1 ? 'button secondary' : 'button';
+  // Téléchargements des ZIP terminés, puis détails techniques et coût de chaque moteur.
+  const interactiveResults =
+    interactiveDoneEngines.length === 0 ? null : (
+      <>
+        <div className="actions">
+          {interactiveDoneEngines.map((e) => (
+            <a key={e} className={interactiveLinkClass} href={interactiveFileUrl(jobId, e)} download>
+              {interactiveDoneEngines.length > 1 ? `Télécharger ${ENGINE_LABEL[e]} (ZIP)` : 'Télécharger la vidéo interactive (ZIP)'}
+            </a>
+          ))}
+        </div>
+        {interactiveDoneEngines.map((e) => {
+          const entry = interactiveStatus[e];
+          const label = ENGINE_LABEL[e];
+          return (
+            <details key={e} className="ready-details">
+              <summary>{interactiveDoneEngines.length > 1 ? `Détails techniques et coût · ${label}` : 'Détails techniques et coût'}</summary>
+              <dl className="video-stats">
+                <dt>Temps de génération</dt>
+                <dd>{entry.interactive?.durationMs !== undefined ? formatDuration(entry.interactive.durationMs) : '–'}</dd>
+                <dt>Coût {label}</dt>
+                <dd>{aiu(entry.usage.aiu)} AIU</dd>
+                <dt>Appels au modèle</dt>
+                <dd>{count(entry.usage.calls)}</dd>
+              </dl>
+            </details>
+          );
+        })}
+      </>
+    );
+  const interactiveErrors = interactiveFailed.map((e) => (
+    <p key={e} className="alert" role="alert">
+      {interactiveOf(e)?.error ?? `La génération interactive ${ENGINE_LABEL[e]} a échoué.`}
+    </p>
+  ));
   const agents: Record<GenEngine, { state: HyperframesState | null; events: HyperframesEvent[]; usage: VideoUsage }> = {
     hyperframes: { state: hf, events: hfStatus.events, usage: hfStatus.usage },
     brag: { state: brag, events: bragStatus.events, usage: bragStatus.usage },
@@ -317,9 +420,9 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
       </details>
     </>
   );
-  const legacyInteractiveSection = !hasInteractive && interactive?.status === 'done' && (
+  const legacyInteractiveSection = !hasInteractive && interactiveStatus.hyperframes.interactive?.status === 'done' && (
     <div className="actions">
-      <a className="button secondary" href={interactiveFileUrl(jobId)} download>
+      <a className="button secondary" href={interactiveFileUrl(jobId, 'hyperframes')} download>
         Télécharger l’ancienne version interactive (ZIP)
       </a>
     </div>
@@ -327,37 +430,8 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
 
   const busyAgent = busyEngines[0];
   const agentPhase = busyAgent ? agents[busyAgent].events.reduce((n, e) => (e.type === 'phase' ? Math.max(n, e.id) : n), 0) : 0;
-  const interactiveTotal = interactive?.segments ?? interactiveStatus.segments ?? 0;
-  const interactiveDone = interactive?.segment ?? 0;
-  const assembling = interactiveTotal > 0 && interactiveDone >= interactiveTotal;
-  const progress: GenerationView | null = interactiveRendering
-    ? {
-        startedAt: interactive?.startedAt,
-        headline: assembling
-          ? 'Assemblage du lecteur et du ZIP'
-          : interactive?.label
-            ? `Séquence ${interactiveDone + 1} / ${interactiveTotal} : ${interactive.label}`
-            : interactiveDone > 0
-              ? `Séquence ${interactiveDone} / ${interactiveTotal} terminée`
-              : 'Démarrage…',
-        live: assembling
-          ? 'Génération en cours : assemblage du lecteur et du ZIP.'
-          : `Génération en cours : ${interactiveDone} / ${interactiveTotal} séquences terminées.`,
-        percent: interactiveTotal ? Math.round((interactiveDone / interactiveTotal) * 100) : 0,
-        creep:
-          interactiveTotal > 0 && !assembling && interactive?.segmentStartedAt && averageSequenceMs
-            ? {
-                from: (interactiveDone / interactiveTotal) * 100,
-                to: ((interactiveDone + 1) / interactiveTotal) * 100,
-                since: interactive.segmentStartedAt,
-                averageMs: averageSequenceMs,
-              }
-            : undefined,
-        steps: [
-          { label: 'Rendu des séquences', state: assembling ? 'done' : 'current' },
-          { label: 'Assemblage du lecteur et du ZIP', state: assembling ? 'current' : 'todo' },
-        ],
-      }
+  const progress: GenerationView | null = interactiveProgress
+    ? interactiveProgress
     : agentBusy
       ? engine === 'all'
         ? {
@@ -412,24 +486,19 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
     );
   }
 
-  if (hasInteractive && interactive?.status === 'done' && !generationBusy) {
+  if (hasInteractive && interactiveDoneEngines.length > 0 && !generationBusy) {
     return (
       <section className="panel ready-panel">
         <h2>Vidéo interactive prête</h2>
-        <p className="muted small">
-          {sceneSummary}
-          {interactive.durationMs !== undefined ? ` · générée en ${formatDuration(interactive.durationMs)}` : ''}
-        </p>
+        <p className="muted small">{sceneSummary}</p>
         <p className="muted small">Décompressez le ZIP puis ouvrez index.html pour lire la vidéo et choisir votre parcours.</p>
+        {interactiveResults}
+        {interactiveErrors}
         <div className="actions">
-          <a className="button" href={interactiveFileUrl(jobId)} download>
-            Télécharger la vidéo interactive (ZIP)
-          </a>
           <Button appearance="secondary" onClick={onBack}>
             Retour au storyboard
           </Button>
         </div>
-        {agentSection('button secondary')}
         {legacyVideoSection}
         {legacyInteractiveSection}
       </section>
@@ -438,7 +507,7 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
 
   return (
     <section className={`panel recap-panel${generationBusy && !showRecap ? ' recap-panel--compact' : ''}`}>
-      <h2>{generationBusy ? 'Génération en cours' : (hasInteractive ? interactive?.status === 'error' : failedEngines.length > 0) ? 'Échec de la génération' : 'Récapitulatif'}</h2>
+      <h2>{generationBusy ? 'Génération en cours' : (hasInteractive ? interactiveFailed.length > 0 : failedEngines.length > 0) ? 'Échec de la génération' : 'Récapitulatif'}</h2>
       {video?.status === 'error' && (
         <p className="alert" role="alert">
           {video.error ?? 'Le rendu a échoué.'}
@@ -548,10 +617,10 @@ export function VideoScreen({ jobId, onBack }: { jobId: string; onBack: () => vo
       {selectedEngines.filter((e) => agents[e].state).map((e) => (
         <AgentDetails key={e} hyperframes={agents[e].state} events={agents[e].events} label={engine === 'all' ? ENGINE_LABEL[e] : undefined} />
       ))}
-      {interactive?.status === 'error' && <p className="alert" role="alert">{interactive.error ?? 'La génération interactive a échoué.'}</p>}
-      {hasInteractive && agentSection('button secondary')}
+      {interactiveErrors}
+      {hasInteractive && interactiveResults}
       {legacyVideoSection}
-      {!hasInteractive && !generationBusy && <VideoEnginePicker value={engine} onChange={setEngine} />}
+      {!generationBusy && <VideoEnginePicker value={engine} onChange={setEngine} />}
       <div className="actions recap-actions">
         {!generationBusy && (
           <div className="generation-action">

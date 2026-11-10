@@ -362,7 +362,8 @@ export const getRaea = (jobId: string) =>
   request<RaeaStatus>(`/jobs/${encodeURIComponent(jobId)}/raea`, {}, 'Lecture de la vidéo Raea impossible.');
 export const raeaFileUrl = (jobId: string) => `${BASE}/jobs/${encodeURIComponent(jobId)}/raea/file`;
 
-// Storyboard interactif : un MP4 par segment, lecteur HTML et zip (état écrit par le serveur : interactive.json).
+// Storyboard interactif : un MP4 par segment, lecteur HTML et zip, par moteur (état écrit par le serveur : interactive.json pour HyperFrames, interactive-<moteur>.json sinon).
+export type InteractiveEngine = 'hyperframes' | 'brag' | 'raea';
 export type InteractiveState = {
   status: 'rendering' | 'done' | 'error';
   startedAt: string;
@@ -376,11 +377,11 @@ export type InteractiveState = {
   segmentStartedAt?: string;
   error?: string;
 };
-export const startInteractive = (jobId: string) =>
-  request<{ status: 'rendering'; segments: number }>(`/jobs/${encodeURIComponent(jobId)}/interactive`, { method: 'POST' }, 'Lancement du storyboard interactif impossible.');
-export const getInteractive = (jobId: string) =>
-  request<{ interactive: InteractiveState | null; segments: number | null }>(`/jobs/${encodeURIComponent(jobId)}/interactive`, {}, 'Lecture du storyboard interactif impossible.');
-export const interactiveFileUrl = (jobId: string) => `${BASE}/jobs/${encodeURIComponent(jobId)}/interactive/file`;
+export const startInteractive = (jobId: string, engine: InteractiveEngine) =>
+  request<{ status: 'rendering'; segments: number; engine: InteractiveEngine }>(`/jobs/${encodeURIComponent(jobId)}/interactive?engine=${engine}`, { method: 'POST' }, 'Lancement du storyboard interactif impossible.');
+export const getInteractive = (jobId: string, engine: InteractiveEngine) =>
+  request<{ interactive: InteractiveState | null; segments: number | null; usage: VideoUsage }>(`/jobs/${encodeURIComponent(jobId)}/interactive?engine=${engine}`, {}, 'Lecture du storyboard interactif impossible.');
+export const interactiveFileUrl = (jobId: string, engine: InteractiveEngine) => `${BASE}/jobs/${encodeURIComponent(jobId)}/interactive/file?engine=${engine}`;
 // Durée moyenne d’une séquence (toutes générations récentes), null tant qu’aucune n’a été mesurée.
 export const getSequenceEstimate = () =>
   request<{ ms: number | null }>('/estimates/sequence', {}, 'Lecture de l’estimation impossible.');

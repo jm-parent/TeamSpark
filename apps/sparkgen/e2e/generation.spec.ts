@@ -35,7 +35,12 @@ for (const interactive of [false, true]) {
         else if (endpoint === 'hyperframes') await route.fulfill({ json: { hyperframes: mode === endpoint ? state : null, events: [], usage } });
         else if (endpoint === 'brag') await route.fulfill({ json: { brag: null, events: [], usage } });
         else if (endpoint === 'raea') await route.fulfill({ json: { raea: null, events: [], usage } });
-        else if (endpoint === 'interactive') await route.fulfill({ json: { interactive: mode === endpoint ? state : { status: 'done', startedAt: new Date().toISOString(), segments: 1 }, segments: 2 } });
+        else if (endpoint === 'interactive') {
+          const picked = new URL(route.request().url()).searchParams.get('engine');
+          const legacy = { status: 'done', startedAt: new Date().toISOString(), segments: 1 };
+          const interactiveState = picked !== 'hyperframes' ? null : mode === endpoint ? state : legacy;
+          await route.fulfill({ json: { interactive: interactiveState, segments: 2, usage } });
+        }
         else await route.fulfill({ status: 404, json: { error: 'Endpoint inattendu.' } });
       });
       await page.route('**/api/sparkgen/jobs/test', (route) => route.fulfill({ json: {
@@ -116,7 +121,7 @@ for (const interactive of [false, true]) {
       }
       state = { status: 'done', startedAt: new Date().toISOString(), segments: 2 };
       const download = page.getByRole('link', { name: interactive ? 'Télécharger la vidéo interactive (ZIP)' : 'Télécharger la vidéo (MP4)', exact: true });
-      await expect(download).toHaveAttribute('href', new RegExp(`/${mode}/file$`));
+      await expect(download).toHaveAttribute('href', new RegExp(`/${mode}/file${interactive ? '\\?engine=hyperframes' : ''}$`));
       await expect(generate).toHaveCount(0);
       await page.reload();
       await expect(download).toBeVisible();
@@ -165,3 +170,52 @@ test('Les 3 lance les trois moteurs sur le même job', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Génération en cours', exact: true })).toBeVisible();
   await expect(page.getByText('En cours : HyperFrames, Brag, Raea. Cela peut prendre plusieurs minutes.', { exact: true })).toBeVisible();
 });
+
+for (const choice of ['brag', 'all'] as const) {
+  test(`storyboard interactif : choix du moteur ${choice}`, async ({ page }) => {
+    const launches: string[] = [];
+    const running = new Set<string>();
+    const usage = { calls: 0, aiu: 0, inputTokens: 0, outputTokens: 0 };
+    await page.route('**/api/sparks/me', (route) => route.fulfill({ json: { id: 1, login: 'test', name: 'Test' } }));
+    await page.route('**/api/sparkgen/estimates/**', (route) => route.fulfill({ json: { ms: null } }));
+    await page.route('**/api/sparkgen/jobs/test/**', async (route) => {
+      const url = new URL(route.request().url());
+      const endpoint = url.pathname.split('/').at(-1)!;
+      const engine = url.searchParams.get('engine');
+      if (route.request().method() === 'POST') {
+        launches.push(`${endpoint}:${engine}`);
+        running.add(engine ?? endpoint);
+        await route.fulfill({ status: 202, json: { status: 'rendering', segments: 2, engine } });
+        return;
+      }
+      const state = (name: string) => (running.has(name) ? { status: 'rendering', startedAt: new Date().toISOString() } : null);
+      if (endpoint === 'video') await route.fulfill({ json: { video: null, usage } });
+      else if (endpoint === 'hyperframes') await route.fulfill({ json: { hyperframes: null, events: [], usage } });
+      else if (endpoint === 'brag') await route.fulfill({ json: { brag: null, events: [], usage } });
+      else if (endpoint === 'raea') await route.fulfill({ json: { raea: null, events: [], usage } });
+      else if (endpoint === 'interactive') await route.fulfill({ json: { interactive: state(engine ?? ''), segments: 2, usage } });
+      else await route.fulfill({ status: 404, json: { error: 'Endpoint inattendu.' } });
+    });
+    await page.route('**/api/sparkgen/jobs/test', (route) => route.fulfill({ json: {
+      id: 'test', status: 'done', events: [], error: null,
+      storyboard: {
+        version: 2, script: 'Test', theme: { nom: 'Test', couleurs: ['#000'], ambiance: 'sobre' },
+        scenes: [
+          { id: 's1', titre: 'Accueil', duree: 5, description: 'Accueil', animation: 'fade-in', html: '<p>Accueil</p>', type: 'interactive', choix: [{ libelle: 'Suite', cible: 's2' }] },
+          { id: 's2', titre: 'Fin', duree: 5, description: 'Fin', animation: 'fade-in', html: '<p>Fin</p>' },
+        ],
+      },
+    } }));
+    await page.goto('./jobs/test/video');
+    await page.locator('label.engine-card', { hasText: choice === 'all' ? 'Les 3' : 'Brag' }).click();
+    if (choice === 'all') {
+      await page.getByRole('button', { name: 'Générer les 3', exact: true }).click();
+      const expected = ['brag', 'hyperframes', 'raea'];
+      await expect.poll(() => launches.map((l) => l.split(':')[1]).sort()).toEqual(expected);
+      expect(launches.every((l) => l.startsWith('interactive:'))).toBe(true);
+    } else {
+      await page.getByRole('button', { name: 'Génération', exact: true }).click();
+      await expect.poll(() => launches).toEqual(['interactive:brag']);
+    }
+  });
+}

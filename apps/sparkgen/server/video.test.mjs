@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { appendUsage, documentFor, frameCount, isFrozen, readUsageEvents, readVideo, writeVideo } from './video.mjs';
+import { appendUsage, documentFor, frameCount, interactiveStateName, isFrozen, readInteractive, readUsageEvents, readVideo, writeInteractive, writeVideo } from './video.mjs';
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'sparkgen-video-'));
 
@@ -29,6 +29,35 @@ test('l’état vidéo marque le storyboard figé, et se relit tel quel', () => 
     assert.deepEqual(readVideo(dir), { status: 'rendering', frame: 3, frames: 10 });
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('les états interactifs ont un fichier par moteur, lus et écrits séparément', () => {
+  const dir = tmp();
+  try {
+    assert.equal(interactiveStateName(), 'interactive.json');
+    assert.equal(interactiveStateName('hyperframes'), 'interactive.json');
+    assert.equal(interactiveStateName('brag'), 'interactive-brag.json');
+    assert.equal(interactiveStateName('raea'), 'interactive-raea.json');
+    writeInteractive(dir, { status: 'done' }, 'brag');
+    assert.deepEqual(readInteractive(dir, 'brag'), { status: 'done' });
+    assert.equal(readInteractive(dir, 'raea'), null);
+    assert.equal(readInteractive(dir, 'hyperframes'), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('un état interactif de n’importe quel moteur fige le storyboard', () => {
+  for (const engine of ['hyperframes', 'brag', 'raea']) {
+    const dir = tmp();
+    try {
+      assert.equal(isFrozen(dir), false);
+      writeInteractive(dir, { status: 'rendering' }, engine);
+      assert.equal(isFrozen(dir), true, engine);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
 });
 

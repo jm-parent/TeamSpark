@@ -3,9 +3,16 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { planStory, manifestFor, playerHtml, renderInteractive, zipStore, INTERACTIVE_MANIFEST } from './interactive.mjs';
+import { planStory, manifestFor, playerHtml, renderInteractive, zipStore, INTERACTIVE_MANIFEST, INTERACTIVE_ZIP, interactiveDir, interactiveZipPath } from './interactive.mjs';
 
 const s = (id, extra = {}) => ({ id, titre: id, duree: 2, ...extra });
+
+test('chaque moteur interactif a son dossier et son zip ; HyperFrames reste à la racine du job', () => {
+  assert.equal(interactiveDir('/job', 'hyperframes'), '/job');
+  assert.equal(interactiveZipPath('/job', 'hyperframes'), join('/job', INTERACTIVE_ZIP));
+  assert.equal(interactiveDir('/job', 'brag'), join('/job', 'interactive-brag'));
+  assert.equal(interactiveZipPath('/job', 'raea'), join('/job', 'interactive-raea', INTERACTIVE_ZIP));
+});
 
 test('une scène interactive découpe la suite en segments par choix', () => {
   const plan = planStory({

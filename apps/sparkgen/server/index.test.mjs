@@ -626,3 +626,41 @@ test('affiner propose une durée seulement si elle est dans les bornes de scène
   const far = await (await send(app, 'POST', `/jobs/${id}/scenes/s1/refine`, { description: 'Porte' })).json();
   assert.deepEqual(far, { description: 'Une porte.' });
 });
+
+test('le storyboard interactif se lance par moteur ; un moteur inconnu, un doublon ou un fichier absent sont refusés', async () => {
+  const launches = [];
+  const withHtml = ({ jobId, jobDir }) => {
+    const sb = storyboard();
+    writeFileSync(join(jobDir, 'storyboard.json'), JSON.stringify({ ...sb, scenes: sb.scenes.map((s) => ({ ...s, html: '<div></div>' })) }));
+    endJob(jobId, 'done');
+  };
+  const startWorker = (opts) => {
+    if (opts.mode !== 'interactive') return withHtml(opts);
+    launches.push(opts);
+    return { child: { kill() {} } };
+  };
+  const app = makeApp({ startWorker }, 61);
+  const id = await doneJob(app);
+  assert.equal((await send(app, 'PATCH', `/jobs/${id}/scenes/s1`, { type: 'interactive', choix: [{ libelle: 'A', cible: 's2' }, { libelle: 'B', cible: 's2' }] })).status, 200);
+
+  assert.equal((await post(app, `/jobs/${id}/interactive?engine=zz`, {})).status, 400);
+  assert.equal((await app.request(`/api/sparkgen/jobs/${id}/interactive?engine=zz`)).status, 400);
+
+  const brag = await post(app, `/jobs/${id}/interactive?engine=brag`, {});
+  assert.equal(brag.status, 202, await brag.clone().text());
+  assert.equal((await brag.json()).engine, 'brag');
+  assert.equal(launches.length, 1);
+  assert.equal(launches[0].engine, 'brag');
+  assert.equal((await post(app, `/jobs/${id}/interactive?engine=brag`, {})).status, 409);
+
+  const hf = await post(app, `/jobs/${id}/interactive?engine=hyperframes`, {});
+  assert.equal(hf.status, 202, await hf.text());
+  assert.equal(launches.length, 2);
+  assert.equal(launches[1].engine, 'hyperframes');
+
+  const raea = await (await app.request(`/api/sparkgen/jobs/${id}/interactive?engine=raea`)).json();
+  assert.equal(raea.interactive, null);
+  const bragState = await (await app.request(`/api/sparkgen/jobs/${id}/interactive?engine=brag`)).json();
+  assert.equal(bragState.interactive.status, 'rendering');
+  assert.equal((await app.request(`/api/sparkgen/jobs/${id}/interactive/file?engine=raea`)).status, 404);
+});

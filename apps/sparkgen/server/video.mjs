@@ -15,6 +15,7 @@ const HYPERFRAMES_STATE = 'hyperframes.json';
 const BRAG_STATE = 'brag.json';
 const RAEA_STATE = 'raea.json';
 const INTERACTIVE_STATE = 'interactive.json';
+const INTERACTIVE_STATES = [INTERACTIVE_STATE, 'interactive-brag.json', 'interactive-raea.json'];
 const MP4 = 'video.mp4';
 const USAGE = 'usage.jsonl';
 
@@ -22,7 +23,7 @@ export const frameCount = (dureeSeconds) => Math.round(dureeSeconds * FPS);
 
 // Le storyboard est figé dès qu'un rendu (moteur direct, HyperFrames, Brag, raea ou interactif) est lancé.
 export const isFrozen = (jobDir) =>
-  [STATE, HYPERFRAMES_STATE, BRAG_STATE, RAEA_STATE, INTERACTIVE_STATE].some((name) => existsSync(join(jobDir, name)));
+  [STATE, HYPERFRAMES_STATE, BRAG_STATE, RAEA_STATE, ...INTERACTIVE_STATES].some((name) => existsSync(join(jobDir, name)));
 export const videoFile = (jobDir) => join(jobDir, MP4);
 
 const readState = (jobDir, name) => {
@@ -46,8 +47,10 @@ export const readBrag = (jobDir) => readState(jobDir, BRAG_STATE);
 export const writeBrag = (jobDir, state) => writeState(jobDir, BRAG_STATE, state);
 export const readRaea = (jobDir) => readState(jobDir, RAEA_STATE);
 export const writeRaea = (jobDir, state) => writeState(jobDir, RAEA_STATE, state);
-export const readInteractive = (jobDir) => readState(jobDir, INTERACTIVE_STATE);
-export const writeInteractive = (jobDir, state) => writeState(jobDir, INTERACTIVE_STATE, state);
+// État du storyboard interactif par moteur : HyperFrames garde son fichier historique.
+export const interactiveStateName = (engine = 'hyperframes') => (engine === 'hyperframes' ? INTERACTIVE_STATE : `interactive-${engine}.json`);
+export const readInteractive = (jobDir, engine) => readState(jobDir, interactiveStateName(engine));
+export const writeInteractive = (jobDir, state, engine) => writeState(jobDir, interactiveStateName(engine), state);
 
 // Un événement d'usage par appel facturé, pour le coût affiché à la fin.
 export const appendUsage = (jobDir, event) => appendFileSync(join(jobDir, USAGE), JSON.stringify(event) + '\n');

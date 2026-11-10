@@ -1,6 +1,6 @@
 // Storyboard interactif : le graphe de scènes est découpé en segments (suites linéaires rendues chacune en un MP4).
 // Un lecteur HTML autonome enchaîne les segments selon les choix. Le tout est livré dans un zip.
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
 
@@ -8,6 +8,10 @@ export const INTERACTIVE_MANIFEST = 'story.json';
 export const INTERACTIVE_PLAYER = 'index.html';
 export const INTERACTIVE_ZIP = 'interactive.zip';
 export const segmentFile = (index) => `segment-${index + 1}.mp4`;
+export const INTERACTIVE_ENGINES = ['hyperframes', 'brag', 'raea'];
+// HyperFrames garde les chemins historiques à la racine du job ; Brag et Raea ont leur dossier.
+export const interactiveDir = (jobDir, engine) => (engine === 'hyperframes' ? jobDir : join(jobDir, `interactive-${engine}`));
+export const interactiveZipPath = (jobDir, engine) => join(interactiveDir(jobDir, engine), INTERACTIVE_ZIP);
 
 // Scène sans `suivant` : la scène suivante dans la liste ; la dernière finit l'histoire.
 const nextIdOf = (scenes, index) => (scenes[index].suivant !== undefined ? scenes[index].suivant : scenes[index + 1]?.id ?? null);
@@ -265,8 +269,11 @@ export function zipStore(entries) {
   return Buffer.concat([...locals, centralDir, end]);
 }
 
-// Rendu complet : chaque segment est rendu par `render({ scenes, output })`, puis le manifeste, le lecteur et le zip sont écrits dans le job.
-export async function renderInteractive({ jobDir, plan, render, emit = () => {}, onProgress = () => {}, readFile }) {
+// Rendu complet : chaque segment est rendu par `render({ scenes, output, workDir, labels, choix })`, puis le manifeste, le lecteur et le zip sont écrits dans le dossier du moteur.
+// `choix` porte les libellés avec leur zone enregistrée (null si absente) ; `labels` n'est fourni que si une zone manque (détection).
+export async function renderInteractive({ jobDir, plan, engine = 'hyperframes', render, emit = () => {}, onProgress = () => {}, readFile }) {
+  const outDir = interactiveDir(jobDir, engine);
+  mkdirSync(outDir, { recursive: true });
   const total = plan.segments.length;
   for (const [k, seg] of plan.segments.entries()) {
     emit({ type: 'log', text: `Segment ${k + 1}/${total}` });
@@ -275,7 +282,8 @@ export async function renderInteractive({ jobDir, plan, render, emit = () => {},
     // Zones enregistrées (détection à la génération ou placement manuel) : la détection ne tourne que pour les choix qui n'en ont pas.
     const stored = seg.choix.map((c) => c.zone ?? null);
     const labels = stored.some((z) => !z) ? seg.choix.map((c) => c.libelle) : null;
-    const { zones: detected } = await render({ scenes: seg.scenes, output: join(jobDir, segmentFile(k)), labels });
+    const choix = seg.choix.map((c, i) => ({ libelle: c.libelle, zone: stored[i] }));
+    const { zones: detected } = await render({ scenes: seg.scenes, output: join(outDir, segmentFile(k)), workDir: join(outDir, `segment-${k + 1}-work`), labels, choix });
     emit({ type: 'timing', step: `segment-${k + 1}`, durationMs: Date.now() - segmentStarted });
     const zones = stored.map((z, i) => z ?? detected?.[i] ?? null);
     const missing = seg.choix.filter((_, i) => !zones[i]).map((c) => `« ${c.libelle} »`);
@@ -284,10 +292,10 @@ export async function renderInteractive({ jobDir, plan, render, emit = () => {},
     onProgress({ segment: k + 1, segments: total });
   }
   const manifest = manifestFor(plan);
-  writeFileSync(join(jobDir, INTERACTIVE_MANIFEST), JSON.stringify(manifest, null, 2));
-  writeFileSync(join(jobDir, INTERACTIVE_PLAYER), playerHtml(manifest));
+  writeFileSync(join(outDir, INTERACTIVE_MANIFEST), JSON.stringify(manifest, null, 2));
+  writeFileSync(join(outDir, INTERACTIVE_PLAYER), playerHtml(manifest));
   const files = [INTERACTIVE_PLAYER, INTERACTIVE_MANIFEST, ...plan.segments.map((_, k) => segmentFile(k))];
-  const zip = zipStore(files.map((name) => ({ name, data: readFile(join(jobDir, name)) })));
-  writeFileSync(join(jobDir, INTERACTIVE_ZIP), zip);
+  const zip = zipStore(files.map((name) => ({ name, data: readFile(join(outDir, name)) })));
+  writeFileSync(join(outDir, INTERACTIVE_ZIP), zip);
   return { segments: total };
 }

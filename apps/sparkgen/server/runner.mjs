@@ -13,9 +13,9 @@ const KILL_GRACE_MS = 10_000;
 // Variables d'environnement jamais transmises au worker (il reçoit le jeton par stdin).
 const SECRET_ENV = /SECRET|TOKEN|PASSWORD|API_KEY/i;
 
-export function workerEnv({ mode, jobDir, timeoutMs }) {
+export function workerEnv({ mode, jobDir, timeoutMs, engine }) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !SECRET_ENV.test(k)));
-  return { ...env, SPARKGEN_MODE: mode, SPARKGEN_JOB_DIR: jobDir, SPARKGEN_TIMEOUT_MS: String(timeoutMs) };
+  return { ...env, SPARKGEN_MODE: mode, SPARKGEN_JOB_DIR: jobDir, SPARKGEN_TIMEOUT_MS: String(timeoutMs), ...(engine ? { SPARKGEN_ENGINE: engine } : {}) };
 }
 
 export function killTree(child) {
@@ -33,10 +33,10 @@ export function killTree(child) {
 
 // Démarre un worker pour un job. endJob est appelé à la fin : 'done' seulement si le worker a émis
 // « done » et quitté avec le code 0. `settleJob: false` (rendu vidéo) laisse le statut du job tel quel.
-export function startWorker({ mode, jobId, jobDir, token, timeoutMs = DEFAULT_TIMEOUT_MS, settleJob = true, onEvent = () => {}, onEnd = () => {} }) {
+export function startWorker({ mode, jobId, jobDir, token, engine, timeoutMs = DEFAULT_TIMEOUT_MS, settleJob = true, onEvent = () => {}, onEnd = () => {} }) {
   if (!token) throw new Error('Jeton Copilot absent.');
   const child = spawn(process.execPath, [WORKER], {
-    env: workerEnv({ mode, jobDir, timeoutMs }),
+    env: workerEnv({ mode, jobDir, timeoutMs, engine }),
     stdio: ['pipe', 'pipe', 'inherit'],
     detached: process.platform !== 'win32',
   });

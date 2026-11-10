@@ -15,7 +15,7 @@ import { createSdkAsk, writeAtomic } from './worker.mjs';
 import { killTree, startWorker as defaultStartWorker } from './runner.mjs';
 import { averagesOf, buildRecord, byLogin, createUsageStore, summarizeUsage, toCsv, totalsOf } from './usage.mjs';
 import { appendUsage, frameCount, isFrozen, measureZones, readBrag, readHyperframes, readInteractive, readRaea, readUsageEvents, readVideo, videoFile, writeBrag, writeHyperframes, writeInteractive, writeRaea, writeVideo } from './video.mjs';
-import { INTERACTIVE_ZIP, planStory } from './interactive.mjs';
+import { INTERACTIVE_ENGINES, interactiveZipPath, planStory } from './interactive.mjs';
 import { BRAG_MP4 } from './brag.mjs';
 import { HF_MP4 } from './hyperframes.mjs';
 import { RAEA_MP4 } from './raea.mjs';
@@ -322,30 +322,39 @@ export function createApp({
     });
     if (worker?.child) workers.set(job.id, worker.child);
   }
-  function launchInteractive({ job, account, login, token }) {
+  function launchInteractive({ job, account, login, token, engine = 'hyperframes' }) {
+    const key = agentKey(job.id, `interactive-${engine}`);
     const startedAt = Date.now();
+    // Journal propre à ce moteur : « Les 3 » lance trois processus sur le même job.
+    states.set(key, { events: [], error: null });
     const worker = startWorker({
       mode: 'interactive',
+      engine,
       jobId: job.id,
       jobDir: job.dir,
       token,
       timeoutMs: INTERACTIVE_TIMEOUT_MS,
       settleJob: false,
       onEvent: (e) => {
-        if (e?.type === 'timing') addTiming(job.id, e);
-        else record(job.id, e);
+        if (e?.type === 'timing') addTiming(key, e);
+        else if (e?.type === 'usage') {
+          addUsage(key, e);
+          appendUsage(job.dir, e);
+        } else record(key, e);
       },
       onEnd: (ok) => {
-        workers.delete(job.id);
-        const state = readInteractive(job.dir);
-        if (state?.status === 'rendering') writeInteractive(job.dir, { ...state, status: 'error', error: 'Génération interrompue.' });
+        workers.delete(key);
+        const state = readInteractive(job.dir, engine);
+        if (state?.status === 'rendering') writeInteractive(job.dir, { ...state, status: 'error', error: 'Génération interrompue.' }, engine);
         const scenes = readStoryboard(job.id)?.scenes?.length ?? 0;
-        const timings = timingEvents.get(job.id) ?? {};
-        timingEvents.delete(job.id);
-        archive(buildRecord({ id: randomUUID(), account, login, kind: 'interactive', status: ok ? 'done' : 'error', scenes, events: [], durationMs: ok ? Date.now() - startedAt : null, timings }));
+        const timings = timingEvents.get(key) ?? {};
+        timingEvents.delete(key);
+        const events = usageEvents.get(key) ?? [];
+        usageEvents.delete(key);
+        archive(buildRecord({ id: randomUUID(), account, login, kind: 'interactive', status: ok ? 'done' : 'error', scenes, events, durationMs: ok ? Date.now() - startedAt : null, timings }));
       },
     });
-    if (worker?.child) workers.set(job.id, worker.child);
+    if (worker?.child) workers.set(key, worker.child);
   }
   function ownJob(c) {
     const job = getJob(c.req.param('id'));
@@ -808,7 +817,7 @@ export function createApp({
       const job = ownJob(c);
       return c.json({
         video: readVideo(job.dir),
-        usage: summarizeUsage(readUsageEvents(job.dir).filter((e) => !Object.hasOwn(AGENT_VIDEOS, e.step))),
+        usage: summarizeUsage(readUsageEvents(job.dir).filter((e) => !Object.hasOwn(AGENT_VIDEOS, e.step) && !String(e.step ?? '').startsWith('interactive-'))),
       });
     } catch (err) {
       return fail(c, err, 400);
@@ -878,10 +887,13 @@ export function createApp({
       }
     });
   }
-  // Lance la génération interactive : un MP4 par segment, puis lecteur HTML et zip. Le plan est vérifié avant le lancement.
+  // Lance le storyboard interactif d'un moteur (?engine=hyperframes|brag|raea, défaut hyperframes) : un MP4 par segment, puis lecteur HTML et zip.
+  // Le plan est vérifié avant le lancement. Chaque moteur a son état et son zip ; « Les 3 » envoie trois requêtes.
   api.post('/jobs/:id/interactive', (c) => {
     const { account, login, token } = c.get('user');
     try {
+      const engine = c.req.query('engine') ?? 'hyperframes';
+      if (!INTERACTIVE_ENGINES.includes(engine)) return c.json({ error: `Moteur inconnu : ${engine}.` }, 400);
       const job = ownJob(c);
       if (getJob(job.id).status !== 'done') return c.json({ error: 'La génération du storyboard doit être terminée.' }, 409);
       const storyboard = readStoryboard(job.id);
@@ -893,12 +905,13 @@ export function createApp({
       } catch (err) {
         return c.json({ error: err.message }, 400);
       }
-      const current = readInteractive(job.dir);
-      if (current?.status === 'done') return c.json({ error: 'Storyboard interactif déjà généré.' }, 409);
-      if (current?.status === 'rendering' && workers.has(job.id)) return c.json({ error: 'Génération interactive déjà en cours.' }, 409);
-      writeInteractive(job.dir, { status: 'rendering', startedAt: new Date().toISOString(), segment: 0, segments });
-      launchInteractive({ job, account, login, token });
-      return c.json({ status: 'rendering', segments }, 202);
+      const { label } = AGENT_VIDEOS[engine];
+      const current = readInteractive(job.dir, engine);
+      if (current?.status === 'done') return c.json({ error: `Storyboard interactif ${label} déjà généré.` }, 409);
+      if (current?.status === 'rendering' && workers.has(agentKey(job.id, `interactive-${engine}`))) return c.json({ error: `Storyboard interactif ${label} déjà en cours.` }, 409);
+      writeInteractive(job.dir, { status: 'rendering', startedAt: new Date().toISOString(), segment: 0, segments }, engine);
+      launchInteractive({ job, account, login, token, engine });
+      return c.json({ status: 'rendering', segments, engine }, 202);
     } catch (err) {
       return fail(c, err);
     }
@@ -906,21 +919,29 @@ export function createApp({
 
   api.get('/jobs/:id/interactive', (c) => {
     try {
+      const engine = c.req.query('engine') ?? 'hyperframes';
+      if (!INTERACTIVE_ENGINES.includes(engine)) return c.json({ error: `Moteur inconnu : ${engine}.` }, 400);
       const job = ownJob(c);
-      return c.json({ interactive: readInteractive(job.dir), segments: plannedSegments(readStoryboard(job.id)) });
+      return c.json({
+        interactive: readInteractive(job.dir, engine),
+        segments: plannedSegments(readStoryboard(job.id)),
+        usage: summarizeUsage(readUsageEvents(job.dir).filter((e) => e.step === `interactive-${engine}`)),
+      });
     } catch (err) {
       return fail(c, err, 400);
     }
   });
 
-  // Paquet zip : index.html (lecteur), story.json (manifeste) et les segments MP4.
+  // Paquet zip du moteur : index.html (lecteur), story.json (manifeste) et les segments MP4.
   api.get('/jobs/:id/interactive/file', (c) => {
     try {
+      const engine = c.req.query('engine') ?? 'hyperframes';
+      if (!INTERACTIVE_ENGINES.includes(engine)) return c.json({ error: `Moteur inconnu : ${engine}.` }, 400);
       const job = ownJob(c);
-      if (readInteractive(job.dir)?.status !== 'done') return c.json({ error: 'Storyboard interactif indisponible.' }, 404);
-      return c.body(readFileSync(join(job.dir, INTERACTIVE_ZIP)), 200, {
+      if (readInteractive(job.dir, engine)?.status !== 'done') return c.json({ error: 'Storyboard interactif indisponible.' }, 404);
+      return c.body(readFileSync(interactiveZipPath(job.dir, engine)), 200, {
         'Content-Type': 'application/zip',
-        'Content-Disposition': `attachment; filename="storyboard-interactif-${job.id.slice(0, 8)}.zip"`,
+        'Content-Disposition': `attachment; filename="storyboard-interactif-${engine}-${job.id.slice(0, 8)}.zip"`,
       });
     } catch (err) {
       return fail(c, err, 400);

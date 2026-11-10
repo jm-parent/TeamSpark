@@ -13,7 +13,8 @@ import { buildPlanPrompt, buildRepairPrompt, buildSceneHtmlPrompt } from './prom
 import { sanitizeHtml } from './sanitize.mjs';
 import { isZone, sameLabels, validateStoryboard } from './storyboard.mjs';
 import { measureZones, readVideo, renderVideo, writeBrag, writeHyperframes, writeInteractive, writeRaea, writeVideo } from './video.mjs';
-import { planStory, renderInteractive } from './interactive.mjs';
+import { INTERACTIVE_ENGINES, planStory, renderInteractive } from './interactive.mjs';
+import { renderSegmentAgent, SEGMENT_AGENTS } from './interactive-agent.mjs';
 import { renderSegmentHyperframes } from './hyperframes-render.mjs';
 import { HF_MP4, HF_OUTPUT, decideHyperframesPermission, describeHyperframesActivity, describeToolFailure, hyperframesPrompt } from './hyperframes.mjs';
 import { BRAG_MP4, BRAG_OUTPUT, bragPrompt } from './brag.mjs';
@@ -238,27 +239,35 @@ async function runRender({ jobDir, emit }) {
   }
 }
 
-// Storyboard interactif : un MP4 par segment linéaire, puis lecteur HTML et zip (interactive.mjs). Pas de modèle.
-async function runInteractive({ jobDir, emit }) {
+// Storyboard interactif : un MP4 par segment linéaire, puis lecteur HTML et zip (interactive.mjs). Pas de modèle pour HyperFrames ;
+// Brag et Raea montent chaque segment dans une session agent (interactive-agent.mjs).
+async function runInteractive({ jobDir, emit, engine = 'hyperframes', ask }) {
+  if (!INTERACTIVE_ENGINES.includes(engine)) throw new Error(`Moteur inconnu : ${engine}.`);
   const storyboard = readJson(join(jobDir, FILE));
   if (!Array.isArray(storyboard?.scenes) || storyboard.scenes.length === 0) throw new Error('Storyboard introuvable.');
   if (storyboard.scenes.some((s) => !s.html)) throw new Error('Maquettes incomplètes : générez toutes les scènes avant le storyboard interactif.');
   const plan = planStory({ scenes: storyboard.scenes, sorties: storyboard.sorties ?? [] });
+  const skill = SEGMENT_AGENTS[engine]?.skill;
+  const skillPath = skill ? join(process.env.SPARKGEN_SKILLS_DIR ?? '', skill) : null;
   const started = Date.now();
   const startedAt = new Date(started).toISOString();
   try {
     await renderInteractive({
       jobDir,
       plan,
+      engine,
       emit,
-      render: ({ scenes, output, labels }) => renderSegmentHyperframes({ jobDir, scenes, output, labels, emit }),
+      render: (seg) =>
+        engine === 'hyperframes'
+          ? renderSegmentHyperframes({ jobDir, scenes: seg.scenes, output: seg.output, labels: seg.labels, emit })
+          : renderSegmentAgent({ engine, scenes: seg.scenes, theme: storyboard.theme, output: seg.output, workDir: seg.workDir, choix: seg.choix, skillPath, ask, emit }),
       readFile: (path) => readFileSync(path),
-      onProgress: (p) => writeInteractive(jobDir, { status: 'rendering', startedAt, ...p }),
+      onProgress: (p) => writeInteractive(jobDir, { status: 'rendering', startedAt, ...p }, engine),
     });
-    writeInteractive(jobDir, { status: 'done', startedAt, endedAt: new Date().toISOString(), durationMs: Date.now() - started, segments: plan.segments.length });
+    writeInteractive(jobDir, { status: 'done', startedAt, endedAt: new Date().toISOString(), durationMs: Date.now() - started, segments: plan.segments.length }, engine);
     emit({ type: 'done' });
   } catch (e) {
-    writeInteractive(jobDir, { status: 'error', startedAt, error: e.message });
+    writeInteractive(jobDir, { status: 'error', startedAt, error: e.message }, engine);
     throw e;
   }
 }
@@ -299,7 +308,7 @@ async function runAgentVideo(mode, { jobDir, ask, emit }) {
 
 
 // Lance le mode demandé. Émet { type: 'error' } puis relance l'erreur en cas d'échec (le process sortira en code non nul).
-export async function runWorker({ mode, jobDir, token = '', ask, emit = defaultEmit }) {
+export async function runWorker({ mode, jobDir, token = '', ask, engine = 'hyperframes', emit = defaultEmit }) {
   const redact = (s) => (token ? String(s).replaceAll(token, '***') : String(s));
   try {
     const dir = resolve(jobDir);
@@ -308,7 +317,7 @@ export async function runWorker({ mode, jobDir, token = '', ask, emit = defaultE
     else if (mode === 'mockups') await runMockups({ jobDir: dir, ask, emit });
     else if (mode === 'render') await runRender({ jobDir: dir, emit });
     else if (Object.hasOwn(AGENT_VIDEOS, mode)) await runAgentVideo(mode, { jobDir: dir, ask, emit });
-    else if (mode === 'interactive') await runInteractive({ jobDir: dir, emit });
+    else if (mode === 'interactive') await runInteractive({ jobDir: dir, emit, engine, ask });
     else throw new Error(`Mode inconnu : ${mode}.`);
   } catch (e) {
     emit({ type: 'error', message: redact(e.message) });
@@ -407,10 +416,11 @@ async function main() {
   const token = (await new Promise((res) => createInterface({ input: process.stdin }).once('line', res))).trim();
   const jobDir = resolve(process.env.SPARKGEN_JOB_DIR ?? '');
   const mode = process.env.SPARKGEN_MODE;
+  const engine = process.env.SPARKGEN_ENGINE || 'hyperframes';
   const sdk = createSdkAsk({
     token,
     jobDir,
-    agent: Object.hasOwn(AGENT_VIDEOS, mode),
+    agent: Object.hasOwn(AGENT_VIDEOS, mode) || (mode === 'interactive' && engine !== 'hyperframes'),
     onUsage: (usage) => defaultEmit({ type: 'usage', ...usage }),
     onTiming: (timing) => defaultEmit({ type: 'timing', ...timing }),
     onActivity: (data) => {
@@ -432,7 +442,7 @@ async function main() {
 
   let code = 0;
   try {
-    await runWorker({ mode, jobDir, token, ask: sdk.ask });
+    await runWorker({ mode, jobDir, token, engine, ask: sdk.ask });
   } catch {
     code = 1;
   } finally {
