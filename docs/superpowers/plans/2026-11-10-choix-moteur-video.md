@@ -41,7 +41,8 @@ Studio ne propose qu'un moteur de rendu (Brag, qui s'appuie sur HyperFrames). L'
 - `npm run build` (tsc + vite) passe dans `apps/studio`.
 - `npm test` passe : 195 réussis, 0 échec, 2 ignorés.
 - Nouveaux tests : `engines.test.mjs`, cas raea dans `steps.test.mjs` et `guard.test.mjs`.
-- Non vérifié : rendu raea réel bout en bout dans le worker, et affichage du sélecteur dans Chrome.
+- Rendu raea réel bout en bout dans le worker Studio (`STUDIO_VIDEO_ENGINE=raea`, 10 s, 1920x1080, H.264) : OK.
+- Non vérifié : affichage du sélecteur dans Chrome.
 
 ## SparkGen (Gen) : choix du moteur avant génération
 
@@ -53,7 +54,9 @@ Studio ne propose qu'un moteur de rendu (Brag, qui s'appuie sur HyperFrames). L'
 - Le mode interactif garde son chemin actuel et ignore le sélecteur.
 - Une fois la vidéo terminée, on ne peut pas changer de moteur : le serveur répond 409 « déjà générée ».
 - Tests : `apps/sparkgen` `npm test` (184 réussis), `npm run build`, `e2e/generation.spec.ts` (4 réussis, avec un mock `brag` et un mock `estimates/sequence`).
-- Non vérifié : Brag bout en bout (durée, coût, et autorisations shell du garde-fou), build Docker de l'image (installation du skill brag), affichage du sélecteur dans Chrome.
+- Build Docker de l'image `sparkgen` (skill brag installé, `test -f` OK) : OK.
+- Brag bout en bout dans l'image (worker réel, storyboard de 3 scènes) : OK. 177 s, MP4 H.264 1280x720, 10 s, aucune permission refusée. Échecs d'outil sans conséquence sur `npx hyperframes catalog`.
+- Non vérifié : affichage du sélecteur dans Chrome.
 
 ## Hors périmètre de cette livraison
 
