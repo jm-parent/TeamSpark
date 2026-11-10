@@ -136,11 +136,11 @@ sequenceDiagram
   K->>M: analyse (README, code, diapositives…)
   M-->>K: fiche pré-remplie
   K-->>W: résultat via GET /api/jobs/:id et SSE
-  U->>W: relit, règle ton, durée, présence des images
-  W->>A: POST /api/jobs (brief + médias)
-  A->>Q: job "brag" (1 actif par compte)
-  Q->>K: spawn (jeton Copilot ou Foundry)
-  K->>M: skills spark-gen + brag (Hyperframes)
+  U->>W: relit, règle ton, durée, moteur vidéo, présence des images
+  W->>A: POST /api/jobs (brief + médias + videoEngine ; compare=1 pour les 3)
+  A->>Q: job "brag" (1 actif par compte ; compare = 3 jobs, un par moteur)
+  Q->>K: spawn (jeton Copilot ou Foundry, STUDIO_VIDEO_ENGINE)
+  K->>M: skills spark-gen + brag (brag, hyperframes ou raea selon le moteur)
   K-->>Q: project.md + brag.mp4
   Q->>P: contrôle (loadProjects, 20 Mo max, ffprobe)
   P-->>W: récap + result.zip (/api/jobs/:id/zip)

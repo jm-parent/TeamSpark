@@ -214,8 +214,9 @@ export const activeJobs = (owner) =>
     }));
 
 // Analyses et générations partagent le même plafond par compte ; les autres comptes ne sont pas concernés.
-export const atAccountLimit = (owner) =>
-  [...jobs.values()].filter((j) => j.owner === owner && (j.status === 'queued' || j.status === 'running')).length >= MAX_PER_ACCOUNT;
+// `needed` : nombre de jobs qu'on veut créer d'un coup (la comparaison en lance trois).
+export const atAccountLimit = (owner, needed = 1) =>
+  [...jobs.values()].filter((j) => j.owner === owner && (j.status === 'queued' || j.status === 'running')).length + needed > MAX_PER_ACCOUNT;
 
 // Fin de job : durée totale, fin de l'étape en cours, coût en tokens de chaque étape (les événements d'usage portent l'étape active).
 const finish = (job) => {
@@ -301,6 +302,7 @@ function start(job) {
   const env = { ...process.env, STUDIO_JOB_DIR: jobDir(job.id), STUDIO_MODE: job.kind, STUDIO_TIMEOUT_MS: String(JOB_TIMEOUT_MS) };
   for (const k of SECRETS) delete env[k];
   if (job.brief.model) env.STUDIO_MODEL = job.brief.model; // déjà validé contre la liste autorisée
+  if (job.brief.videoEngine) env.STUDIO_VIDEO_ENGINE = job.brief.videoEngine; // idem, contrôlé par availableVideoEngines
   const child = spawn(process.execPath, [WORKER], { env, stdio: ['pipe', 'pipe', 'inherit'], detached: process.platform !== 'win32' });
   child.stdin.end(job.token + '\n'); // le token ne transite ni par l'environnement ni par la ligne de commande
   delete job.token;

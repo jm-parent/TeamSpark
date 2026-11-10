@@ -6,6 +6,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { CopilotClient } from '@github/copilot-sdk';
+import { videoEngineFor } from './engines.mjs';
 import { authOptions } from './foundry.mjs';
 import { ALLOWED_HINT, createGuard } from './guard.mjs';
 import { loadProjects } from '../../teamspark/scripts/manifest.mjs';
@@ -87,27 +88,40 @@ const textPrompt = () =>
     .join('\n');
 
 // Session « vidéo » : compose et rend brag.mp4 dans brag-output/, sans toucher à la fiche.
+// Moteur choisi par l'utilisateur : brag et hyperframes passent par leur skill ; raea compose un TSX et le rend avec sa CLI.
 const videoPrompt = () => {
+  const engine = videoEngineFor(process.env.STUDIO_VIDEO_ENGINE);
   const toneArg = brief.tone ? `--tone ${JSON.stringify(brief.tone)} ` : '';
   const skill = tierFor(process.env.STUDIO_MODEL)?.skill ?? 'brag';
   const hf = hyperframesCmd();
+  const intro = {
+    brag: `Utilise le skill ${skill} sur ce dossier pour produire la vidéo.`,
+    hyperframes: 'Utilise le skill hyperframes sur ce dossier pour produire la vidéo.',
+    raea: 'Compose la vidéo sur ce dossier avec raea (moteur de rendu TSX), sans skill brag ni hyperframes.',
+  }[engine];
+  const commande = {
+    brag: `- Commande : /${skill} ${toneArg}--duration ${brief.duration} --format landscape : l'approbation avant rendu est déjà donnée. Saute l'aperçu et rends directement brag.mp4. Pour l'inspection (étape 1 de brag), le produit est décrit par le README et les captures ; la palette vient du logo et des captures.`,
+    hyperframes: `- Commande : /hyperframes --duration ${brief.duration} --format landscape : l'approbation avant rendu est déjà donnée. Saute l'aperçu et rends directement brag-output/brag.mp4. Pour l'inspection, le produit est décrit par le README et les captures ; la palette vient du logo et des captures.`,
+    raea: `- Commande : écris une seule composition brag-output/composition/piece.tsx de ${brief.duration} secondes à 30 fps (durationInFrames = ${brief.duration * 30}), 1920x1080, id "piece", exportée avec registerRoot. Lis une fois \`raea guide craft\` puis \`raea guide motion\`. Les animations ne dépendent que de useCurrentFrame() (pas d'état ni d'effet). Rends ensuite : \`cd brag-output/composition && raea render piece.tsx -o ../brag.mp4 --quality draft\`. Pour l'inspection, le produit est décrit par le README et les captures ; la palette vient du logo et des captures. N'utilise ni \`raea init\` ni \`raea add\` (réseau interdit).`,
+  }[engine];
   return [
-    `Utilise le skill ${skill} sur ce dossier pour produire la vidéo.`,
+    intro,
     contexte(),
-    `- Commande : /${skill} ${toneArg}--duration ${brief.duration} --format landscape : l'approbation avant rendu est déjà donnée. Saute l'aperçu et rends directement brag.mp4. Pour l'inspection (étape 1 de brag), le produit est décrit par le README et les captures ; la palette vient du logo et des captures.`,
+    commande,
     '- Une autre session rédige la fiche project.md après toi : ne crée ni ne modifie project.md ni _spotlight/. Laisse le résultat dans brag-output/ (brag.mp4, share-copy.txt).',
     `- Dosage des images dans les scènes : ${brief.imageUsage ?? 50}/100. Plus la valeur est basse, moins tu utilises d'images (captures, photos, illustrations) et davantage tu privilégies les autres moyens visuels ; à 50, garde un équilibre naturel ; plus elle est élevée, plus tu privilégies les images pertinentes. C'est une préférence, pas un quota : ne force pas une image dans chaque scène et évite les images décoratives ou redondantes.`,
     brief.tone && "- Applique le ton transmis à --tone au rythme, à la vitesse des transitions, au motion design, à l'ambiance et au texte ou à la narration.",
     "- Aucune musique sur la vidéo : ni musique de fond, ni bande sonore, ni effet sonore. Ne mets aucune piste audio musicale dans la composition.",
-    "- Ne réinstalle aucun skill ; si Hyperframes signale un problème, corrige-le ou omets la vidéo comme prévu par le skill.",
+    engine !== 'raea' && "- Ne réinstalle aucun skill ; si Hyperframes signale un problème, corrige-le ou omets la vidéo comme prévu par le skill.",
     `- Efficacité (temps total disponible : environ ${Math.floor(remaining() / 60_000)} minutes) :`,
-    `  * Hyperframes est déjà installé et vérifié : n'exécute ni \`doctor\` ni installation. Utilise exactement \`${hf}\` (ex. \`${hf} check\`), jamais \`@latest\` ni une autre version.`,
+    engine !== 'raea' && `  * Hyperframes est déjà installé et vérifié : n'exécute ni \`doctor\` ni installation. Utilise exactement \`${hf}\` (ex. \`${hf} check\`), jamais \`@latest\` ni une autre version.`,
     '  * Lis chaque fichier de référence des skills une seule fois ; ne relis pas ce que tu as déjà lu.',
     '  * Écris chaque fichier une seule fois ; pour corriger, modifie-le ciblé au lieu de le supprimer et de le réécrire.',
     "  * Ne sonde pas l'environnement par essais (polices, assets) : utilise `ls` sur les dossiers du skill.",
     `  * ${ALLOWED_HINT} Un refus est définitif pour cette commande : change de commande au lieu de la réessayer.`,
-    '  * Un seul `snapshot` avec tous les instants dans la même commande.',
-    `  * Rendu en arrière-plan : lance \`cd <dossier composition> && ${hf} render --quality draft --output ../brag.mp4 2>&1\` avec mode "async" et initial_wait de 5 secondes (sans \`tail\`). Puis, jusqu'à la fin du rendu, lis sa sortie avec read_bash, en attendant environ une minute entre deux lectures (\`sleep 60\`). Un seul rendu : s'il échoue, relance UNE fois avec \`--quality draft\`, pas davantage.`,
+    engine !== 'raea' && '  * Un seul `snapshot` avec tous les instants dans la même commande.',
+    engine !== 'raea' && `  * Rendu en arrière-plan : lance \`cd <dossier composition> && ${hf} render --quality draft --output ../brag.mp4 2>&1\` avec mode "async" et initial_wait de 5 secondes (sans \`tail\`). Puis, jusqu'à la fin du rendu, lis sa sortie avec read_bash, en attendant environ une minute entre deux lectures (\`sleep 60\`). Un seul rendu : s'il échoue, relance UNE fois avec \`--quality draft\`, pas davantage.`,
+    engine === 'raea' && '  * Un seul rendu raea. S\'il échoue, corrige la composition puis relance UNE fois, pas davantage.',
     brief.language === 'en' ? '- Termine par le récapitulatif demandé par le skill, en anglais. N’invente rien.' : '- Termine par le récapitulatif demandé par le skill, en français. N’invente rien.',
   ]
     .filter(Boolean)

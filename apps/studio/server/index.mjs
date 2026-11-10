@@ -24,6 +24,7 @@ import { DEFAULT_TIER, ESTIMATE } from './pricing.mjs';
 import { createJob, getJob, atAccountLimit, ACCOUNT_LIMIT_MESSAGE, hasJob, activeJobs, jobDir, newJobDir, publicView, adopt, forget, setArchiver, quotaReached } from './runner.mjs';
 import { blobContainerStore, createHistory, fsStore } from './history.mjs';
 import { CLIENT_IDS, FLOWS, createAchievements, idsForJob } from './achievements.mjs';
+import { DEFAULT_VIDEO_ENGINE, VIDEO_ENGINES, availableVideoEngines } from './engines.mjs';
 import { FeedbackError, createFeedback } from './feedback.mjs';
 import { DraftError, createDrafts } from './drafts.mjs';
 import { aggregate, createStats, toCsv } from './stats.mjs';
@@ -63,7 +64,7 @@ app.use('/api/*', async (c, next) => {
   await next();
 });
 
-app.get('/api/me', (c) => c.json({ login: c.get('user').login, name: c.get('user').name, foundry: c.get('foundryAvailable'), admin: isAdmin(c.get('user').login), engine: isFoundryToken(c.get('user').token) ? 'foundry' : 'copilot' }));
+app.get('/api/me', (c) => c.json({ login: c.get('user').login, name: c.get('user').name, foundry: c.get('foundryAvailable'), admin: isAdmin(c.get('user').login), engine: isFoundryToken(c.get('user').token) ? 'foundry' : 'copilot', videoEngines: availableVideoEngines() }));
 
 app.get('/api/quota', async (c) => {
   const user = c.get('user');
@@ -428,12 +429,19 @@ app.post(
   bodyLimit({ maxSize: (LIMITS.screens * LIMITS.screenBytes) + LIMITS.logoBytes + 1_000_000, onError: (c) => c.json({ error: 'Envoi trop volumineux.' }, 413) }),
   async (c) => {
     const user = c.get('user');
-    if (atAccountLimit(user.id)) return c.json({ error: ACCOUNT_LIMIT_MESSAGE }, 429);
 
     const form = await c.req.parseBody({ all: true });
     const screens = await readFiles(form.screens);
     asArray(form.captions).forEach((cap, i) => screens[i] && (screens[i].caption = cap));
     const [logo] = await readFiles(form.logo);
+
+    const compare = String(form.compare ?? '') === '1';
+    const requested = String(form.videoEngine || DEFAULT_VIDEO_ENGINE);
+    const engines = compare ? VIDEO_ENGINES : [requested];
+    const available = availableVideoEngines();
+    if (!VIDEO_ENGINES.includes(requested)) return c.json({ error: 'Moteur vidéo inconnu.' }, 400);
+    if (engines.some((e) => !available[e])) return c.json({ error: 'raea n’est pas installé sur ce serveur.' }, 400);
+    if (atAccountLimit(user.id, engines.length)) return c.json({ error: ACCOUNT_LIMIT_MESSAGE }, 429);
 
     let parsed;
     try {
@@ -444,17 +452,22 @@ app.post(
     }
 
     // Le brouillon d'où vient la génération donne son identifiant : l'historique suit la même session du formulaire jusqu'à l'archive.
+    // La comparaison crée des jobs neufs : elle ne reprend pas l'identifiant du brouillon.
     const sid = String(form.sessionId ?? '');
-    const id = SESSION_ID.test(sid) && sid.length >= 8 && !hasJob(sid) && !(await history.exists(sid, user.id)) ? sid : randomUUID();
-    let saved;
+    const firstId = !compare && SESSION_ID.test(sid) && sid.length >= 8 && !hasJob(sid) && !(await history.exists(sid, user.id)) ? sid : randomUUID();
+    const ids = [firstId, ...engines.slice(1).map(() => randomUUID())];
+    const saved = [];
     try {
-      saved = writeWorkspace(newJobDir(id), parsed);
+      for (const id of ids) saved.push(writeWorkspace(newJobDir(id), parsed));
     } catch (e) {
-      rmSync(jobDir(id), { recursive: true, force: true });
+      ids.forEach((id) => rmSync(jobDir(id), { recursive: true, force: true }));
       throw e;
     }
-    createJob({ id, owner: user.id, token: user.token, brief: parsed.brief, flow: FLOWS.includes(form.flow) ? form.flow : undefined, input: { shots: saved.shots, logo: saved.logo, repoContext: parsed.repoContext } });
-    return c.json({ id }, 201);
+    const flow = FLOWS.includes(form.flow) ? form.flow : undefined;
+    engines.forEach((videoEngine, i) =>
+      createJob({ id: ids[i], owner: user.id, token: user.token, brief: { ...parsed.brief, videoEngine }, flow, input: { shots: saved[i].shots, logo: saved[i].logo, repoContext: parsed.repoContext } }));
+    return c.json(compare ? { id: ids[0], ids } : { id: ids[0] }, 201);
+
   },
 );
 

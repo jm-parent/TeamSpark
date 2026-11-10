@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 export type Kind = 'tech' | 'general' | 'deck' | 'tour' | 'folder' | 'test';
 export type LogoMode = 'ai' | 'upload' | 'none';
+export type VideoEngine = 'brag' | 'hyperframes' | 'raea';
 
 export type Draft = {
   kind?: Kind;
@@ -15,6 +16,7 @@ export type Draft = {
   customTone: string;
   focus: string;
   model: string;
+  videoEngine: VideoEngine;
   repoUrl: string;
   repoContext: string;
   analysisText: string;
@@ -46,7 +48,9 @@ export const EMPTY: Draft = {
   customTone: '',
   focus: '',
   model: '',
+  videoEngine: 'brag',
   repoUrl: '',
+
   repoContext: '',
   analysisText: '',
   repoDone: false,

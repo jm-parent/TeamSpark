@@ -10,7 +10,7 @@ const SHELL_BAD = /`|\$\(|\b(curl|wget|nc|ssh|scp|powershell|pwsh|eval|env|print
 const ASSIGN_OK = /^(?!NODE_|NPM_|npm_|PATH=|LD_|BASH_|ENV=|IFS=|SHELL=|HOME=|PYTHON)[A-Za-z_]\w*=\S*$/;
 
 export const ALLOWED_HINT =
-  'Commandes permises : cd ls cat head tail wc grep find sed -n cp mv mkdir echo test which sleep zip fc-list du ffmpeg ffprobe, hyperframes (binaire direct), node <skills>/…, rm de chemins relatifs, assignations VAR=valeur ; pas de python, npm install, réseau ni sous-shell.';
+  'Commandes permises : cd ls cat head tail wc grep find sed -n cp mv mkdir echo test which sleep zip fc-list du ffmpeg ffprobe, hyperframes (binaire direct), raea render|guide|check (CLI de rendu), node <skills>/…, rm de chemins relatifs, assignations VAR=valeur ; pas de python, npm install, réseau ni sous-shell.';
 
 // Découpe aux séparateurs (&&, ||, ;, |, retour ligne) hors guillemets : grep "a\|b" reste un seul segment.
 const splitSegments = (cmd) => {
@@ -46,7 +46,7 @@ export function createGuard({ jobDir, skillsDir, log = () => {} }) {
   const readRoots = [jobDir, skillsDir, resolve(tmpdir()), resolve(homedir(), '.hyperframes')];
   const writeRoots = [jobDir, resolve(tmpdir())];
   const shellOk = new RegExp(
-    `^(timeout\\s+\\d+\\s+)?(HYPERFRAMES_\\w+=\\S+\\s+)*(cd|ls|cat|mkdir|cp|mv|echo|pwd|head|tail|wc|grep|test|which|find|zip|sleep|sed\\s+-n|fc-list|du|ffmpeg|ffprobe|npx\\s+(--yes\\s+|-y\\s+|--no-install\\s+)?hyperframes|hyperframes|node\\s+["']?${escapeRe(skillsDir)})\\b`,
+    `^(timeout\\s+\\d+\\s+)?(HYPERFRAMES_\\w+=\\S+\\s+)*(cd|ls|cat|mkdir|cp|mv|echo|pwd|head|tail|wc|grep|test|which|find|zip|sleep|sed\\s+-n|fc-list|du|ffmpeg|ffprobe|raea\\s+(render|guide|check|help)|npx\\s+(--yes\\s+|-y\\s+|--no-install\\s+)?hyperframes|hyperframes|node\\s+["']?${escapeRe(skillsDir)})\\b`,
   );
 
   const RM_OK = /^rm(\s+(-[rf]+|[\w][\w./-]*))+$/; // chemins relatifs sans « .. »

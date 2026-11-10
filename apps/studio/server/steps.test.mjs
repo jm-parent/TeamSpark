@@ -13,3 +13,9 @@ test('étapes déduites des appels d\'outils', () => {
   assert.equal(stepFromTool('bash', { command: 'timeout 590 npx -y hyperframes@0.8.152 render --output ../brag.mp4' }), 'video-render');
   assert.equal(stepFromTool('bash', { command: 'ls' }), undefined);
 });
+
+test('étapes du moteur raea et de la skill hyperframes', () => {
+  assert.equal(stepFromTool('skill', { skill: 'hyperframes' }), 'video-compose');
+  assert.equal(stepFromTool('bash', { command: 'cd brag-output/composition && raea render piece.tsx -o ../brag.mp4 --quality draft' }), 'video-render');
+  assert.equal(stepFromTool('bash', { command: 'raea check piece.tsx' }), undefined);
+});

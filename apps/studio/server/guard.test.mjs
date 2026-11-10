@@ -8,6 +8,13 @@ const skillsDir = join(process.cwd(), 'tmp-skills');
 const { guard, shellAllowed } = createGuard({ jobDir, skillsDir });
 const kind = (req) => guard(req).kind;
 
+test('shell : raea limité au rendu, pas à l\'installation', () => {
+  assert.ok(shellAllowed('cd brag-output/composition && raea render piece.tsx -o ../brag.mp4 --quality draft'));
+  assert.ok(shellAllowed('raea guide craft; raea check piece.tsx'));
+  assert.ok(!shellAllowed('raea init composition'));
+  assert.ok(!shellAllowed('raea add some-block'));
+});
+
 test('shell : outils du pipeline seulement', () => {
   assert.ok(shellAllowed('cd brag-output/composition && npx hyperframes check'));
   assert.ok(shellAllowed('npx hyperframes render --output ../brag.mp4'));

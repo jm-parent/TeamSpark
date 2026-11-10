@@ -3,10 +3,15 @@ const FILE_TOOLS = /^(create|edit|write|str_replace\w*|apply_patch)$/;
 
 export function stepFromTool(name, args) {
   const a = args && typeof args === 'object' ? args : {};
-  if (name === 'skill') return /^brag(-slim)?$/.test(String(a.skill)) ? 'plan' : undefined;
+  if (name === 'skill') {
+    const skill = String(a.skill);
+    if (/^brag(-slim)?$/.test(skill)) return 'plan';
+    if (skill === 'hyperframes') return 'video-compose';
+    return undefined;
+  }
   if (name === 'bash') {
     const cmd = String(a.command ?? '');
-    if (/hyperframes(@\S+)?\s+render/.test(cmd)) return 'video-render';
+    if (/hyperframes(@\S+)?\s+render/.test(cmd) || /\braea\s+render\b/.test(cmd)) return 'video-render';
     if (/hyperframes(@\S+)?\s+(init|add|catalog|check|lint|snapshot)/.test(cmd)) return 'video-compose';
     return undefined;
   }
