@@ -108,7 +108,11 @@ export function HistoryView({ onOpen, onBack }: { onOpen: (id: string) => Promis
           const [label, tone] = STATUS[i.status];
           return (
             <li key={i.id} className="history-item">
-              <img src={sourceUrl(i.id)} alt="" className="choix-thumb" loading="lazy" />
+              {i.kind === 'video' ? (
+                <span className="choix-thumb video-thumb" aria-hidden="true">MP4</span>
+              ) : (
+                <img src={sourceUrl(i.id)} alt="" className="choix-thumb" loading="lazy" />
+              )}
               <div className="history-main">
                 {editing?.id === i.id ? (
                   <input
@@ -132,7 +136,7 @@ export function HistoryView({ onOpen, onBack }: { onOpen: (id: string) => Promis
                 )}
                 <span className="history-meta">
                   <span className={`badge ${tone}`}>{label}</span>
-                  {[i.style?.name ?? 'Sans style', when.format(i.createdAt), i.expiresAt ? expiresIn(i.expiresAt) : null]
+                  {[i.kind === 'video' ? 'Vidéo' : (i.style?.name ?? 'Sans style'), when.format(i.createdAt), i.expiresAt ? expiresIn(i.expiresAt) : null]
                     .filter(Boolean)
                     .join(' · ')}
                 </span>

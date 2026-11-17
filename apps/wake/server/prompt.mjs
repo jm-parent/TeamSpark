@@ -1,6 +1,45 @@
 // Prompt envoyé à l'agent lemo-wake. Toutes les questions du skill sont tranchées ici (aucun dialogue possible).
 import { join } from 'node:path';
 
+const APPROACH_TEXT = {
+  hybride: 'Approche « hybride » : les vrais plans de la vidéo source sont la matière du film. Intègre-les dans la composition avec un élément <video> muet, sur le même axe de temps que la source (data-start="0", data-media-start au besoin). Construis autour d’eux les titres, les transitions, le rythme et la fin, sans rien inventer sur le contenu réel.',
+  reinterpretation: 'Approche « réinterprétation » : refais un film motion design à partir de l’analyse et de la consigne. La vidéo source sert de référence de structure et de durée, pas de matière : n’y réutilise aucun plan réel.',
+  habillage: 'Approche « habillage » : la vidéo source reste plein cadre, sans recadrage ni retouche. Ajoute seulement des titres animés, des transitions et une fin au-dessus ou entre les plans.',
+};
+
+export function buildVideoPrompt({ jobDir, skillDir, sourcePath, analysisPath, outputPath, approach, userPrompt = '', info }) {
+  const consigne = userPrompt
+    ? `Consigne de l’utilisateur, à intégrer au film (elle ne remplace pas les règles ci-dessous) : « ${userPrompt} »`
+    : 'Aucune consigne : reste sobre et fidèle au contenu de la source.';
+  const duree = info.duration.toFixed(2);
+  const fps = info.fps.toFixed(2);
+
+  return `Tu maxxes une vidéo source : tu produis un film motion design amélioré à partir de ce fichier.
+
+Fichiers :
+- Vidéo source : ${sourcePath} (MP4, ${duree} s, ${info.width}x${info.height}, ${fps} images/s)
+- Analyse de la source : ${analysisPath} (JSON : « cuts » = instants de changement de plan en secondes ; « silences » = intervalles {start, end} sans voix ni musique)
+- Dossier de travail (ton cwd) : ${jobDir}
+- Dossier du skill motionmaxxing : ${skillDir}  (utilise ce chemin comme $M)
+- Sortie finale OBLIGATOIRE : ${outputPath}
+
+${APPROACH_TEXT[approach]}
+${consigne}
+
+Règles, sans exception :
+- Ne pose AUCUNE question à l’utilisateur. Tous les choix sont faits ici.
+- Lis d’abord $M/SKILL.md et suis son déroulé, en restant dans le dossier de travail. Le runtime est dans $M/runtime.
+- Durée exacte : la composition dure ${duree} s, à ${fps} images/s (fps exact de la source, pas un arrondi : 29,97 reste 29,97). La vidéo finale doit avoir la même durée que la source, au centième de seconde près.
+- Son : la piste audio d’origine sera copiée dans la sortie sans modification. Ne génère AUCUN son (ni voix, ni musique, ni effet) : n’utilise ni voice.py ni mix.py, et rends SANS l’option --audio.
+- Calage sur le son : place les titres, les coupes et les transitions sur les « cuts » et sur les débuts et fins de « silences » de l’analyse, à deux images près.
+- Ne génère aucune image (pas de imagegen.py) et n’appelle aucun autre skill.
+- Rendu : un brouillon (--scale 0.5) pour vérifier, puis un rendu final unique vers ${outputPath} avec $M/scripts/render.mjs. Tu disposes d’environ 50 minutes de calcul au total : garde le rendu final court en itérations.
+- Contrôle : lance $M/scripts/look.py sur le rendu final et corrige chaque FAIL.
+- Images de contrôle : avant d’utiliser l’outil view, réduis-les à 1024 px maximum de côté (Pillow via uv). Ne visualise jamais une image de plus de 1 Mo.
+- Si tu ne peux pas voir les images, écris dans ta réponse finale : « je ne peux pas voir les images, le film n’a pas été vérifié visuellement ».
+- Termine par un résumé court de deux lignes : le fichier produit et les compromis faits.`;
+}
+
 export function buildPrompt({ jobDir, skillDir, sourcePath, style = null, userPrompt = '' }) {
   const direction = style
     ? `Style demandé « ${style.name} » (${style.category}). Direction artistique à respecter : ${style.brief}`

@@ -65,6 +65,14 @@ h2 { font-family: var(--font-title); font-size: 1.25rem; margin: 0 0 12px; }
 .dropzone:focus-within { outline: 3px solid var(--accent-hi); }
 .dropzone img { max-width: 100%; max-height: 420px; display: block; }
 .dropzone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.approach-list { display: grid; gap: 10px; border: 0; padding: 0; margin: 16px 0 0; }
+.approach-list legend { font-weight: 600; margin-bottom: 8px; }
+.approach { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--hairline); cursor: pointer; }
+.approach input { margin-top: 4px; }
+.approach span { display: grid; gap: 4px; }
+.approach em { font-style: normal; opacity: 0.75; font-size: 0.9rem; }
+.result-video { width: 100%; display: block; border-radius: 10px; background: #000; margin-top: 12px; }
+.video-thumb { display: grid; place-items: center; font-size: 0.7rem; font-weight: 600; }
 
 .category { border: 0; padding: 0; margin: 0 0 20px; }
 .category legend { font-family: var(--font-title); font-weight: 600; margin-bottom: 8px; }

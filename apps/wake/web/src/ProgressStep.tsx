@@ -79,7 +79,9 @@ export function ProgressStep({ job, onRetry }: Props) {
   return (
     <section className="pane">
       <PaneHead title="Le projecteur tourne">
-        {job.style ? `Style : ${job.style.name}.` : 'Sans style.'} Comptez plusieurs minutes. Vous pouvez quitter la page : la
+        {job.kind === 'video'
+          ? 'Vidéo en cours de maxxage : comptez jusqu’à une heure.'
+          : `${job.style ? `Style : ${job.style.name}.` : 'Sans style.'} Comptez plusieurs minutes.`} Vous pouvez quitter la page : la
         génération continue et se retrouve dans l’Historique.
       </PaneHead>
 

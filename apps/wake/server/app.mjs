@@ -19,6 +19,7 @@ import {
   publicJob,
   removeJob,
   renameJob,
+  renderPath,
   setJobStatus,
   TITLE_MAX,
   videoPath,
@@ -29,6 +30,7 @@ import { fitSource } from './source.mjs';
 import { convertToWebp } from './webp.mjs';
 import { writeZip } from './zip.mjs';
 import { QA_TEXT } from './qa.mjs';
+import { analyzeVideo, APPROACHES, checkVideo, MAX_VIDEO_BYTES, probeVideo, remuxAudio, VIDEO_TIMEOUT_MS, verifyMaxxed } from './video.mjs';
 import { existsSync } from 'node:fs';
 
 import { DEFAULT_MODEL, isKnownModel } from './models.mjs';
@@ -41,6 +43,8 @@ export const MAX_PROMPT_CHARS = 1500;
 const MIME_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 // Le skill lemo-wake n'est pas vendu dans le dépôt : son dossier est fourni par l'environnement.
 const SKILL_DIR = process.env.WAKE_SKILL_DIR ? resolve(process.env.WAKE_SKILL_DIR) : null;
+// Skill motionmaxxing (vidéos), épinglé par SHA dans le Dockerfile.
+const MOTION_DIR = process.env.WAKE_MOTION_DIR ? resolve(process.env.WAKE_MOTION_DIR) : null;
 const JOBS_DIR = resolve(process.env.WAKE_JOBS_DIR ?? '.jobs');
 
 export const githubToken = () => process.env.WAKE_GITHUB_TOKEN || process.env.GH_TOKEN || '';
@@ -52,9 +56,14 @@ export function createApp({
   improver = improveDescription,
   convertWebp = convertToWebp,
   prepareSource = fitSource,
+  probe = probeVideo,
+  analyze = analyzeVideo,
+  remux = remuxAudio,
+  verify = verifyMaxxed,
   token = githubToken,
   jobsDir = JOBS_DIR,
   skillDir = SKILL_DIR,
+  motionDir = MOTION_DIR,
   currentUser = session,
 } = {}) {
   const app = new Hono();
@@ -67,8 +76,9 @@ export function createApp({
     return !job.owner || ownerOf(await currentUser(c)) === job.owner ? job : null;
   };
 
-  // Nom des fichiers téléchargés, ex. wake-<style>-<id8>.webp.
-  const downloadName = (job, ext) => `wake-${job.style?.slug ?? 'sans-style'}-${job.id.slice(0, 8)}.${ext}`;
+  // Nom des fichiers téléchargés, ex. wake-<style>-<id8>.webp ; une vidéo maxxée est nommée wake-maxxed-<id8>.mp4.
+  const downloadName = (job, ext) =>
+    job.kind === 'video' ? `wake-maxxed-${job.id.slice(0, 8)}.${ext}` : `wake-${job.style?.slug ?? 'sans-style'}-${job.id.slice(0, 8)}.${ext}`;
 
   const sendFile = async (c, job, path, type, ext) => {
     const headers = { 'Content-Type': type, 'Cache-Control': 'no-store' };
@@ -130,6 +140,43 @@ export function createApp({
     }
   });
 
+  // Événements du worker : étapes d'outils, usage des modèles, erreurs.
+  const workerEvents = (job, usage) => (event) => {
+    if (event.type === 'tool') job.tracker.observe(event.name, event.args);
+    if (event.type === 'usage') usage.push(event.data);
+    if (event.type === 'error') {
+      job.tracker.log(`Erreur : ${event.message}`);
+      setJobStatus(job.id, 'running', event.message);
+    }
+  };
+
+  // Fin commune aux deux types de job : post-traitement propre au type (WebP ou son), puis statut et statistiques.
+  const completeJob = async (job, { ok, message, model, usage, postProcess }) => {
+    let finalOk = ok;
+    let finalMessage = ok ? null : message;
+    if (ok) {
+      try {
+        await postProcess();
+        job.tracker.finish();
+      } catch (err) {
+        finalOk = false;
+        finalMessage = err.message;
+      }
+    }
+    setJobStatus(job.id, finalOk ? 'done' : 'error', finalMessage);
+    const stat = buildJobStat({
+      id: job.id,
+      kind: job.kind,
+      model,
+      status: finalOk ? 'done' : 'error',
+      createdAt: job.createdAt,
+      endedAt: Date.now(),
+      steps: job.tracker.snapshot(finalOk),
+      usage,
+    });
+    return writeJobStat(job.dir, stat).catch((err) => job.tracker.log(`Statistiques non écrites : ${err.message}`));
+  };
+
   app.post('/api/wake/jobs', async (c) => {
     const form = await c.req.formData().catch(() => null);
     const image = form?.get('image');
@@ -181,39 +228,22 @@ export function createApp({
         sourcePath,
         prompt: consigne,
         model,
-        onEvent: (event) => {
-          if (event.type === 'tool') job.tracker.observe(event.name, event.args);
-          if (event.type === 'usage') usage.push(event.data);
-          if (event.type === 'error') {
-            job.tracker.log(`Erreur : ${event.message}`);
-            setJobStatus(job.id, 'running', event.message);
-          }
-        },
-        onEnd: async (ok, message) => {
-          let finalOk = ok;
-          let finalMessage = ok ? null : message;
-          if (ok) {
-            job.tracker.log('Conversion en WebP animé');
-            try {
-              await convertWebp(videoPath(job), webpPath(job));
-              job.tracker.finish();
-            } catch (err) {
-              finalOk = false;
-              finalMessage = `Conversion WebP impossible : ${err.message}`;
-            }
-          }
-          setJobStatus(job.id, finalOk ? 'done' : 'error', finalMessage);
-          const stat = buildJobStat({
-            id: job.id,
+        onEvent: workerEvents(job, usage),
+        onEnd: (ok, message) =>
+          completeJob(job, {
+            ok,
+            message,
             model,
-            status: finalOk ? 'done' : 'error',
-            createdAt: job.createdAt,
-            endedAt: Date.now(),
-            steps: job.tracker.snapshot(finalOk),
             usage,
-          });
-          return writeJobStat(job.dir, stat).catch((err) => job.tracker.log(`Statistiques non écrites : ${err.message}`));
-        },
+            postProcess: async () => {
+              job.tracker.log('Conversion en WebP animé');
+              try {
+                await convertWebp(videoPath(job), webpPath(job));
+              } catch (err) {
+                throw new Error(`Conversion WebP impossible : ${err.message}`);
+              }
+            },
+          }),
       });
     } catch (err) {
       setJobStatus(job.id, 'error', err.message);
@@ -221,6 +251,100 @@ export function createApp({
     }
     return c.json(publicJob(job), 202);
   });
+
+  // Vidéo source (MP4) maxxée : analyse ffmpeg, puis le skill motionmaxxing rend un film dont le son est celui de la source.
+  app.post('/api/wake/video-jobs', async (c) => {
+    const form = await c.req.formData().catch(() => null);
+    const video = form?.get('video');
+    const approach = String(form?.get('approach') ?? '');
+    if (!APPROACHES.includes(approach)) return c.json({ error: 'Approche inconnue.' }, 400);
+    if (!(video instanceof File)) return c.json({ error: 'Vidéo manquante.' }, 400);
+    if (video.type !== 'video/mp4' && !video.name.toLowerCase().endsWith('.mp4')) {
+      return c.json({ error: 'Format non pris en charge (MP4 uniquement).' }, 400);
+    }
+    if (video.size > MAX_VIDEO_BYTES) return c.json({ error: 'Vidéo trop lourde (500 Mo maximum).' }, 413);
+    const consigne = String(form?.get('prompt') ?? '').trim();
+    if (consigne.length > MAX_PROMPT_CHARS) {
+      return c.json({ error: `Consigne trop longue (${MAX_PROMPT_CHARS} caractères maximum).` }, 400);
+    }
+    const model = String(form?.get('model') ?? DEFAULT_MODEL);
+    if (!isKnownModel(model)) return c.json({ error: 'Modèle inconnu.' }, 400);
+    const jeton = token();
+    if (!jeton) return c.json({ error: 'Jeton GitHub absent : définir WAKE_GITHUB_TOKEN.' }, 503);
+    if (!motionDir) return c.json({ error: 'Skill motionmaxxing absent : définir WAKE_MOTION_DIR.' }, 503);
+    const owner = ownerOf(await currentUser(c));
+    if (activeJob()) return c.json({ error: 'Une génération est déjà en cours.' }, 409);
+
+    const upload = join(tmpdir(), `wake-upload-${randomUUID()}.mp4`);
+    await writeFile(upload, Buffer.from(await video.arrayBuffer()));
+    let info;
+    try {
+      info = await probe(upload);
+    } catch (err) {
+      await rm(upload, { force: true });
+      if (err.code === 'ENOENT') return c.json({ error: 'Traitement vidéo indisponible sur le serveur (ffprobe absent).' }, 500);
+      return c.json({ error: 'Vidéo illisible ou non prise en charge.' }, 400);
+    }
+    const refus = checkVideo(info);
+    if (refus) {
+      await rm(upload, { force: true });
+      return c.json({ error: refus }, 400);
+    }
+
+    const job = createJob({ jobsDir, owner, prompt: consigne, model, kind: 'video', approach, title: `Vidéo : ${video.name.replace(/\.mp4$/i, '').slice(0, 60)}` });
+    const sourcePath = join(job.dir, 'source.mp4');
+    const analysisPath = join(job.dir, 'analysis.json');
+    try {
+      await copyFile(upload, sourcePath);
+      await analyze(sourcePath, analysisPath, info);
+    } catch (err) {
+      setJobStatus(job.id, 'error', `Analyse de la vidéo impossible : ${err.message}`);
+      return c.json({ error: `Analyse de la vidéo impossible : ${err.message}` }, 500);
+    } finally {
+      await rm(upload, { force: true });
+    }
+
+    setJobStatus(job.id, 'running');
+    const usage = [];
+    try {
+      startJob({
+        token: jeton,
+        jobDir: job.dir,
+        skillDir: motionDir,
+        style: null,
+        sourcePath,
+        prompt: consigne,
+        model,
+        mode: 'video',
+        approach,
+        analysisPath,
+        outputPath: renderPath(job),
+        timeoutMs: VIDEO_TIMEOUT_MS,
+        onEvent: workerEvents(job, usage),
+        onEnd: (ok, message) =>
+          completeJob(job, {
+            ok,
+            message,
+            model,
+            usage,
+            postProcess: async () => {
+              job.tracker.log('Assemblage du son d’origine');
+              await remux(renderPath(job), sourcePath, videoPath(job), { hasAudio: Boolean(info.audioCodec) });
+              const refusFinal = await verify(sourcePath, videoPath(job));
+              if (refusFinal) {
+                await rm(videoPath(job), { force: true });
+                throw new Error(refusFinal);
+              }
+            },
+          }),
+      });
+    } catch (err) {
+      setJobStatus(job.id, 'error', err.message);
+      return c.json({ error: err.message }, 500);
+    }
+    return c.json(publicJob(job), 202);
+  });
+
 
   app.get('/api/wake/jobs/:id', async (c) => {
     const job = await ownJob(c);

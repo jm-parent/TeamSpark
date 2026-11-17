@@ -12,6 +12,15 @@ export interface Step {
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'error';
 
+export type VideoApproach = 'hybride' | 'reinterpretation' | 'habillage';
+
+// Libellés et explications affichés pour chaque approche de « Maxxer cette vidéo ».
+export const VIDEO_APPROACHES: { id: VideoApproach; title: string; description: string }[] = [
+  { id: 'hybride', title: 'Hybride (recommandée)', description: 'Vos plans réels sont la matière : titres, transitions et fin sont construits autour.' },
+  { id: 'reinterpretation', title: 'Réinterprétation', description: 'Un film motion design refait à partir de l’analyse. La vidéo sert de référence.' },
+  { id: 'habillage', title: 'Habillage', description: 'La vidéo reste plein cadre ; on ajoute des titres animés, des transitions et une fin.' },
+];
+
 export interface PackageState {
   status: 'running' | 'done' | 'error';
   progress: number;
@@ -22,6 +31,8 @@ export interface PackageState {
 export interface Job {
   id: string;
   title: string;
+  kind: 'image' | 'video';
+  approach: VideoApproach | null;
   status: JobStatus;
   error: string | null;
   style: { slug: string; name: string } | null;
@@ -36,6 +47,7 @@ export interface Job {
 export interface HistoryItem {
   id: string;
   title: string;
+  kind: 'image' | 'video';
   status: JobStatus;
   style: { slug: string; name: string } | null;
   createdAt: number;
@@ -153,11 +165,25 @@ export async function deleteHistory(id: string): Promise<void> {
   if (!response.ok) throw new Error(await readError(response));
 }
 
+export async function createVideoJob(video: File, approach: VideoApproach, prompt: string, model: ModelId): Promise<Job> {
+  const body = new FormData();
+  body.append('video', video);
+  body.append('approach', approach);
+  body.append('model', model);
+  if (prompt.trim()) body.append('prompt', prompt.trim());
+  const response = await fetch(`${BASE}/video-jobs`, { method: 'POST', body });
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
 export const webpUrl = (id: string) => `${BASE}/jobs/${encodeURIComponent(id)}/webp`;
 export const downloadWebpUrl = (id: string) => `${webpUrl(id)}?download=1`;
 export const packageUrl = (id: string) => `${BASE}/jobs/${encodeURIComponent(id)}/package`;
 export const downloadPackageUrl = (id: string) => `${packageUrl(id)}?download=1`;
 export const sourceUrl = (id: string) => `${BASE}/jobs/${encodeURIComponent(id)}/source`;
+// Une vidéo maxxée est servie par la route MP4 de tout job (images : animated.mp4 ; vidéos : la version avec son d'origine).
+export const mp4Url = (id: string) => `${BASE}/jobs/${encodeURIComponent(id)}/video`;
+export const downloadMp4Url = (id: string) => `${mp4Url(id)}?download=1`;
 
 export async function startPackage(id: string): Promise<Job> {
   const response = await fetch(`${BASE}/jobs/${encodeURIComponent(id)}/package`, { method: 'POST' });

@@ -17,6 +17,13 @@ const RULES = [
   [5, /ffmpeg|encode|mp4/i],
 ];
 
+export const VIDEO_STEPS = ['Analyse de la vidéo', 'Conception du film', 'Rendu des images', 'Assemblage du son'];
+const VIDEO_RULES = [
+  [1, /DIRECTOR|index\.html|scene|scène|hybride|reinterpret|habillage/i],
+  [2, /render\.mjs|frame|rendu/i],
+];
+export const createVideoProgressTracker = () => createProgressTracker(VIDEO_STEPS, VIDEO_RULES);
+
 // Lire un fichier ne lance aucune étape : seules les actions comptent.
 const PASSIVE_TOOL = /^(view|read|grep|glob|list)/i;
 // Contenus écrits par l'agent : leur texte ne doit pas déclencher une étape.
@@ -37,11 +44,11 @@ function signalOf(name, args) {
 const LOG_LINES = 150;
 const LINE_CHARS = 200;
 
-export function createProgressTracker() {
+export function createProgressTracker(steps = STEPS, rules = RULES) {
   let current = 0;
-  const startedAt = STEPS.map(() => null);
-  const endedAt = STEPS.map(() => null);
-  const logs = STEPS.map(() => []);
+  const startedAt = steps.map(() => null);
+  const endedAt = steps.map(() => null);
+  const logs = steps.map(() => []);
   startedAt[0] = Date.now();
 
   const note = (line) => {
@@ -53,7 +60,7 @@ export function createProgressTracker() {
       const text = signalOf(name, args);
       if (!PASSIVE_TOOL.test(name)) {
         let next = current;
-        for (const [index, pattern] of RULES) {
+        for (const [index, pattern] of rules) {
           if (index > next && pattern.test(text)) next = index;
         }
         if (next > current) {
@@ -71,7 +78,7 @@ export function createProgressTracker() {
       endedAt[current] ??= Date.now();
     },
     snapshot(finished = false) {
-      return STEPS.map((label, index) => ({
+      return steps.map((label, index) => ({
         label,
         state: finished || index < current ? 'done' : index === current ? 'active' : 'pending',
         startedAt: startedAt[index],

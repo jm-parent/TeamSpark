@@ -225,6 +225,14 @@
   /* ---------- 3. Consigne ---------- */
   .field { display: grid; gap: 8px; }
   .field label, .field legend { font-weight: 600; }
+  .approach-list { display: grid; gap: 10px; border: 0; padding: 0; margin: 0; }
+  .approach-list legend { font-weight: 600; margin-bottom: 8px; }
+  .approach { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); cursor: pointer; }
+  .approach[data-selected] { border-color: var(--beam); background: var(--plate-3); }
+  .approach input { margin-top: 4px; accent-color: var(--beam); }
+  .approach span { display: grid; gap: 4px; }
+  .approach em { color: var(--muted); font-style: normal; font-size: 0.9rem; }
+  .result-video { width: 100%; display: block; border-radius: 10px; background: #000; }
   .prompt-box {
     position: relative; border-radius: 14px; background: var(--plate-2); border: 1px solid var(--line);
     transition: border-color 0.2s, box-shadow 0.2s;

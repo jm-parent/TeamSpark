@@ -1,11 +1,11 @@
 // Worker Wake : pilote lemo-wake via le SDK Copilot pour un job. Une ligne JSON par événement sur stdout.
 // Ne jamais attendre session.idle (il ne vient pas toujours) : on surveille le fichier de sortie et l'activité.
-import { appendFileSync, statSync } from 'node:fs';
+import { appendFileSync, readFileSync, statSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { join } from 'node:path';
 import { CopilotClient } from '@github/copilot-sdk';
 import { createPermissionGate } from './permissions.mjs';
-import { buildPrompt } from './prompt.mjs';
+import { buildPrompt, buildVideoPrompt } from './prompt.mjs';
 import { DEFAULT_MODEL } from './models.mjs';
 import { createSkillsDir, removeSkillsDir } from './skills.mjs';
 import { runQa } from './qa.mjs';
@@ -23,8 +23,11 @@ const model = process.env.WAKE_MODEL || DEFAULT_MODEL;
 const timeoutMs = Number(process.env.WAKE_TIMEOUT_MS ?? 25 * 60_000);
 const IDLE_AFTER_OUTPUT_MS = Number(process.env.WAKE_IDLE_AFTER_OUTPUT_MS ?? 2 * 60_000);
 const WATCH_EVERY_MS = 5_000;
-const OUTPUT = join(jobDir, 'out', 'animated.mp4');
+const mode = process.env.WAKE_MODE || 'image';
+const OUTPUT = process.env.WAKE_OUTPUT_PATH || join(jobDir, 'out', 'animated.mp4');
 const sourcePath = process.env.WAKE_SOURCE_PATH;
+const analysisPath = process.env.WAKE_ANALYSIS_PATH;
+const approach = process.env.WAKE_APPROACH;
 let skillsDir = null;
 
 function readToken() {
@@ -56,7 +59,7 @@ async function main() {
   let finished = false;
   let lastActivity = Date.now();
   let timer = null;
-  skillsDir = createSkillsDir(skillDir);
+  skillsDir = mode === 'video' ? createSkillsDir(skillDir, 'motionmaxxing') : createSkillsDir(skillDir);
 
   const finish = async (ok, message) => {
     if (finished) return;
@@ -65,7 +68,7 @@ async function main() {
     await session.disconnect().catch(() => {});
     await client.stop().catch(() => {});
     removeSkillsDir(skillsDir);
-    if (ok) await runQa({ jobDir, skillDir, sourcePath }).catch((err) => console.error(`qa : ${err.message}`));
+    if (ok && mode === 'image') await runQa({ jobDir, skillDir, sourcePath }).catch((err) => console.error(`qa : ${err.message}`));
     await (ok ? emit({ type: 'done' }) : emit({ type: 'error', message: message ?? 'Échec.' }));
     process.exit(ok ? 0 : 1);
   };
@@ -103,7 +106,19 @@ async function main() {
     if (now - started > timeoutMs) return finish(outputReady(), outputReady() ? null : 'Délai dépassé sans vidéo.');
   }, WATCH_EVERY_MS);
 
-  await session.send({ prompt: buildPrompt({ jobDir, skillDir, sourcePath, style, userPrompt }) });
+  const prompt = mode === 'video'
+    ? buildVideoPrompt({
+      jobDir,
+      skillDir,
+      sourcePath,
+      analysisPath,
+      outputPath: OUTPUT,
+      approach,
+      userPrompt,
+      info: JSON.parse(readFileSync(analysisPath, 'utf8')).source,
+    })
+    : buildPrompt({ jobDir, skillDir, sourcePath, style, userPrompt });
+  await session.send({ prompt });
 }
 
 main().catch(async (error) => {

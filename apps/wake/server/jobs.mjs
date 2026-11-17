@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createProgressTracker, STEPS } from './progress.mjs';
+import { createProgressTracker, createVideoProgressTracker, STEPS, VIDEO_STEPS } from './progress.mjs';
 import { STATS_FILE } from './stats.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -21,13 +21,14 @@ const defaultTitle = (style, prompt) =>
 const steps = (job) => job.tracker?.snapshot(job.status === 'done') ?? job.steps;
 
 function saveMeta(job) {
-  const { id, owner, title, style, prompt, model, status, error, createdAt, endedAt } = job;
+  const { id, owner, title, style, prompt, model, kind, approach, status, error, createdAt, endedAt } = job;
   const target = join(job.dir, META_FILE);
-  writeFileSync(`${target}.tmp`, JSON.stringify({ id, owner, title, style, prompt, model, status, error, createdAt, endedAt, steps: steps(job) }));
+  writeFileSync(`${target}.tmp`, JSON.stringify({ id, owner, title, style, prompt, model, kind, approach, status, error, createdAt, endedAt, steps: steps(job) }));
   renameSync(`${target}.tmp`, target);
 }
 
-export function createJob({ jobsDir, style, owner = null, prompt = '', model = null }) {
+// kind : 'image' (photo animée) ou 'video' (vidéo source maxxée). Une vidéo n'a pas de style ni de WebP.
+export function createJob({ jobsDir, style, owner = null, prompt = '', model = null, kind = 'image', approach = null, title = null }) {
   const id = randomUUID();
   const dir = join(jobsDir, id);
   mkdirSync(join(dir, 'out'), { recursive: true });
@@ -35,7 +36,9 @@ export function createJob({ jobsDir, style, owner = null, prompt = '', model = n
     id,
     dir,
     owner,
-    title: defaultTitle(style, prompt),
+    kind,
+    approach,
+    title: title ?? defaultTitle(style, prompt),
     style: style ? { slug: style.slug, name: style.name } : null,
     prompt,
     model,
@@ -43,7 +46,7 @@ export function createJob({ jobsDir, style, owner = null, prompt = '', model = n
     error: null,
     createdAt: Date.now(),
     endedAt: null,
-    tracker: createProgressTracker(),
+    tracker: kind === 'video' ? createVideoProgressTracker() : createProgressTracker(),
   };
   jobs.set(id, job);
   saveMeta(job);
@@ -67,7 +70,8 @@ export function loadJobs(jobsDir) {
       continue;
     }
     const job = { ...meta, id, dir: join(jobsDir, id), tracker: null };
-    job.steps ??= STEPS.map((label) => ({ label, state: 'pending', startedAt: null, endedAt: null, log: [] }));
+    job.kind ??= 'image';
+    job.steps ??= (job.kind === 'video' ? VIDEO_STEPS : STEPS).map((label) => ({ label, state: 'pending', startedAt: null, endedAt: null, log: [] }));
     jobs.set(id, job);
     if (isLive(job)) {
       job.status = 'error';
@@ -83,6 +87,8 @@ export const getJob = (id) => (isJobId(id) ? jobs.get(id) ?? null : null);
 export const activeJob = () => [...jobs.values()].find(isLive) ?? null;
 
 export const videoPath = (job) => join(job.dir, 'out', 'animated.mp4');
+// Rendu brut d'un job vidéo (sans son) ; videoPath reçoit la version finale avec le son d'origine.
+export const renderPath = (job) => join(job.dir, 'out', 'picture.mp4');
 export const webpPath = (job) => join(job.dir, 'out', 'animated.webp');
 export const packagePath = (job) => join(job.dir, 'out', 'package.zip');
 
@@ -136,6 +142,7 @@ export function listJobs(owner, now = Date.now()) {
     .map((job) => ({
       id: job.id,
       title: job.title,
+      kind: job.kind,
       status: job.status,
       style: job.style,
       createdAt: job.createdAt,
@@ -150,6 +157,8 @@ export function publicJob(job) {
   return {
     id: job.id,
     title: job.title,
+    kind: job.kind,
+    approach: job.approach,
     status: job.status,
     error: job.error,
     style: job.style,

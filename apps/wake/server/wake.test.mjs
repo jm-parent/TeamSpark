@@ -11,12 +11,13 @@ import { decideRequest } from './permissions.mjs';
 import { createSkillsDir, removeSkillsDir } from './skills.mjs';
 import { createProgressTracker, STEPS } from './progress.mjs';
 import { createApp as creerAppReelle } from './app.mjs';
-import { buildPrompt } from './prompt.mjs';
+import { buildPrompt, buildVideoPrompt } from './prompt.mjs';
 import { workerEnv } from './runner.mjs';
 import { DEFAULT_MODEL, MODELS, isKnownModel } from './models.mjs';
 import { aggregate, buildJobStat, readJobStats, STATS_FILE, writeJobStat } from './stats.mjs';
 import { isAdmin, parseLogins } from './admin.mjs';
 import { listJobs, RETENTION_MS } from './jobs.mjs';
+import { checkVideo, remuxAudio, VIDEO_TIMEOUT_MS, verifyMaxxed } from './video.mjs';
 
 const jobDir = join(tmpdir(), 'wake-job');
 const skillDir = join(tmpdir(), 'wake-skill');
@@ -757,3 +758,104 @@ test('un fichier qui n’est pas une image est refusé en 400 et ne crée aucun 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('une vidéo est acceptée jusqu’à 240 s, en MP4 avec une piste vidéo, et refusée sinon', () => {
+  const mp4 = { format: 'mov,mp4,m4a,3gp,3g2,mj2', duration: 240, width: 1920, height: 1080, hasVideo: true };
+  assert.equal(checkVideo(mp4), null);
+  assert.match(checkVideo({ ...mp4, duration: 240.5 }), /240 s/);
+  assert.match(checkVideo({ ...mp4, format: 'matroska,webm' }), /MP4/);
+  assert.match(checkVideo({ ...mp4, hasVideo: false }), /piste vidéo/);
+});
+
+test('le prompt vidéo fixe la durée exacte, interdit de générer le son et cale le film sur l’analyse', () => {
+  const prompt = buildVideoPrompt({
+    jobDir: 'J', skillDir: 'M', sourcePath: 'S.mp4', analysisPath: 'A.json', outputPath: 'O.mp4',
+    approach: 'hybride', userPrompt: '', info: { duration: 12.5, width: 1280, height: 720, fps: 30 },
+  });
+  assert.ok(prompt.includes('12.50 s'));
+  assert.ok(prompt.includes('copiée dans la sortie sans modification'));
+  assert.ok(prompt.includes('rends SANS l’option --audio'));
+  assert.ok(prompt.includes('Approche « hybride »'));
+  assert.ok(prompt.includes('O.mp4'));
+  assert.ok(prompt.includes('« cuts »'));
+});
+
+test('le remux garde le son d’origine à l’identique, et le contrôle refuse une durée ou un son différent', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-video-'));
+  try {
+    const source = join(dir, 'source.mp4');
+    const picture = join(dir, 'picture.mp4');
+    const court = join(dir, 'court.mp4');
+    const autreSon = join(dir, 'autre-son.mp4');
+    const sortie = join(dir, 'out.mp4');
+    const ff = (args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
+    ff(['-f', 'lavfi', '-i', 'testsrc2=size=320x240:rate=25:duration=2', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-c:v', 'libx264', '-c:a', 'aac', source]);
+    ff(['-f', 'lavfi', '-i', 'color=c=red:size=320x240:rate=25:duration=2', '-c:v', 'libx264', '-an', picture]);
+    ff(['-f', 'lavfi', '-i', 'color=c=red:size=320x240:rate=25:duration=1', '-c:v', 'libx264', '-an', court]);
+    ff(['-f', 'lavfi', '-i', 'color=c=red:size=320x240:rate=25:duration=2', '-f', 'lavfi', '-i', 'sine=frequency=880:duration=2', '-c:v', 'libx264', '-c:a', 'aac', autreSon]);
+
+    await remuxAudio(picture, source, sortie, { hasAudio: true });
+    assert.equal(await verifyMaxxed(source, sortie), null);
+    assert.match(await verifyMaxxed(source, court), /Durée/);
+    // Vidéo plus courte que le son : le conteneur dure autant que le son, mais la piste vidéo doit être refusée.
+    const courtAvecSon = join(dir, 'court-avec-son.mp4');
+    await remuxAudio(court, source, courtAvecSon, { hasAudio: true });
+    assert.match(await verifyMaxxed(source, courtAvecSon), /Durée/);
+    assert.match(await verifyMaxxed(source, autreSon), /son/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('l’API vidéo refuse un non-MP4 ou une vidéo trop longue sans lancer de worker, puis la vidéo maxxée remplace le rendu', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-api-video-'));
+  try {
+    let launched = null;
+    let info = null;
+    const app = creerAppReelle({
+      startJob: (opts) => { launched = opts; },
+      token: () => 'jeton-test',
+      skillDir: null,
+      motionDir: '/skills/motionmaxxing',
+      jobsDir: dir,
+      probe: async () => info,
+      analyze: async (_source, out) => writeFileSync(out, '{}'),
+      remux: async (_picture, _source, output) => writeFileSync(output, 'mp4'),
+      verify: async () => null,
+    });
+    const envoi = (file) => {
+      const body = new FormData();
+      body.append('video', file);
+      body.append('approach', 'hybride');
+      return app.request('/api/wake/video-jobs', { method: 'POST', body });
+    };
+    const mp4 = (nom = 'clip.mp4') => new File([new Uint8Array([1, 2, 3])], nom, { type: 'video/mp4' });
+
+    assert.equal((await envoi(new File(['x'], 'a.png', { type: 'image/png' }))).status, 400);
+    info = { format: 'mov,mp4', duration: 241, width: 1280, height: 720, hasVideo: true, audioCodec: 'aac', fps: 30 };
+    const trop = await envoi(mp4());
+    assert.equal(trop.status, 400);
+    assert.match((await trop.json()).error, /240 s/);
+    assert.equal(launched, null);
+    assert.deepEqual(readdirSync(dir), []);
+
+    info = { format: 'mov,mp4', duration: 12, width: 1280, height: 720, hasVideo: true, audioCodec: 'aac', fps: 30 };
+    const res = await envoi(mp4());
+    assert.equal(res.status, 202);
+    const job = await res.json();
+    assert.equal(job.kind, 'video');
+    assert.equal(job.approach, 'hybride');
+    assert.equal(launched.mode, 'video');
+    assert.equal(launched.skillDir, '/skills/motionmaxxing');
+    assert.equal(launched.timeoutMs, VIDEO_TIMEOUT_MS);
+    assert.ok(launched.outputPath.endsWith('picture.mp4'));
+
+    await launched.onEnd(true, null);
+    const fini = await (await app.request(`/api/wake/jobs/${job.id}`)).json();
+    assert.equal(fini.status, 'done');
+    assert.equal(fini.hasVideo, true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+

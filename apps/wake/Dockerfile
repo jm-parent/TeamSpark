@@ -59,6 +59,7 @@ ENV NODE_ENV=production \
     WAKE_PORT=3003 \
     WAKE_JOBS_DIR=/data/wake-jobs \
     WAKE_SKILL_DIR=/opt/lemo-wake/skills/wake \
+    WAKE_MOTION_DIR=/opt/motionmaxxing \
     LEMO_WAKE_MODELS=/data/wake-models \
     CHROME=/usr/local/bin/wake-chrome
 
@@ -72,6 +73,16 @@ RUN for s in depth encode inpaint livephoto measure new_project qa reset segment
     done
 
 RUN test -f "$WAKE_SKILL_DIR/SKILL.md" && test -f "$WAKE_SKILL_DIR/scripts/models.py"
+
+# Skill motionmaxxing (vidéos maxxées) : clone épinglé par SHA, sans dépendance npm. Chrome (CHROME_PATH) et ffmpeg viennent de l'image de base.
+ARG MOTIONMAXXING_REF=8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c
+RUN git init -q /opt/motionmaxxing \
+ && cd /opt/motionmaxxing \
+ && git remote add origin https://github.com/Tejashmakwana/motionmaxxing \
+ && git fetch -q --depth 1 origin "${MOTIONMAXXING_REF}" \
+ && git checkout -q FETCH_HEAD \
+ && chmod -R a+rX /opt/motionmaxxing \
+ && test -f /opt/motionmaxxing/SKILL.md && test -f /opt/motionmaxxing/scripts/render.mjs
 
 EXPOSE 3003
 CMD ["node", "apps/wake/server/index.mjs"]

@@ -12,7 +12,7 @@ web
 Internal Sparks team members (inferred: marketing, communication, creative roles) who turn a still photo into a stylised animated photo for content or presentations. Occasional use, desktop browser.
 
 ## Product Purpose
-Wake turns a still image into an animated photo (WebP, optional MP4 package) in an artistic style chosen from a catalogue, guided by an optional prompt and a Claude model. A generation takes several minutes and runs server-side; the user can leave and come back via the history.
+Wake turns a still image into an animated photo (WebP, optional MP4 package) in an artistic style chosen from a catalogue, guided by an optional prompt and a Claude model. It also maxxes an uploaded MP4 video: a motionmaxxing skill rebuilds it as a motion-design film, with the original soundtrack kept unchanged. A generation takes several minutes and runs server-side; the user can leave and come back via the history.
 
 ## Positioning
 Photo-to-motion with a curated style catalogue and an AI-rewritten scene prompt, inside the Sparks internal suite.
@@ -22,6 +22,7 @@ Five-step flow, fixed order (confirmed by the user): Image → Style → Consign
 
 ## Capabilities and Constraints
 - JPEG, PNG, WebP up to 15 MB.
+- Video (tab « Vidéo ») : MP4 up to 240 s and 500 MB. « Maxxer cette vidéo » takes one of three approaches (Hybride by default, Réinterprétation, Habillage) and an optional prompt. The result is an MP4 with the original audio copied bit for bit, and its video track has the same duration as the source. Generation can take up to one hour.
 - Style catalogue grouped by category, each style has a glyph icon, name and summary; "Sans style" is a valid choice.
 - Models: Haiku 5.5, Sonnet 5.5 (default), Opus 5.5.
 - Generation steps stream logs; failures show the failing step.

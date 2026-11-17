@@ -6,7 +6,7 @@ import ShinyText from './bits/ShinyText';
 import { Backdrop, type Ambiance } from './Backdrop';
 import { switchUi, UI_LABEL } from './uiMode';
 
-export type Vue = 'parcours' | 'historique' | 'stats';
+export type Vue = 'parcours' | 'video' | 'historique' | 'stats';
 
 type Account = { login: string; name?: string; admin?: boolean };
 
@@ -105,6 +105,7 @@ export function AppShell({
   const me = useMe();
   const tabs: [Vue, string][] = [
     ['parcours', 'Créer'],
+    ['video', 'Vidéo'],
     ['historique', 'Historique'],
     ...(me?.admin ? [['stats', 'Statistiques'] as [Vue, string]] : []),
   ];

@@ -6,13 +6,15 @@ import { SANS_STYLE, SANS_STYLE_NAME, StyleStep } from './StyleStep';
 import { ConsigneStep } from './ConsigneStep';
 import { ProgressStep } from './ProgressStep';
 import { ResultStep } from './ResultStep';
+import { VideoView } from './VideoView';
+import { VIDEO_JOB_KEY } from '../useVideoJob';
 import { AppShell } from './AppShell';
 import { ChoixPanel, type Choix, type EtapeChoix } from './ChoixPanel';
 import { StatsView } from './StatsView';
 import { HistoryView } from './HistoryView';
 
 type Phase = 'upload' | 'style' | 'consigne' | 'progress' | 'result';
-type Vue = 'parcours' | 'stats' | 'historique';
+type Vue = 'parcours' | 'stats' | 'historique' | 'video';
 
 const ETAPE_DE_PHASE: Record<Phase, number> = { upload: 0, style: 1, consigne: 2, progress: 3, result: 4 };
 
@@ -130,7 +132,7 @@ export function App() {
 
   const avantGeneration = phase === 'upload' || phase === 'style' || phase === 'consigne';
 
-  const pages = { onStats: () => setVue('stats'), onHistory: () => setVue('historique') };
+  const pages = { onStats: () => setVue('stats'), onHistory: () => setVue('historique'), onVideo: () => setVue('video') };
 
   if (vue === 'stats') {
     return (
@@ -146,10 +148,24 @@ export function App() {
         <HistoryView
           onBack={() => setVue('parcours')}
           onOpen={async (id) => {
-            reprendre(await fetchJob(id));
+            const ouvert = await fetchJob(id);
+            if (ouvert.kind === 'video') {
+              localStorage.setItem(VIDEO_JOB_KEY, id);
+              setVue('video');
+              return;
+            }
+            reprendre(ouvert);
             setVue('parcours');
           }}
         />
+      </AppShell>
+    );
+  }
+
+  if (vue === 'video') {
+    return (
+      <AppShell etape={null} page="Vidéo" {...pages}>
+        <VideoView />
       </AppShell>
     );
   }

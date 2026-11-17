@@ -27,12 +27,14 @@ export function AppShell({
   page,
   onStats,
   onHistory,
+  onVideo,
   children,
 }: {
   etape: number | null;
   page?: string;
   onStats?: () => void;
   onHistory?: () => void;
+  onVideo?: () => void;
   children: ReactNode;
 }) {
   const me = useMe();
@@ -74,6 +76,20 @@ export function AppShell({
                 onLogout={logout}
                 items={(close) => (
                   <>
+                    {onVideo && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          close();
+                          onVideo();
+                        }}
+                      >
+                        <AccountIcon>
+                          <path d="M4 6h11v12H4zM15 10l5-3v10l-5-3" />
+                        </AccountIcon>
+                        Vidéo
+                      </button>
+                    )}
                     {onHistory && (
                       <button
                         type="button"

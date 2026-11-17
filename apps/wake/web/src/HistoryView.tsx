@@ -140,7 +140,7 @@ export function HistoryView({ onOpen }: { onOpen: (id: string) => Promise<void> 
                       <strong className="history-title">{i.title}</strong>
                     )}
                     <span className="history-meta">
-                      {[i.style?.name ?? 'Sans style', when.format(i.createdAt), i.expiresAt ? expiresIn(i.expiresAt) : null]
+                      {[i.kind === 'video' ? 'Vidéo' : (i.style?.name ?? 'Sans style'), when.format(i.createdAt), i.expiresAt ? expiresIn(i.expiresAt) : null]
                         .filter(Boolean)
                         .join(' · ')}
                     </span>

@@ -11,9 +11,10 @@ const finite = (v) => (Number.isFinite(v) ? v : null);
 const average = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
 
 // steps : snapshot du tracker ; usage : événements `usage` reçus du worker (un par appel au modèle).
-export function buildJobStat({ id, model, status, createdAt, endedAt, steps, usage }) {
+export function buildJobStat({ id, kind = 'image', model, status, createdAt, endedAt, steps, usage }) {
   return {
     id,
+    kind,
     model,
     status,
     createdAt,

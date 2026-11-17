@@ -6,6 +6,8 @@ import { SANS_STYLE, SANS_STYLE_NAME, StyleStep } from './StyleStep';
 import { ConsigneStep } from './ConsigneStep';
 import { ProgressStep } from './ProgressStep';
 import { ResultStep } from './ResultStep';
+import { VideoView } from './VideoView';
+import { VIDEO_JOB_KEY } from './useVideoJob';
 import { AppShell, type Vue } from './AppShell';
 import type { Ambiance } from './Backdrop';
 import { ChoixPanel, type Choix, type EtapeChoix } from './ChoixPanel';
@@ -174,13 +176,27 @@ export function App() {
     );
   }
 
+  if (vue === 'video') {
+    return (
+      <AppShell vue={vue} onVue={ouvrirVue} ambiance={ambiance}>
+        <VideoView />
+      </AppShell>
+    );
+  }
+
   if (vue === 'historique') {
     return (
       <AppShell vue={vue} onVue={ouvrirVue} ambiance={ambiance}>
         <Suspense fallback={<div className="skeleton" style={{ height: 320 }} />}>
           <HistoryView
             onOpen={async (id) => {
-              reprendre(await fetchJob(id));
+              const ouvert = await fetchJob(id);
+              if (ouvert.kind === 'video') {
+                localStorage.setItem(VIDEO_JOB_KEY, id);
+                ouvrirVue('video');
+                return;
+              }
+              reprendre(ouvert);
               setRun((r) => r + 1);
               ouvrirVue('parcours');
             }}

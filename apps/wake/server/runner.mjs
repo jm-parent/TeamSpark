@@ -13,7 +13,7 @@ const KILL_GRACE_MS = 10_000;
 // Variables d'environnement jamais transmises au worker (il reçoit le jeton par stdin).
 const SECRET_ENV = /SECRET|TOKEN|PASSWORD|API_KEY/i;
 
-export function workerEnv({ jobDir, skillDir, sourcePath, style, prompt = '', model = DEFAULT_MODEL, timeoutMs }) {
+export function workerEnv({ jobDir, skillDir, sourcePath, style, prompt = '', model = DEFAULT_MODEL, timeoutMs, mode = 'image', approach = '', analysisPath = '', outputPath = '' }) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !SECRET_ENV.test(k)));
   return {
     ...env,
@@ -24,6 +24,12 @@ export function workerEnv({ jobDir, skillDir, sourcePath, style, prompt = '', mo
     WAKE_USER_PROMPT: prompt,
     WAKE_MODEL: model,
     WAKE_TIMEOUT_MS: String(timeoutMs),
+    WAKE_MODE: mode,
+    WAKE_APPROACH: approach,
+    WAKE_ANALYSIS_PATH: analysisPath,
+    WAKE_OUTPUT_PATH: outputPath,
+    // motionmaxxing lit CHROME_PATH ; Wake fournit CHROME (utilisé par lemo-wake).
+    CHROME_PATH: process.env.CHROME_PATH || process.env.CHROME || '',
   };
 }
 
@@ -42,10 +48,10 @@ export function killTree(child) {
 
 // Démarre le worker d'un job. onEnd(ok, message) est appelé une seule fois :
 // ok seulement si le worker a émis « done » et quitté avec le code 0.
-export function startWorker({ token, jobDir, skillDir, sourcePath, style, prompt = '', model = DEFAULT_MODEL, timeoutMs = DEFAULT_TIMEOUT_MS, onEvent = () => {}, onEnd = () => {} }) {
+export function startWorker({ token, jobDir, skillDir, sourcePath, style, prompt = '', model = DEFAULT_MODEL, timeoutMs = DEFAULT_TIMEOUT_MS, mode, approach, analysisPath, outputPath, onEvent = () => {}, onEnd = () => {} }) {
   if (!token) throw new Error('Jeton GitHub absent.');
   const child = spawn(process.execPath, [WORKER], {
-    env: workerEnv({ jobDir, skillDir, sourcePath, style, prompt, model, timeoutMs }),
+    env: workerEnv({ jobDir, skillDir, sourcePath, style, prompt, model, timeoutMs, mode, approach, analysisPath, outputPath }),
     stdio: ['pipe', 'pipe', 'inherit'],
     detached: process.platform !== 'win32',
   });
