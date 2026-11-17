@@ -29,6 +29,7 @@ ${consigne}
 Règles, sans exception :
 - Ne pose AUCUNE question à l’utilisateur. Tous les choix sont faits ici.
 - Lis d’abord $M/SKILL.md et suis son déroulé, en restant dans le dossier de travail. Le runtime est dans $M/runtime.
+- Outils : n’appelle pas providers.sh (le shell « bash » n’est pas autorisé) ; vérifie les dépendances avec « node --version », « ffmpeg -version » et « python3 --version ».
 - Durée exacte : la composition dure ${duree} s, à ${fps} images/s (fps exact de la source, pas un arrondi : 29,97 reste 29,97). La vidéo finale doit avoir la même durée que la source, au centième de seconde près.
 - Son : la piste audio d’origine sera copiée dans la sortie sans modification. Ne génère AUCUN son (ni voix, ni musique, ni effet) : n’utilise ni voice.py ni mix.py, et rends SANS l’option --audio.
 - Calage sur le son : place les titres, les coupes et les transitions sur les « cuts » et sur les débuts et fins de « silences » de l’analyse, à deux images près.

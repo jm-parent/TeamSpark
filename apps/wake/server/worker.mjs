@@ -15,6 +15,14 @@ const emit = (event) =>
   new Promise((resolve) => process.stdout.write(`${JSON.stringify(event)}\n`, resolve));
 console.log = console.error;
 
+// Une erreur non interceptée (ex. dans un écouteur d'événements du SDK) arrêtait le worker sans message : on la signale.
+const fatal = (error) => {
+  appendFileSync(join(process.env.WAKE_JOB_DIR ?? '.', 'worker-error.log'), `${new Date().toISOString()} ${error?.stack ?? error}\n`);
+  emit({ type: 'error', message: String(error?.message ?? error).slice(0, 300) }).finally(() => process.exit(1));
+};
+process.on('uncaughtException', fatal);
+process.on('unhandledRejection', fatal);
+
 const jobDir = process.env.WAKE_JOB_DIR;
 const skillDir = process.env.WAKE_SKILL_DIR;
 const style = JSON.parse(process.env.WAKE_STYLE ?? '{}');

@@ -46,23 +46,37 @@ export function killTree(child) {
   setTimeout(() => signal('SIGKILL'), KILL_GRACE_MS).unref();
 }
 
+// Message d'échec quand le worker s'arrête sans avoir émis d'erreur : code, signal et dernière ligne de stderr.
+export function describeExit(code, signal, stderrTail = '') {
+  const derniere = String(stderrTail).split('\n').map((l) => l.trim()).filter(Boolean).pop() ?? '';
+  const etat = `code ${code ?? '—'}${signal ? `, signal ${signal}` : ''}`;
+  return `La génération a échoué : le worker s'est arrêté (${etat})${derniere ? ` — ${derniere.slice(0, 300)}` : ''}.`;
+}
+
 // Démarre le worker d'un job. onEnd(ok, message) est appelé une seule fois :
 // ok seulement si le worker a émis « done » et quitté avec le code 0.
 export function startWorker({ token, jobDir, skillDir, sourcePath, style, prompt = '', model = DEFAULT_MODEL, timeoutMs = DEFAULT_TIMEOUT_MS, mode, approach, analysisPath, outputPath, onEvent = () => {}, onEnd = () => {} }) {
   if (!token) throw new Error('Jeton GitHub absent.');
   const child = spawn(process.execPath, [WORKER], {
     env: workerEnv({ jobDir, skillDir, sourcePath, style, prompt, model, timeoutMs, mode, approach, analysisPath, outputPath }),
-    stdio: ['pipe', 'pipe', 'inherit'],
+    stdio: ['pipe', 'pipe', 'pipe'],
     detached: process.platform !== 'win32',
   });
 
   let sawDone = false;
   let lastError = null;
   let settled = false;
+  let stderrTail = '';
   const timer = setTimeout(() => {
     lastError = 'Délai dépassé.';
     killTree(child);
   }, timeoutMs + KILL_GRACE_MS);
+
+  // stderr du worker : gardé pour expliquer une fin sans erreur, et recopié dans les logs du conteneur.
+  child.stderr.on('data', (chunk) => {
+    stderrTail = (stderrTail + chunk).slice(-2000);
+    process.stderr.write(chunk);
+  });
 
   createInterface({ input: child.stdout }).on('line', (line) => {
     let event;
@@ -80,15 +94,18 @@ export function startWorker({ token, jobDir, skillDir, sourcePath, style, prompt
   child.stdin.on('error', () => {});
   child.stdin.end(`${token}\n`);
 
-  const finish = (code) => {
+  const finish = (code, signal = null) => {
     if (settled) return;
     settled = true;
     clearTimeout(timer);
     const ok = code === 0 && sawDone;
-    onEnd(ok, ok ? null : lastError ?? 'La génération a échoué.');
+    onEnd(ok, ok ? null : lastError ?? describeExit(code, signal, stderrTail));
   };
-  child.on('error', () => finish(1));
-  child.on('close', (code) => finish(code));
+  child.on('error', (err) => {
+    stderrTail += `\n${err.message}`;
+    finish(1);
+  });
+  child.on('close', (code, signal) => finish(code, signal));
 
   return { child };
 }
