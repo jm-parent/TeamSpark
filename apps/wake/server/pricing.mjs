@@ -9,8 +9,9 @@ const RATES_USD_PER_MILLION = {
   'claude-opus-5.5': { input: 4, output: 20 },
 };
 
-export function costEur(model, inputTokens = 0, outputTokens = 0) {
-  const rate = RATES_USD_PER_MILLION[model];
+// Le SDK peut renvoyer un nom de modèle absent des tarifs (ex. claude-sonnet-5) : on retombe alors sur le modèle de la génération.
+export function costEur(model, inputTokens = 0, outputTokens = 0, fallbackModel = null) {
+  const rate = RATES_USD_PER_MILLION[model] ?? RATES_USD_PER_MILLION[fallbackModel];
   if (!rate) return { low: 0, mid: 0, high: 0 };
   const mid = ((inputTokens * rate.input + outputTokens * rate.output) / 1_000_000) * USD_TO_EUR;
   return { low: mid * (1 - SPREAD), mid, high: mid * (1 + SPREAD) };

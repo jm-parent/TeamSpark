@@ -67,7 +67,7 @@ export function aggregate(stats) {
     let apiMs = 0;
     for (const run of runs) {
       for (const u of run.usage ?? []) {
-        const c = costEur(u.model, u.inputTokens, u.outputTokens);
+        const c = costEur(u.model, u.inputTokens, u.outputTokens, run.model);
         cost.low += c.low;
         cost.mid += c.mid;
         cost.high += c.high;
