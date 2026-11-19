@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CATEGORIES, STYLES } from './styles.mjs';
 import { improveMessage, IMPROVE_SYSTEM } from './improve.mjs';
-import { decideRequest } from './permissions.mjs';
+import { decideRequest, unattendedInput } from './permissions.mjs';
+import { buildTree, toMarkdown } from './logs.mjs';
 import { createSkillsDir, removeSkillsDir } from './skills.mjs';
 import { createProgressTracker, STEPS } from './progress.mjs';
 import { createApp as creerAppReelle } from './app.mjs';
@@ -187,6 +188,55 @@ test('chaque étape garde son journal et ses horodatages', () => {
   assert.ok(steps[5].startedAt && steps[5].endedAt === null);
   tracker.finish();
   assert.ok(tracker.snapshot(true)[5].endedAt);
+});
+
+test('une étape sautée par la progression est marquée sautée, et les étapes traversées ne restent pas en attente', () => {
+  const tracker = createProgressTracker();
+  tracker.observe('view', { path: 'image' });
+  tracker.observe('bash', { command: 'ffmpeg encode mp4' });
+  const steps = tracker.snapshot();
+  assert.equal(steps[1].skipped, true);
+  assert.equal(steps[1].state, 'done');
+  assert.equal(steps[0].skipped, false);
+  assert.equal(steps[5].skipped, false);
+});
+
+test('une question de l’agent reçoit une réponse immédiate, sans attendre un utilisateur', () => {
+  const answer = unattendedInput({ question: 'Quel format ?' });
+  assert.equal(typeof answer.answer, 'string');
+  assert.ok(answer.answer.length > 0);
+  assert.equal(answer.wasFreeform, true);
+});
+
+test('l’arborescence range chaque appel dans son étape, avec sa durée et son résultat, et sort en Markdown', () => {
+  const at = (ms) => new Date(ms).toISOString();
+  const job = {
+    id: 'abcdef12-0000-4000-8000-000000000000', title: 'Test', kind: 'video', status: 'done', error: null,
+    createdAt: 0, endedAt: 600_000,
+    steps: [
+      { label: 'Analyse', state: 'done', startedAt: 1_000, endedAt: 5_000, skipped: false },
+      { label: 'Conception', state: 'done', startedAt: null, endedAt: null, skipped: true },
+      { label: 'Rendu', state: 'done', startedAt: 5_000, endedAt: 600_000, skipped: false },
+    ],
+  };
+  const events = [
+    { type: 'tool', ts: at(2_000), callId: 'c1', name: 'view', args: { path: 'a.md' } },
+    { type: 'tool', ts: at(6_000), callId: 'c2', name: 'bash', args: { command: 'node render.mjs' } },
+    { type: 'tool_done', ts: at(36_000), callId: 'c2', success: true, durationMs: 30_000 },
+    { type: 'tool', ts: at(37_000), callId: 'c3', name: 'read_bash', args: { shellId: '12' } },
+    { type: 'error', ts: at(38_000), message: 'quota' },
+  ];
+  const tree = buildTree(job, events);
+  assert.equal(tree.job.totalMs, 600_000);
+  assert.equal(tree.steps[0].durationMs, 4_000);
+  assert.deepEqual(tree.steps[0].calls.map((c) => c.name), ['view']);
+  assert.deepEqual(tree.steps[2].calls.map((c) => [c.name, c.durationMs, c.success]), [['bash', 30_000, true], ['read_bash', null, null]]);
+  assert.equal(tree.steps[1].skipped, true);
+  const md = toMarkdown(tree);
+  assert.ok(md.includes('Conception — sautée'));
+  assert.ok(md.includes('`node render.mjs`'));
+  assert.ok(md.includes('en cours'));
+  assert.ok(md.includes('Erreur : quota'));
 });
 
 test('l’API répond aux cas d’erreur sans lancer de worker', async () => {
@@ -724,6 +774,36 @@ test('au démarrage, les jobs sont rechargés du disque et un job interrompu pas
   }
 });
 
+test('l’export des logs d’un job donne l’arborescence en Markdown et le journal complet en JSON, au propriétaire seulement', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-logs-'));
+  try {
+    const id = '2b9c1d2e-3f40-4a51-8b62-7c83d94e5f60';
+    const t0 = Date.now() - 60_000;
+    mkdirSync(join(dir, id, 'out'), { recursive: true });
+    const steps = STEPS.map((label, i) => ({ label, state: 'done', skipped: i === 1, startedAt: i === 0 ? t0 : null, endedAt: i === 0 ? t0 + 60_000 : null, log: [] }));
+    writeFileSync(join(dir, id, 'meta.json'), JSON.stringify({ owner: 'logs', title: 'Export', style: null, status: 'done', createdAt: t0, endedAt: t0 + 60_000, steps }));
+    const events = [
+      { type: 'tool', ts: new Date(t0 + 1_000).toISOString(), callId: 'c1', name: 'bash', args: { command: 'node render.mjs' } },
+      { type: 'tool_done', ts: new Date(t0 + 6_000).toISOString(), callId: 'c1', success: true, durationMs: 5_000 },
+    ];
+    writeFileSync(join(dir, id, 'events.jsonl'), `${events.map((e) => JSON.stringify(e)).join('\n')}\n`);
+
+    const app = createApp({ startJob: () => assert.fail('ne doit pas être appelé'), token: () => '', skillDir: null, jobsDir: dir, currentUser: async () => ({ id: 'logs' }) });
+    const md = await app.request(`/api/wake/jobs/${id}/logs?format=md`);
+    assert.equal(md.status, 200);
+    const texte = await md.text();
+    assert.match(texte, /`node render\.mjs`/);
+    assert.ok(texte.includes(`${STEPS[1]} — sautée`));
+    const json = await (await app.request(`/api/wake/jobs/${id}/logs`)).json();
+    assert.equal(json.events.length, 2);
+    assert.equal(json.steps[0].calls[0].durationMs, 5_000);
+    const autre = createApp({ startJob: () => assert.fail('ne doit pas être appelé'), token: () => '', skillDir: null, jobsDir: dir, currentUser: async () => ({ id: 'autre' }) });
+    assert.equal((await autre.request(`/api/wake/jobs/${id}/logs`)).status, 404);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('une génération finie depuis plus de 7 jours disparaît de l’historique', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'wake-expire-'));
   let launched = null;
@@ -790,14 +870,18 @@ test('une vidéo est acceptée jusqu’à 240 s, en MP4 avec une piste vidéo, e
 test('le prompt vidéo fixe la durée exacte, interdit de générer le son et cale le film sur l’analyse', () => {
   const prompt = buildVideoPrompt({
     jobDir: 'J', skillDir: 'M', sourcePath: 'S.mp4', analysisPath: 'A.json', outputPath: 'O.mp4',
-    approach: 'hybride', userPrompt: '', info: { duration: 12.5, width: 1280, height: 720, fps: 30 },
+    approach: 'hybride', userPrompt: '', info: { duration: 12.5, width: 1280, height: 720, fps: 30 }, deadline: '2026-11-19T16:00:00.000Z',
   });
+  assert.ok(prompt.includes('2026-11-19T16:00:00.000Z'));
+  assert.ok(prompt.includes('un seul brouillon'));
   assert.ok(prompt.includes('12.50 s'));
   assert.ok(prompt.includes('copiée dans la sortie sans modification'));
   assert.ok(prompt.includes('rends SANS l’option --audio'));
   assert.ok(prompt.includes('Approche « hybride »'));
   assert.ok(prompt.includes('O.mp4'));
   assert.ok(prompt.includes('« cuts »'));
+  assert.ok(prompt.includes('initial_wait'));
+  assert.ok(prompt.includes('read_bash'));
 });
 
 test('le remux garde le son d’origine à l’identique, et le contrôle refuse une durée ou un son différent', async () => {

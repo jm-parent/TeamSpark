@@ -25,6 +25,7 @@ import {
   videoPath,
   webpPath,
 } from './jobs.mjs';
+import { buildTree, readJournal, toMarkdown } from './logs.mjs';
 import { startWorker } from './runner.mjs';
 import { fitSource } from './source.mjs';
 import { convertToWebp } from './webp.mjs';
@@ -379,6 +380,24 @@ export function createApp({
     const job = await ownJob(c);
     if (!job || job.package?.status !== 'done') return c.json({ error: 'Package indisponible.' }, 404);
     return sendFile(c, job, packagePath(job), 'application/zip', 'zip');
+  });
+
+  // Journal du job : arborescence des étapes et des appels avec durées. Le JSON contient aussi le journal complet.
+  app.get('/api/wake/jobs/:id/logs', async (c) => {
+    const job = await ownJob(c);
+    if (!job) return c.json({ error: 'Job introuvable.' }, 404);
+    const events = await readJournal(job.dir);
+    const tree = buildTree({ ...publicJob(job), createdAt: job.createdAt, endedAt: job.endedAt }, events);
+    const format = c.req.query('format') === 'md' ? 'md' : 'json';
+    c.header('Content-Disposition', `attachment; filename="wake-logs-${job.id.slice(0, 8)}.${format}"`);
+    c.header('Cache-Control', 'no-store');
+    if (format === 'md') {
+      c.header('Content-Type', 'text/markdown; charset=utf-8');
+      return c.body(toMarkdown(tree));
+    }
+    c.header('Content-Type', 'application/json; charset=utf-8');
+    const workerError = await readFile(join(job.dir, 'worker-error.log'), 'utf8').catch(() => null);
+    return c.body(JSON.stringify({ ...tree, events, workerError }, null, 2));
   });
 
   // Historique du compte : générations en cours à rejoindre, terminées à rouvrir (7 jours).

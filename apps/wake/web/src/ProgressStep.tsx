@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Alert02Icon, Tick02Icon } from '@hugeicons/core-free-icons';
-import type { Job, Step } from './api';
+import { logsUrl, type Job, type Step } from './api';
 import AnimatedList from './bits/AnimatedList';
 import CountUp from './bits/CountUp';
 import DecryptedText from './bits/DecryptedText';
@@ -116,6 +116,16 @@ export function ProgressStep({ job, onRetry }: Props) {
           </button>
         </div>
       )}
+
+      <div className="log-export">
+        <span>Journal :</span>
+        <a className="btn btn-sm" href={logsUrl(job.id, 'md')} download>
+          Arborescence (.md)
+        </a>
+        <a className="btn btn-sm" href={logsUrl(job.id, 'json')} download>
+          Export complet (.json)
+        </a>
+      </div>
 
       <div className="reel">
         <AnimatedList

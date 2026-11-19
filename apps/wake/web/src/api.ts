@@ -184,6 +184,7 @@ export const sourceUrl = (id: string) => `${BASE}/jobs/${encodeURIComponent(id)}
 // Une vidéo maxxée est servie par la route MP4 de tout job (images : animated.mp4 ; vidéos : la version avec son d'origine).
 export const mp4Url = (id: string) => `${BASE}/jobs/${encodeURIComponent(id)}/video`;
 export const downloadMp4Url = (id: string) => `${mp4Url(id)}?download=1`;
+export const logsUrl = (id: string, format: 'json' | 'md') => `${BASE}/jobs/${encodeURIComponent(id)}/logs?format=${format}`;
 
 export async function startPackage(id: string): Promise<Job> {
   const response = await fetch(`${BASE}/jobs/${encodeURIComponent(id)}/package`, { method: 'POST' });

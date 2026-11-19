@@ -4,16 +4,26 @@ import { appendFileSync, readFileSync, statSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { join } from 'node:path';
 import { CopilotClient } from '@github/copilot-sdk';
-import { createPermissionGate } from './permissions.mjs';
+import { createPermissionGate, unattendedInput } from './permissions.mjs';
 import { buildPrompt, buildVideoPrompt } from './prompt.mjs';
 import { DEFAULT_MODEL } from './models.mjs';
+import { JOURNAL } from './logs.mjs';
 import { createSkillsDir, removeSkillsDir } from './skills.mjs';
 import { runQa } from './qa.mjs';
 import { outputIsComplete } from './video.mjs';
 
 // Tout ce qui sort sur stdout doit être du JSON : les logs éventuels du SDK partent sur stderr.
-const emit = (event) =>
-  new Promise((resolve) => process.stdout.write(`${JSON.stringify(event)}\n`, resolve));
+// Chaque événement est horodaté et recopié dans le journal du job (export complet).
+const journal = join(process.env.WAKE_JOB_DIR ?? '.', JOURNAL);
+const emit = (event) => {
+  const line = JSON.stringify({ ts: new Date().toISOString(), ...event });
+  try {
+    appendFileSync(journal, `${line}\n`);
+  } catch {
+    // Le journal sert au diagnostic : son échec ne doit pas arrêter la génération.
+  }
+  return new Promise((resolve) => process.stdout.write(`${line}\n`, resolve));
+};
 console.log = console.error;
 
 // Une erreur non interceptée (ex. dans un écouteur d'événements du SDK) arrêtait le worker sans message : on la signale.
@@ -32,6 +42,8 @@ const model = process.env.WAKE_MODEL || DEFAULT_MODEL;
 const timeoutMs = Number(process.env.WAKE_TIMEOUT_MS ?? 25 * 60_000);
 const IDLE_AFTER_OUTPUT_MS = Number(process.env.WAKE_IDLE_AFTER_OUTPUT_MS ?? 2 * 60_000);
 const WATCH_EVERY_MS = 5_000;
+// Réserve gardée après l'échéance de l'agent : remux du son, contrôle et QA se font après son arrêt.
+const POST_RENDER_MARGIN_MS = 10 * 60_000;
 const mode = process.env.WAKE_MODE || 'image';
 const OUTPUT = process.env.WAKE_OUTPUT_PATH || join(jobDir, 'out', 'animated.mp4');
 const sourcePath = process.env.WAKE_SOURCE_PATH;
@@ -98,14 +110,32 @@ async function main() {
     workingDirectory: jobDir,
     skillDirectories: [skillsDir],
     onPermissionRequest: createPermissionGate({ jobDir, skillDir }),
+    // Aucun humain ne répond : la question reçoit une réponse immédiate au lieu de bloquer le job.
+    onUserInputRequest: (request) => {
+      emit({ type: 'user_input', question: String(request?.question ?? '').slice(0, 300) });
+      return unattendedInput(request);
+    },
   });
 
+  const toolStarts = new Map();
   session.on((event) => {
     lastActivity = Date.now();
     const type = event.type;
     if (type === 'tool.execution_start') {
       const name = event.data?.toolName ?? '';
-      emit({ type: 'tool', name, args: event.data?.arguments ?? {} });
+      const callId = event.data?.toolCallId ?? '';
+      toolStarts.set(callId, Date.now());
+      emit({ type: 'tool', callId, name, args: event.data?.arguments ?? {} });
+    } else if (type === 'tool.execution_complete') {
+      const callId = event.data?.toolCallId ?? '';
+      const started = toolStarts.get(callId);
+      toolStarts.delete(callId);
+      emit({
+        type: 'tool_done',
+        callId,
+        success: event.data?.success === true,
+        durationMs: started === undefined ? null : Date.now() - started,
+      });
     } else if (type === 'assistant.usage') {
       const d = event.data ?? {};
       emit({
@@ -134,6 +164,7 @@ async function main() {
       outputPath: OUTPUT,
       approach,
       userPrompt,
+      deadline: new Date(started + timeoutMs - POST_RENDER_MARGIN_MS).toISOString(),
       info: JSON.parse(readFileSync(analysisPath, 'utf8')).source,
     })
     : buildPrompt({ jobDir, skillDir, sourcePath, style, userPrompt });

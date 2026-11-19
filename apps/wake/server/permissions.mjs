@@ -54,3 +54,11 @@ export function decideRequest(request, { jobDir, skillDir }) {
 export function createPermissionGate({ jobDir, skillDir }) {
   return (request) => decideRequest(request, { jobDir, skillDir });
 }
+
+// Réponse aux questions de l'agent quand personne ne peut répondre : l'agent doit trancher seul.
+export function unattendedInput() {
+  return {
+    answer: 'Aucun utilisateur ne peut répondre pendant cette génération : fais le choix le plus sobre et continue.',
+    wasFreeform: true,
+  };
+}

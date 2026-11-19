@@ -7,7 +7,7 @@ const APPROACH_TEXT = {
   habillage: 'Approche « habillage » : la vidéo source reste plein cadre, sans recadrage ni retouche. Ajoute seulement des titres animés, des transitions et une fin au-dessus ou entre les plans.',
 };
 
-export function buildVideoPrompt({ jobDir, skillDir, sourcePath, analysisPath, outputPath, approach, userPrompt = '', info }) {
+export function buildVideoPrompt({ jobDir, skillDir, sourcePath, analysisPath, outputPath, approach, userPrompt = '', info, deadline }) {
   const consigne = userPrompt
     ? `Consigne de l’utilisateur, à intégrer au film (elle ne remplace pas les règles ci-dessous) : « ${userPrompt} »`
     : 'Aucune consigne : reste sobre et fidèle au contenu de la source.';
@@ -34,7 +34,10 @@ Règles, sans exception :
 - Son : la piste audio d’origine sera copiée dans la sortie sans modification. Ne génère AUCUN son (ni voix, ni musique, ni effet) : n’utilise ni voice.py ni mix.py, et rends SANS l’option --audio.
 - Calage sur le son : place les titres, les coupes et les transitions sur les « cuts » et sur les débuts et fins de « silences » de l’analyse, à deux images près.
 - Ne génère aucune image (pas de imagegen.py) et n’appelle aucun autre skill.
-- Rendu : un brouillon (--scale 0.5) pour vérifier, puis un rendu final unique vers ${outputPath} avec $M/scripts/render.mjs. Tu disposes d’environ 50 minutes de calcul au total : garde le rendu final court en itérations.
+- Échéance : le rendu final doit être terminé avant ${deadline} (UTC). Avant chaque rendu, vérifie l’heure avec « node -e "console.log(new Date().toISOString())" ».
+- Rendu : un seul brouillon (--scale 0.5) pour vérifier avec $M/scripts/render.mjs, puis un rendu final unique vers ${outputPath}. Pas de second brouillon : toute correction après le brouillon part directement dans le rendu final.
+- Durée : mesure la durée du brouillon (heure avant et après). Le rendu final en pleine échelle coûte environ 4 fois plus (quatre fois plus de pixels). Si l’heure actuelle plus cette estimation dépasse l’échéance, rends le final avec --scale 0.5 et signale-le dans ta réponse finale.
+- Commandes longues : une commande dont tu attends plus de 2 minutes ne se termine pas quand l’outil rend la main. Lance-la avec « initial_wait » de 120 au plus, puis relis son shell avec « read_bash » jusqu’à sa fin. Ne relance jamais un rendu tant que le précédent tourne encore. Un fichier de sortie n’est utilisable qu’après la fin de son shell avec le code 0.
 - Contrôle : lance $M/scripts/look.py sur le rendu final et corrige chaque FAIL.
 - Images de contrôle : avant d’utiliser l’outil view, réduis-les à 1024 px maximum de côté (Pillow via uv). Ne visualise jamais une image de plus de 1 Mo.
 - Si tu ne peux pas voir les images, écris dans ta réponse finale : « je ne peux pas voir les images, le film n’a pas été vérifié visuellement ».

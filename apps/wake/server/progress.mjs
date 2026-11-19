@@ -49,6 +49,7 @@ export function createProgressTracker(steps = STEPS, rules = RULES) {
   const startedAt = steps.map(() => null);
   const endedAt = steps.map(() => null);
   const logs = steps.map(() => []);
+  const skipped = steps.map(() => false);
   startedAt[0] = Date.now();
 
   const note = (line) => {
@@ -65,6 +66,7 @@ export function createProgressTracker(steps = STEPS, rules = RULES) {
         }
         if (next > current) {
           endedAt[current] = Date.now();
+          for (let index = current + 1; index < next; index += 1) skipped[index] = true;
           current = next;
           startedAt[current] ??= Date.now();
         }
@@ -80,7 +82,8 @@ export function createProgressTracker(steps = STEPS, rules = RULES) {
     snapshot(finished = false) {
       return steps.map((label, index) => ({
         label,
-        state: finished || index < current ? 'done' : index === current ? 'active' : 'pending',
+        state: finished || index < current || skipped[index] ? 'done' : index === current ? 'active' : 'pending',
+        skipped: skipped[index],
         startedAt: startedAt[index],
         endedAt: endedAt[index],
         log: logs[index],
@@ -88,3 +91,4 @@ export function createProgressTracker(steps = STEPS, rules = RULES) {
     },
   };
 }
+
