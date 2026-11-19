@@ -9,6 +9,7 @@ import { buildPrompt, buildVideoPrompt } from './prompt.mjs';
 import { DEFAULT_MODEL } from './models.mjs';
 import { createSkillsDir, removeSkillsDir } from './skills.mjs';
 import { runQa } from './qa.mjs';
+import { outputIsComplete } from './video.mjs';
 
 // Tout ce qui sort sur stdout doit être du JSON : les logs éventuels du SDK partent sur stderr.
 const emit = (event) =>
@@ -59,6 +60,11 @@ function outputReady() {
   }
 }
 
+// En mode vidéo, la sortie doit en plus être un MP4 entier : un rendu en cours d'écriture ou interrompu est refusé.
+async function readyOutput() {
+  return outputReady() && (mode !== 'video' || (await outputIsComplete(OUTPUT)));
+}
+
 async function main() {
   const token = await readToken();
   const client = new CopilotClient({ useLoggedInUser: false, baseDirectory: join(jobDir, '.copilot') });
@@ -79,6 +85,11 @@ async function main() {
     if (ok && mode === 'image') await runQa({ jobDir, skillDir, sourcePath }).catch((err) => console.error(`qa : ${err.message}`));
     await (ok ? emit({ type: 'done' }) : emit({ type: 'error', message: message ?? 'Échec.' }));
     process.exit(ok ? 0 : 1);
+  };
+
+  const settle = async () => {
+    if (await readyOutput()) return finish(true);
+    finish(false, mode === 'video' ? 'Session terminée avant la fin du rendu vidéo.' : 'Session terminée sans vidéo.');
   };
 
   const session = await client.createSession({
@@ -102,16 +113,16 @@ async function main() {
         data: { model: d.model, inputTokens: d.inputTokens, outputTokens: d.outputTokens, duration: d.duration },
       });
     } else if (type === 'session.idle') {
-      if (outputReady()) finish(true);
-      else finish(false, 'Session terminée sans vidéo.');
+      settle();
     }
   });
 
   const started = Date.now();
-  timer = setInterval(() => {
+  timer = setInterval(async () => {
     const now = Date.now();
-    if (outputReady() && now - lastActivity > IDLE_AFTER_OUTPUT_MS) return finish(true);
-    if (now - started > timeoutMs) return finish(outputReady(), outputReady() ? null : 'Délai dépassé sans vidéo.');
+    const ready = await readyOutput();
+    if (ready && now - lastActivity > IDLE_AFTER_OUTPUT_MS) return finish(true);
+    if (now - started > timeoutMs) return finish(ready, ready ? null : 'Délai dépassé sans vidéo.');
   }, WATCH_EVERY_MS);
 
   const prompt = mode === 'video'

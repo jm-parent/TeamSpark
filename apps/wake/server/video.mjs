@@ -83,6 +83,16 @@ export async function analyzeVideo(path, outFile, info, { ffmpeg = FFMPEG } = {}
   return analysis;
 }
 
+// Vrai si le fichier est un MP4 lisible en entier : un rendu encore en cours ou interrompu n'a pas d'atome moov.
+export async function outputIsComplete(path, { ffprobe = FFPROBE } = {}) {
+  try {
+    const info = await probeVideo(path, { ffprobe });
+    return info.hasVideo && info.duration > 0;
+  } catch {
+    return false;
+  }
+}
+
 // Garde la piste vidéo rendue et la piste audio d'origine, sans ré-encodage : le son reste identique.
 export async function remuxAudio(picture, source, output, { hasAudio, ffmpeg = FFMPEG } = {}) {
   const partial = `${output}.part`;

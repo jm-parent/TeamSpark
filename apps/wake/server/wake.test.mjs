@@ -17,7 +17,7 @@ import { DEFAULT_MODEL, MODELS, isKnownModel } from './models.mjs';
 import { aggregate, buildJobStat, readJobStats, STATS_FILE, writeJobStat } from './stats.mjs';
 import { isAdmin, parseLogins } from './admin.mjs';
 import { listJobs, RETENTION_MS } from './jobs.mjs';
-import { checkVideo, remuxAudio, VIDEO_TIMEOUT_MS, verifyMaxxed } from './video.mjs';
+import { checkVideo, outputIsComplete, remuxAudio, VIDEO_TIMEOUT_MS, verifyMaxxed } from './video.mjs';
 
 const jobDir = join(tmpdir(), 'wake-job');
 const skillDir = join(tmpdir(), 'wake-skill');
@@ -476,6 +476,26 @@ test('aggregate calcule réussite, coût en fourchette et durées moyennes par m
   assert.equal(haiku.cost.mid, 0);
 });
 
+test('aggregate chiffre un usage dont le nom de modèle renvoyé n’est pas au tarif', () => {
+  const sonnet = 'claude-sonnet-5.5';
+  const stats = [
+    buildJobStat({
+      id: 'c',
+      model: sonnet,
+      status: 'done',
+      createdAt: 0,
+      endedAt: 1000,
+      steps: [],
+      usage: [
+        { model: 'claude-sonnet-5', inputTokens: 1_000_000, outputTokens: 0, duration: 1 },
+        { model: 'claude-haiku-5.5', inputTokens: 1_000_000, outputTokens: 0, duration: 1 },
+      ],
+    }),
+  ];
+  const s = aggregate(stats).models.find((m) => m.id === sonnet);
+  near(s.cost.mid, 2 * 0.89 + 0.1 * 0.89);
+});
+
 test('readJobStats lit les stats.json et ignore les dossiers sans stats valides', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'wake-stats-'));
   try {
@@ -802,6 +822,24 @@ test('le remux garde le son d’origine à l’identique, et le contrôle refuse
     await remuxAudio(court, source, courtAvecSon, { hasAudio: true });
     assert.match(await verifyMaxxed(source, courtAvecSon), /Durée/);
     assert.match(await verifyMaxxed(source, autreSon), /son/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('un rendu interrompu (MP4 sans atome moov) n’est pas une sortie complète, un MP4 entier l’est', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-video-'));
+  try {
+    const complet = join(dir, 'complet.mp4');
+    const coupe = join(dir, 'coupe.mp4');
+    const faux = join(dir, 'faux.mp4');
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x240:rate=25:duration=2', '-c:v', 'libx264', '-an', complet]);
+    const octets = readFileSync(complet);
+    writeFileSync(coupe, octets.subarray(0, Math.floor(octets.length * 0.6)));
+    writeFileSync(faux, 'mp4-contenu');
+    assert.equal(await outputIsComplete(complet), true);
+    assert.equal(await outputIsComplete(coupe), false);
+    assert.equal(await outputIsComplete(faux), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
