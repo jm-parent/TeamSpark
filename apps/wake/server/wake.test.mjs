@@ -13,7 +13,7 @@ import { createSkillsDir, removeSkillsDir } from './skills.mjs';
 import { createProgressTracker, STEPS } from './progress.mjs';
 import { createApp as creerAppReelle } from './app.mjs';
 import { buildPrompt, buildVideoPrompt } from './prompt.mjs';
-import { describeExit, workerEnv } from './runner.mjs';
+import { describeExit, describeSessionError, workerEnv } from './runner.mjs';
 import { DEFAULT_MODEL, MODELS, isKnownModel } from './models.mjs';
 import { aggregate, buildJobStat, readJobStats, STATS_FILE, writeJobStat } from './stats.mjs';
 import { isAdmin, parseLogins } from './admin.mjs';
@@ -984,5 +984,12 @@ test('l’API vidéo refuse un non-MP4 ou une vidéo trop longue sans lancer de 
 test('un worker arrêté sans erreur explique son code, son signal et sa dernière ligne de stderr', () => {
   assert.match(describeExit(null, 'SIGKILL', ''), /signal SIGKILL/);
   assert.match(describeExit(1, null, 'trace\nError: boum\n'), /code 1.*boum/);
+});
+
+test('une erreur de session du SDK (quota) remplace le message générique, sans erreur on garde le générique', () => {
+  const generique = 'Session terminée avant la fin du rendu vidéo.';
+  assert.match(describeSessionError('You have exceeded your monthly quota', generique), /service Copilot.*monthly quota/);
+  assert.equal(describeSessionError(null, generique), generique);
+  assert.equal(describeSessionError('   ', generique), generique);
 });
 

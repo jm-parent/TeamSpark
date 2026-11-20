@@ -11,6 +11,7 @@ import { JOURNAL } from './logs.mjs';
 import { createSkillsDir, removeSkillsDir } from './skills.mjs';
 import { runQa } from './qa.mjs';
 import { outputIsComplete } from './video.mjs';
+import { describeSessionError } from './runner.mjs';
 
 // Tout ce qui sort sur stdout doit être du JSON : les logs éventuels du SDK partent sur stderr.
 // Chaque événement est horodaté et recopié dans le journal du job (export complet).
@@ -85,6 +86,7 @@ async function main() {
   let finished = false;
   let lastActivity = Date.now();
   let timer = null;
+  let sessionError = null;
   skillsDir = mode === 'video' ? createSkillsDir(skillDir, 'motionmaxxing') : createSkillsDir(skillDir);
 
   const finish = async (ok, message) => {
@@ -101,7 +103,8 @@ async function main() {
 
   const settle = async () => {
     if (await readyOutput()) return finish(true);
-    finish(false, mode === 'video' ? 'Session terminée avant la fin du rendu vidéo.' : 'Session terminée sans vidéo.');
+    const fallback = mode === 'video' ? 'Session terminée avant la fin du rendu vidéo.' : 'Session terminée sans vidéo.';
+    finish(false, describeSessionError(sessionError, fallback));
   };
 
   const session = await client.createSession({
@@ -142,6 +145,10 @@ async function main() {
         type: 'usage',
         data: { model: d.model, inputTokens: d.inputTokens, outputTokens: d.outputTokens, duration: d.duration },
       });
+    } else if (type === 'session.error') {
+      // Le SDK signale ici quota, modèle ou authentification ; la session se termine ensuite (session.idle).
+      sessionError = event.data?.message ?? null;
+      emit({ type: 'session_error', message: String(sessionError ?? '').slice(0, 300) });
     } else if (type === 'session.idle') {
       settle();
     }

@@ -53,6 +53,12 @@ export function describeExit(code, signal, stderrTail = '') {
   return `La génération a échoué : le worker s'est arrêté (${etat})${derniere ? ` — ${derniere.slice(0, 300)}` : ''}.`;
 }
 
+// Message d'échec quand le SDK signale une erreur de session (quota, modèle, authentification) avant de s'arrêter.
+export function describeSessionError(error, fallback) {
+  const message = String(error ?? '').trim();
+  return message ? `Génération interrompue par le service Copilot : ${message}`.slice(0, 300) : fallback;
+}
+
 // Démarre le worker d'un job. onEnd(ok, message) est appelé une seule fois :
 // ok seulement si le worker a émis « done » et quitté avec le code 0.
 export function startWorker({ token, jobDir, skillDir, sourcePath, style, prompt = '', model = DEFAULT_MODEL, timeoutMs = DEFAULT_TIMEOUT_MS, mode, approach, analysisPath, outputPath, onEvent = () => {}, onEnd = () => {} }) {
