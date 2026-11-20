@@ -38,6 +38,7 @@ import { DEFAULT_MODEL, isKnownModel } from './models.mjs';
 import { improveDescription, IMPROVE_MAX_CHARS } from './improve.mjs';
 import { isAdmin } from './admin.mjs';
 import { aggregate, buildJobStat, readJobStats, writeJobStat } from './stats.mjs';
+import { readAccountQuota } from './quota.mjs';
 
 export const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 export const MAX_PROMPT_CHARS = 1500;
@@ -62,6 +63,7 @@ export function createApp({
   remux = remuxAudio,
   verify = verifyMaxxed,
   token = githubToken,
+  quota = readAccountQuota,
   jobsDir = JOBS_DIR,
   skillDir = SKILL_DIR,
   motionDir = MOTION_DIR,
@@ -437,7 +439,11 @@ export function createApp({
     const user = await currentUser(c);
     if (!user) return c.json({ error: 'Connexion requise.' }, 401);
     if (!isAdmin(user.login)) return c.json({ error: 'Réservé aux administrateurs.' }, 403);
-    return c.json(aggregate(await readJobStats(jobsDir)));
+    // Quotas du compte Copilot porteur du jeton : une erreur ici ne bloque pas les statistiques.
+    const account = await quota(token())
+      .then((quotas) => ({ quotas }))
+      .catch((err) => ({ error: String(err?.message ?? err).slice(0, 300) }));
+    return c.json({ ...aggregate(await readJobStats(jobsDir)), account });
   });
 
   return app;

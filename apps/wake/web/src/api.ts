@@ -133,10 +133,23 @@ export interface ModelStat {
   steps: StepStat[];
 }
 
+export interface AccountQuota {
+  key: string;
+  label: string;
+  unlimited: boolean;
+  included: number;
+  used: number;
+  remainingPercent: number;
+  overage: number;
+  overageAllowed: boolean;
+  resetDate: string | null;
+}
+
 export interface AdminStats {
   spread: number;
   totalRuns: number;
   models: ModelStat[];
+  account: { quotas?: AccountQuota[]; error?: string };
 }
 
 export async function fetchAdminStats(): Promise<AdminStats> {

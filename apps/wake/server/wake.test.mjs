@@ -19,6 +19,7 @@ import { aggregate, buildJobStat, readJobStats, STATS_FILE, writeJobStat } from 
 import { isAdmin, parseLogins } from './admin.mjs';
 import { listJobs, RETENTION_MS } from './jobs.mjs';
 import { checkVideo, outputIsComplete, remuxAudio, VIDEO_TIMEOUT_MS, verifyMaxxed } from './video.mjs';
+import { readAccountQuota } from './quota.mjs';
 
 const jobDir = join(tmpdir(), 'wake-job');
 const skillDir = join(tmpdir(), 'wake-skill');
@@ -645,6 +646,57 @@ test('un échec de conversion WebP passe la génération en erreur, sans WebP', 
     assert.equal(echec.hasWebp, false);
     assert.equal((await app.request(`/api/wake/jobs/${job.id}/webp`)).status, 404);
   } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('les quotas du compte sont lus via le SDK avec le jeton et ramenés à une liste lisible', async () => {
+  const appels = [];
+  const fauxClient = {
+    start: async () => {},
+    stop: async () => {},
+    rpc: {
+      account: {
+        getQuota: async (params) => {
+          appels.push(params);
+          return {
+            quotaSnapshots: {
+              premium_interactions: { isUnlimitedEntitlement: false, entitlementRequests: 300, usedRequests: 120, usageAllowedWithExhaustedQuota: true, remainingPercentage: 60, overage: 0, overageAllowedWithExhaustedQuota: false, resetDate: '2026-12-01T00:00:00Z' },
+              chat: { isUnlimitedEntitlement: true, entitlementRequests: -1, usedRequests: 0, usageAllowedWithExhaustedQuota: true, remainingPercentage: 100, overage: 0, overageAllowedWithExhaustedQuota: false },
+              completions: undefined,
+            },
+          };
+        },
+      },
+    },
+  };
+  const quotas = await readAccountQuota('jeton-test', { createClient: () => fauxClient });
+  assert.deepEqual(appels, [{ gitHubToken: 'jeton-test' }]);
+  assert.equal(quotas.length, 2);
+  assert.equal(quotas[0].label, 'Requêtes premium');
+  assert.equal(quotas[0].remainingPercent, 60);
+  assert.equal(quotas[0].resetDate, '2026-12-01T00:00:00Z');
+  assert.equal(quotas[1].unlimited, true);
+  await assert.rejects(readAccountQuota('', { createClient: () => fauxClient }), /Jeton GitHub absent/);
+});
+
+test('les statistiques admin incluent les quotas du compte, et une erreur de quota ne les bloque pas', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wake-admin-quota-'));
+  const previous = process.env.STUDIO_ADMINS;
+  try {
+    process.env.STUDIO_ADMINS = 'bob';
+    const user = { login: 'bob' };
+    const ok = createApp({ startJob: () => assert.fail('ne doit pas être appelé'), token: () => 'jeton-test', skillDir: null, jobsDir: dir, currentUser: async () => user, quota: async () => [{ key: 'chat', label: 'Chat' }] });
+    assert.deepEqual((await (await ok.request('/api/wake/admin/stats')).json()).account, { quotas: [{ key: 'chat', label: 'Chat' }] });
+    const ko = createApp({ startJob: () => assert.fail('ne doit pas être appelé'), token: () => 'jeton-test', skillDir: null, jobsDir: dir, currentUser: async () => user, quota: async () => { throw new Error('401 expiré'); } });
+    const res = await ko.request('/api/wake/admin/stats');
+    assert.equal(res.status, 200);
+    const stats = await res.json();
+    assert.equal(stats.account.error, '401 expiré');
+    assert.equal(stats.totalRuns, 0);
+  } finally {
+    if (previous === undefined) delete process.env.STUDIO_ADMINS;
+    else process.env.STUDIO_ADMINS = previous;
     rmSync(dir, { recursive: true, force: true });
   }
 });

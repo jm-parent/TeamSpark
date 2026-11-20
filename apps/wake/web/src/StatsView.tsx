@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { fetchAdminStats, type AdminStats, type ModelStat } from './api';
+import { fetchAdminStats, type AccountQuota, type AdminStats, type ModelStat } from './api';
 import CountUp from './bits/CountUp';
 import MagicBento, { type MagicBentoItem } from './bits/MagicBento';
 import SplitText from './bits/SplitText';
@@ -8,6 +8,7 @@ const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR
 const money = (value: number | null) => (value === null ? '—' : euros.format(value));
 const seconds = (ms: number | null) => (ms === null ? '—' : `${(ms / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} s`);
 const number = (value: number) => value.toLocaleString('fr-FR');
+const day = (value: string | null) => (value ? new Date(value).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '—');
 
 const Compte = ({ value, suffix = '' }: { value: number; suffix?: string }) => (
   <CountUp to={value} duration={1.2} separator=" " suffix={suffix} trigger="view" />
@@ -48,6 +49,7 @@ export function StatsView() {
         </p>
       )}
       {!stats && !error && <div className="skeleton" style={{ height: 280 }} role="status" aria-label="Chargement des statistiques" />}
+      {stats && <AccountSection account={stats.account} />}
       {stats && stats.totalRuns === 0 && <p className="note">Aucune génération enregistrée pour l’instant.</p>}
 
       {stats && stats.totalRuns > 0 && (
@@ -74,6 +76,47 @@ export function StatsView() {
         </>
       )}
     </>
+  );
+}
+
+function AccountSection({ account }: { account: AdminStats['account'] }) {
+  const quotas: AccountQuota[] = account.quotas ?? [];
+  return (
+    <section className="stats-model" aria-labelledby="stats-compte">
+      <h2 id="stats-compte">Compte Copilot</h2>
+      <p className="note">Compte dont le jeton sert à Wake (WAKE_GITHUB_TOKEN). Quotas lus à l’instant.</p>
+      {account.error && (
+        <p className="alert" role="alert">
+          Quotas indisponibles : {account.error}
+        </p>
+      )}
+      {!account.error && (
+        <table className="stats-steps">
+          <thead>
+            <tr>
+              <th scope="col">Quota</th>
+              <th scope="col">Inclus</th>
+              <th scope="col">Utilisé</th>
+              <th scope="col">Restant</th>
+              <th scope="col">Dépassement</th>
+              <th scope="col">Réinitialisation</th>
+            </tr>
+          </thead>
+          <tbody>
+            {quotas.map((quota) => (
+              <tr key={quota.key}>
+                <td>{quota.label}</td>
+                <td>{quota.unlimited ? 'Illimité' : number(quota.included)}</td>
+                <td>{number(quota.used)}</td>
+                <td>{quota.unlimited ? '—' : `${Math.round(quota.remainingPercent)} %`}</td>
+                <td>{quota.overage > 0 ? number(quota.overage) : '—'}</td>
+                <td>{day(quota.resetDate)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
   );
 }
 
